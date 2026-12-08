@@ -268,7 +268,8 @@
                     <div id="sentinel-bar-ec" class="ec-chart tall" role="img" aria-label="Balkendiagramm: Virusnachweise im Sentinelsystem pro Woche"></div>
                     <div id="sentinel-bar-loading" class="loading-msg">Lade Sentinel-Daten…</div>
                 </div>
-                <p id="sentinel-bar-percent-note" class="footnote" hidden>Anteil der Einsendungen mit positivem Nachweis pro Woche. Mehrfachnachweise sind möglich, die Summe kann daher 100 % übersteigen. Die Einsendungen sind aus der MedUni-Grafik ausgelesen (in kleinen Wochen ±1–2 Prozentpunkte).</p>
+                <p id="sentinel-bar-percent-note" class="footnote" hidden>Anteil der Einsendungen mit positivem Nachweis pro Woche. Mehrfachnachweise sind möglich, die Summe kann daher 100 % übersteigen. Die Einsendungen sind aus der MedUni-Grafik ausgelesen (in kleinen Wochen ±1–2 Prozentpunkte). Die MedUni nennt in ihren Updates teils den Anteil an allen Virusnachweisen (Auswahl „Erregeranteil“); der liegt meist höher, weil Proben ohne Nachweis dort nicht zählen.</p>
+                <p id="sentinel-bar-share-note" class="footnote" hidden>Anteil jedes Virus an allen Virusnachweisen der Woche, wie ihn die MedUni teils in ihren Updates nennt. Proben ohne Nachweis zählen nicht mit, daher liegt der Wert in der Regel über der Positivrate; die Summe ergibt 100 %. Eine Probe mit zwei Viren zählt zweimal.</p>
 
                 <h4 class="sub-heading" id="sentinel-heatmap-heading">Fallzahlen nach Virustyp</h4>
                 <div class="chart-wrap">
@@ -278,6 +279,7 @@
                 <p class="footnote">Zahlen aus dem Balkendiagramm oben (exakte Nachweise, Influenza = A + B + C), dargestellt in MedUnis Heatmap-Anordnung. Zeitraum wie im Balkendiagramm.</p>
                 <p id="sentinel-heatmap-abs-note" class="footnote">Farbe auf Wurzelskala, damit auch kleine Zahlen sichtbar bleiben.</p>
                 <p id="sentinel-heatmap-percent-note" class="footnote" hidden>Prozentwerte: Nachweise geteilt durch die Einsendungen der Woche, Farbe linear.</p>
+                <p id="sentinel-heatmap-share-note" class="footnote" hidden>Prozentwerte: Nachweise geteilt durch alle Virusnachweise der Woche, Farbe linear.</p>
             </div>
         </section>
 
@@ -786,7 +788,7 @@
     const fmtPct = (v, digits = 1) => v == null ? '–' : fmtDe(v, digits) + '\u00a0%';
     // null, not 0: a week without Einsendungen has no rate
     const positivity = (n, eins) => eins > 0 ? n / eins * 100 : null;
-    const fmtShareOf = (pct, n, eins) => `${fmtPct(pct)} (${fmtDe(n, 0)} von ${fmtDe(eins, 0)})`;
+    const fmtShareOf = (pct, n, of, unit = '') => `${fmtPct(pct)} (${fmtDe(n, 0)} von ${fmtDe(of, 0)}${unit ? ' ' + unit : ''})`;
     const admissionsText = n => `${fmtDe(n, 0)} Aufnahme${n === 1 ? '' : 'n'}`;
     // A stored choice while it is still one of `valid`, else the fallback
     const storedChoice = (key, valid, fallback = valid[0]) => (v => valid.includes(v) ? v : fallback)(storageGet(key));
@@ -2797,35 +2799,51 @@
     // ==================== 3. Sentinel Bar Chart ====================
     let sentinelBarChart = initChart('sentinel-bar-ec');
 
-    // Positivity mode, shared by bar chart and heatmap: both sit in one card
-    // under one toggle, so the two charts can never show different modes
-    const SENTINEL_MODE_STORAGE_KEY = 'sentinelMode';  // 'absolute' | 'percent'
-    let sentinelPercent = storageGet(SENTINEL_MODE_STORAGE_KEY) === 'percent';
+    // Display mode, shared by bar chart and heatmap: both sit in one card
+    // under one toggle, so the two charts can never show different modes.
+    // 'percent' divides by the week's Einsendungen (positivity), 'share' by all
+    // virus detections of the week, the figure MedUni quotes in its updates.
+    const SENTINEL_MODE_STORAGE_KEY = 'sentinelMode';
+    let sentinelMode = storedChoice(SENTINEL_MODE_STORAGE_KEY, ['absolute', 'percent', 'share']);
     buildSegmented(document.getElementById('sentinel-mode'), 'sentinel-mode', [
         ['absolute', 'Absolut', 'Anzahl der Nachweise'],
-        ['percent', 'Positivrate', '% der Einsendungen mit positivem Nachweis']
-    ], sentinelPercent ? 'percent' : 'absolute', key => {
-        sentinelPercent = key === 'percent';
+        ['percent', 'Positivrate', '% der Einsendungen mit positivem Nachweis'],
+        ['share', 'Erregeranteil', '% aller Virusnachweise der Woche']
+    ], sentinelMode, key => {
+        sentinelMode = key;
         storageSet(SENTINEL_MODE_STORAGE_KEY, key);
         renderSentinelBar();
         renderSentinelHeatmap();
     });
 
-    function sentinelPercentTooltip(params) {
+    // Denominator of the percentage modes for one week, with its unit (and its
+    // dative for "x von N …"). The share mode sums the viruses the bar chart
+    // draws, so its stack always ends at 100 % even if a new key appears.
+    function sentinelBase(bar, week) {
+        if (sentinelMode === 'share') {
+            return { ...sentinelShare(bar, week, SENTINEL_VIRUS_ORDER), unit: 'Nachweise', unitOf: 'Nachweisen' };
+        }
+        return { n: +bar.einsendungen[week] || 0, unit: 'Einsendungen', unitOf: 'Einsendungen' };
+    }
+
+    function sentinelRelativeTooltip(params) {
         if (!params || !params.length) return '';
         const week = params[0].name;
-        const eins = +dataPool.sentinelBar.einsendungen[week] || 0;
-        const rows = params.map(p => `${p.marker}${escapeHtml(p.seriesName)}<span class="tt-value">${fmtShareOf(p.value, p.data.abs, eins)}</span>`);
-        return `<b>${escapeHtml(sentinelWeekText(week))}</b> · ${fmtDe(eins, 0)} Einsendungen<br>${rows.join('<br>')}`;
+        const base = sentinelBase(dataPool.sentinelBar, week);
+        const rows = params.map(p => `${p.marker}${escapeHtml(p.seriesName)}<span class="tt-value">${fmtShareOf(p.value, p.data.abs, base.n)}</span>`);
+        return `<b>${escapeHtml(sentinelWeekText(week))}</b> · ${fmtDe(base.n, 0)} ${base.unit}<br>${rows.join('<br>')}`;
     }
 
     function renderSentinelBar() {
         const data = dataPool.sentinelBar;
         if (!data) return;
-        const percent = sentinelPercent;
-        document.getElementById('sentinel-bar-percent-note').hidden = !percent;
+        const relative = sentinelMode !== 'absolute';
+        const share = sentinelMode === 'share';
+        document.getElementById('sentinel-bar-percent-note').hidden = sentinelMode !== 'percent';
+        document.getElementById('sentinel-bar-share-note').hidden = !share;
         const weeks = data.weeks;
         const einsValues = weeks.map(w => +data.einsendungen[w] || 0);
+        const baseValues = relative ? weeks.map(w => sentinelBase(data, w).n) : einsValues;
         const series = [];
         const legendNames = [];
         for (const v of SENTINEL_VIRUS_ORDER) {
@@ -2836,10 +2854,10 @@
             series.push({
                 name: label, type: 'bar', stack: 'total',
                 itemStyle: { color: SENTINEL_COLORS[v] || '#888' },
-                data: percent ? counts.map((n, i) => ({ value: positivity(n, einsValues[i]), abs: n })) : counts
+                data: relative ? counts.map((n, i) => ({ value: positivity(n, baseValues[i]), abs: n })) : counts
             });
         }
-        if (!percent) {
+        if (!relative) {
             legendNames.push('Einsendungen');
             // MedUni draws Einsendungen as a light grey area with a grey legend
             // square; line, legend marker and tooltip dot share one grey here.
@@ -2870,8 +2888,12 @@
         const axisName = (wide, short) => narrow
             ? narrowAxisName(short)
             : { name: wide, nameLocation: 'middle', nameGap: 50, nameRotate: 90 };
-        const yAxis = percent
-            ? { type: 'value', min: 0, ...axisName('% der Einsendungen', '% positiv'), axisLabel: { formatter: v => fmtPct(v, 0) } }
+        const yAxis = relative
+            ? {
+                type: 'value', min: 0, ...(share ? { max: 100 } : {}),
+                ...(share ? axisName('% aller Virusnachweise', '% der Nachweise') : axisName('% der Einsendungen', '% positiv')),
+                axisLabel: { formatter: v => fmtPct(v, 0) }
+            }
             : { type: 'value', ...axisName('Anzahl (Nachweise, Einsendungen)', 'Anzahl'), axisLabel: { formatter: narrow ? compactNumber : undefined } };
         const view = captureChartView(sentinelBarChart);
         sentinelBarChart.setOption({
@@ -2879,7 +2901,7 @@
             tooltip: {
                 trigger: 'axis', axisPointer: { type: 'shadow' }, confine: true,
                 // Einsendungen are read from the MedUni chart and come out fractional
-                formatter: percent ? sentinelPercentTooltip : axisTooltip(sentinelWeekText, v => fmtDe(v, 0))
+                formatter: relative ? sentinelRelativeTooltip : axisTooltip(sentinelWeekText, v => fmtDe(v, 0))
             },
             legend: { top: 40, type: 'scroll', data: legendNames, padding: [5, narrow ? 40 : 80, 5, narrow ? 10 : 40] },
             grid: narrow
@@ -2903,7 +2925,7 @@
     // ==================== 4. Sentinel Heatmap ====================
     let sentinelHeatChart = initChart('sentinel-heatmap-ec');
 
-    // Heatmap cells from the exact bar-chart counts, in both modes. MedUni's own
+    // Heatmap cells from the exact bar-chart counts, in all modes. MedUni's own
     // heatmap is only available as colours, and decoding them gave coarse steps
     // that ran above the real counts and clipped at a fixed scale maximum.
     function sentinelHeatMatrix(bar) {
@@ -2912,8 +2934,9 @@
             weeks: bar.weeks,
             rows,
             value: (row, w) => {
-                const { n, eins, pct } = sentinelShare(bar, w, SENTINEL_HEATMAP_ROWS[row]);
-                return { pct, abs: n, eins };
+                const { n, eins } = sentinelShare(bar, w, SENTINEL_HEATMAP_ROWS[row]);
+                const base = sentinelBase(bar, w).n;
+                return { pct: positivity(n, base), abs: n, base, eins };
             }
         };
     }
@@ -2922,11 +2945,14 @@
     let sentinelBarFailed = false;
 
     function renderSentinelHeatmap() {
-        const percent = sentinelPercent;
+        const relative = sentinelMode !== 'absolute';
+        const share = sentinelMode === 'share';
         const bar = dataPool.sentinelBar;
-        document.getElementById('sentinel-heatmap-percent-note').hidden = !percent;
-        document.getElementById('sentinel-heatmap-abs-note').hidden = percent;
-        document.getElementById('sentinel-heatmap-heading').textContent = percent ? 'Positivrate nach Virustyp' : 'Fallzahlen nach Virustyp';
+        document.getElementById('sentinel-heatmap-percent-note').hidden = sentinelMode !== 'percent';
+        document.getElementById('sentinel-heatmap-share-note').hidden = !share;
+        document.getElementById('sentinel-heatmap-abs-note').hidden = relative;
+        document.getElementById('sentinel-heatmap-heading').textContent =
+            share ? 'Erregeranteil nach Virustyp' : relative ? 'Positivrate nach Virustyp' : 'Fallzahlen nach Virustyp';
         const status = document.getElementById('sentinel-heatmap-loading');
         if (!bar) {
             sentinelHeatChart.clear();
@@ -2944,25 +2970,25 @@
         const cells = [];
         yAxisData.forEach((v, yi) => {
             weeks.forEach((w, xi) => {
-                const { pct, abs, eins } = matrix.value(v, w);
+                const { pct, abs, base, eins } = matrix.value(v, w);
                 // Counts are coloured on a square-root scale: MedUni's own heatmap
                 // shades low counts strongly too, and a linear scale up to the
                 // influenza peak would leave every other virus near-white.
-                cells.push({ value: [xi, yi, percent ? pct : Math.sqrt(abs)], abs, eins });
+                cells.push({ value: [xi, yi, relative ? pct : Math.sqrt(abs)], abs, base, eins });
             });
         });
         const narrow = isNarrow();
         const maxValue = Math.max(0, ...cells.map(c => c.value[2] || 0));
-        const scale = percent
-            ? { min: 0, max: Math.max(50, Math.ceil(maxValue / 10) * 10), text: ['% der Eins.', ''], formatter: v => fmtPct(v, 0) }
+        const scale = relative
+            ? { min: 0, max: share ? 100 : Math.max(50, Math.ceil(maxValue / 10) * 10), text: [share ? '% der Nachw.' : '% der Eins.', ''], formatter: v => fmtPct(v, 0) }
             : { min: 0, max: Math.sqrt(Math.max(10, Math.ceil(maxValue ** 2 / 10) * 10)), text: ['Nachweise', ''], formatter: v => fmtDe(v * v, 0) };
         const view = captureChartView(sentinelHeatChart);
         sentinelHeatChart.setOption({
             toolbox: TOOLBOX,
             tooltip: {
                 position: 'top', confine: true,
-                formatter: percent
-                    ? p => `<b>${escapeHtml(sentinelWeekText(weeks[p.value[0]]))}</b><br>${escapeHtml(yAxisData[p.value[1]])}: ${fmtShareOf(p.value[2], p.data.abs, p.data.eins)}`
+                formatter: relative
+                    ? p => `<b>${escapeHtml(sentinelWeekText(weeks[p.value[0]]))}</b><br>${escapeHtml(yAxisData[p.value[1]])}: ${fmtShareOf(p.value[2], p.data.abs, p.data.base, sentinelBase(bar, weeks[p.value[0]]).unitOf)}`
                     : p => `<b>${escapeHtml(sentinelWeekText(weeks[p.value[0]]))}</b><br>${escapeHtml(yAxisData[p.value[1]])}: ${fmtDe(p.data.abs, 0)} Nachweise (von ${fmtDe(p.data.eins, 0)} Einsendungen)`
             },
             grid: narrow ? narrowGrid(50, 130) : { left: 100, right: 100, top: 50, bottom: 80, containLabel: true },
