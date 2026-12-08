@@ -1,26 +1,26 @@
 {
-  "last_updated": "2026-12-05T06:12:14.151360",
+  "last_updated": "2026-12-08T10:38:53.844828",
   "sources": {
     "ages": {
       "sarscov2": {
         "status": "ok",
         "file": "../../data/ages/sarscov2.json",
         "latest_week": "2026-11-30",
-        "age_weeks": 0,
+        "age_weeks": 1,
         "stale": false
       },
       "influenza": {
         "status": "ok",
         "file": "../../data/ages/influenza.json",
         "latest_week": "2026-11-30",
-        "age_weeks": 0,
+        "age_weeks": 1,
         "stale": false
       },
       "rsv": {
         "status": "ok",
         "file": "../../data/ages/rsv.json",
         "latest_week": "2026-11-30",
-        "age_weeks": 0,
+        "age_weeks": 1,
         "stale": false
       },
       "varianten": {
@@ -32,15 +32,15 @@
     "sentinel": {
       "heatmap": {
         "status": "ok",
-        "weeks": 121,
-        "latest_week": "2026-11-23",
+        "weeks": 122,
+        "latest_week": "2026-11-30",
         "age_weeks": 1,
         "stale": false
       },
       "barchart": {
         "status": "ok",
-        "weeks": 131,
-        "latest_week": "2026-11-23",
+        "weeks": 132,
+        "latest_week": "2026-11-30",
         "age_weeks": 1,
         "stale": false
       }
@@ -50,14 +50,14 @@
         "status": "ok",
         "rows": 3348,
         "latest_week": "2026-11-23",
-        "age_weeks": 1,
+        "age_weeks": 2,
         "stale": false
       },
       "patient": {
         "status": "ok",
         "rows": 53568,
         "latest_week": "2026-11-23",
-        "age_weeks": 1,
+        "age_weeks": 2,
         "stale": false
       }
     }
