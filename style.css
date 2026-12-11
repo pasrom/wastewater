@@ -1675,3 +1675,23 @@ footer .impressum a {
         scroll-margin-top: 128px;
     }
 }
+
+/* Follow line at the end of the glance card: plain links, single-colour glyphs, no embeds */
+.glance-follow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    margin: 14px 0 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+.glance-follow a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 24px;
+    color: inherit;
+}
+.glance-follow a:hover { color: var(--text); }
+.glance-follow svg { width: 15px; height: 15px; flex: none; }
