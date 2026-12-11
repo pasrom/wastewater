@@ -15,6 +15,11 @@
     "sha256": "80423d73d8a587a9c061c3a72892c352a29ee1c549b18cf28ef437d07aa98639",
     "bytes": 169661
   },
+  "image_instagram_story": {
+    "path": "ig_story.jpg",
+    "sha256": "c5bf37c079eabf5982e40fb1e2cb5b63000c0519b459de8969337ec47fd8c023",
+    "bytes": 211346
+  },
   "alt": "Grafik von virenradar.at. Abwasser KW 50/2026: SARS-CoV-2 steigt (20 von 20 Kläranlagen steigend), Influenza und RSV niedrig. Karte von Österreich: SARS-CoV-2-Trend im Abwasser je Kläranlage als farbige Punkte (sinkt, stabil, steigt, steigt stark, niedrig, keine Daten). Datenstand: Abwasser KW 50/2026 · Sentinel KW 49/2026 · SARI KW 49/2026. Quellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband der Sozialversicherungsträger (SARI, CC BY 4.0).",
   "text": {
     "bluesky": "Abwasser KW 50/2026: SARS-CoV-2 steigt (20 von 20 Kläranlagen steigend), Influenza und RSV niedrig.\n\nDatenstand: Abwasser KW 50/2026 · Sentinel KW 49/2026 · SARI KW 49/2026\nQuellen: AGES, MedUni Wien, Dachverband der SV-Träger\nvirenradar.at",
