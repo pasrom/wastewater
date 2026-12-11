@@ -118,11 +118,13 @@ offsets) when the secrets `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD` exist; wit
 writes the texts. Once per `post_id`, so only when the Abwasser week moves: one post per Abwasser
 week, so a Sentinel- or SARI-only entry rewrites the stored texts but posts nothing, and a post
 already made is never redone for a changed sentence (`decide` returns `done` before any text is
-looked at). A post that landed but was recorded as `failed` is recognised by its exact text only, so
-a sentence that changed before the retry would let it go out twice. The first run with secrets
-records the current post id without posting (dispatch input `post_current` overrides, also for an
-old one, but never posts one twice); a post id older than 72 hours is skipped; a failed post is
-recorded as `failed` and retried by the next
+looked at). A post that landed but was recorded as `failed` is recognised by the backstops
+(`same_post`) by its exact text or by its first paragraph, the Wochensatz, which names the Abwasser
+week: a Sentinel or SARI sentence that changed before the retry does not let it go out twice. Not
+covered: a Wochensatz that itself changed before the retry (revised Abwasser data). The first run
+with secrets records the current post id without posting (dispatch input `post_current` overrides,
+also for an old one, but never posts one twice); a post id older than 72 hours is skipped; a failed
+post is recorded as `failed` and retried by the next
 run within those 72 hours, and never fails the job (warning annotation and job summary).
 `tools/test_post_social.py` runs first in the same job; if it fails, nothing is written or posted.
 fetch_all_data.py builds og.png before the feed and adds a feed entry only when the image
@@ -140,7 +142,7 @@ reposts to Bluesky. `fetch-data.yml` runs `post_social.py --platform bluesky`, t
 its own push of social.json: each writes the shared texts, each changes only its own entries in
 `posted`, and the state is saved right after each change (before any log line), so a later step's
 hang, timeout or cancel cannot touch the state an earlier one already pushed. Feed post flow: duplicate check `GET /<id>/media?fields=id,caption,permalink` (newest
-first; caption compared after NFC and whitespace collapse; unlike Bluesky it fails closed: a failed
+first; caption compared after NFC and whitespace collapse, or by its first paragraph as above; unlike Bluesky it fails closed: a failed
 check is a failed post, retried next run), a token-less GET of the image URL that must return this
 run's ig.jpg byte for byte (3 tries, 20 s apart), `POST /<id>/media` with `image_url`, `caption` and
 `alt_text`, `GET /<container>?fields=status_code` (6 × 10 s), `POST /<id>/media_publish`, then

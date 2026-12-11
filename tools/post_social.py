@@ -112,11 +112,28 @@ def fits_instagram(text):
     return len(text) <= IG_CAPTION_LIMIT and text.count('#') <= IG_MAX_HASHTAGS
 
 
+def normalise(text):
+    """NFC with whitespace collapsed: a platform may normalise a stored text,
+    which must not defeat the duplicate check."""
+    return ' '.join(unicodedata.normalize('NFC', text or '').split())
+
+
 def same_text(a, b):
-    """Equal after NFC and collapsing whitespace: a platform may normalise a
-    stored text, which must not defeat the duplicate check."""
-    norm = lambda t: ' '.join(unicodedata.normalize('NFC', t or '').split())  # noqa: E731
-    return bool(a) and norm(a) == norm(b)
+    """Equal after normalise()."""
+    return bool(a) and normalise(a) == normalise(b)
+
+
+def same_post(remote, text):
+    """Whether a stored post is this week's: the same text, or one that starts
+    with the same Wochensatz (the first paragraph). The Sentinel and SARI
+    sentences after it can change between a post whose answer or state push got
+    lost and the retry; the Wochensatz names its Abwasser week, so another
+    week's post never matches. A Wochensatz that itself changes before the
+    retry (revised Abwasser data) still defeats the check."""
+    if same_text(remote, text):
+        return True
+    head = normalise(text.split('\n\n')[0])
+    return bool(head) and normalise(remote).startswith(head + ' ')
 
 
 # ---------- composition ----------
@@ -300,14 +317,14 @@ def post_bluesky(handle, password, text, alt, png, image, now, call=request):
     session = call('createSession', 'POST', xrpc + 'com.atproto.server.createSession',
                    body={'identifier': handle, 'password': password})
     token, did = session['accessJwt'], session['did']
-    # Backstop for a post whose answer or state push got lost: the same text
-    # among the newest records counts as posted
+    # Backstop for a post whose answer or state push got lost: the same text, or
+    # the same Wochensatz, among the newest records counts as posted
     try:
         recent = call('listRecords', 'GET', xrpc + 'com.atproto.repo.listRecords?'
                       + urllib.parse.urlencode({'repo': did, 'collection': 'app.bsky.feed.post', 'limit': 10}),
                       token=token)
         for rec in recent.get('records') or []:
-            if same_text((rec.get('value') or {}).get('text'), text) and rec.get('uri'):
+            if same_post((rec.get('value') or {}).get('text'), text) and rec.get('uri'):
                 return {'uri': rec['uri']}
     except PostError as e:
         print(f'Bluesky: duplicate check failed ({e}), posting anyway')
@@ -343,14 +360,14 @@ def post_instagram(token, ig_id, caption, alt, jpeg, image_url, call=request, sl
     where uri is the permalink, '' if unknown. The token goes in the
     Authorization header, never into a URL."""
     check_jpeg(jpeg)
-    # Backstop for a post whose answer or state push got lost: the same caption
-    # among the newest media counts as posted. Unlike Bluesky this fails closed:
+    # Backstop for a post whose answer or state push got lost: the same caption,
+    # or the same Wochensatz, among the newest media counts as posted. Unlike Bluesky this fails closed:
     # a failed check raises, and the next run retries, since an Instagram
     # duplicate cannot be deleted through this API.
     # Observed (not documented): the edge lists the newest media first, so its first page is enough
     recent = call('recentMedia', 'GET', f'{IG_GRAPH}/{ig_id}/media?fields=id,caption,permalink', token=token)
     for m in recent.get('data') or []:
-        if same_text(m.get('caption'), caption) and m.get('id'):
+        if same_post(m.get('caption'), caption) and m.get('id'):
             return {'media_id': m['id'], 'uri': m.get('permalink') or '', 'existing': True}
     check_image_url(image_url, jpeg, IG_FILE, call, sleep)
     return publish_container(token, ig_id, {'image_url': image_url, 'caption': caption, 'alt_text': alt},

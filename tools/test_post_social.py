@@ -242,6 +242,16 @@ class Lengths(unittest.TestCase):
         self.assertTrue(ps.fits_instagram('#a ' * 5))
         self.assertFalse(ps.fits_instagram('#a ' * 6))
 
+    def test_same_post(self):
+        text = f'{TODAY}\n\n{SENT_SHORT}\n\nQuellen'
+        self.assertTrue(ps.same_post(text, text))
+        self.assertTrue(ps.same_post(f'{TODAY}\n\nDatenstand: alt\nQuellen', text))
+        self.assertTrue(ps.same_post(unicodedata.normalize('NFD', TODAY) + ' x', text))
+        self.assertFalse(ps.same_post(TODAY.replace('KW 50', 'KW 49') + '\n\nx', text))
+        self.assertFalse(ps.same_post(TODAY[:-1] + ', mehr.\n\nx', text))  # a longer Wochensatz
+        self.assertFalse(ps.same_post(None, text))
+        self.assertFalse(ps.same_post('', '\n\nx'))
+
     def test_same_text(self):
         self.assertTrue(ps.same_text('Kla\u0308ranlagen  steigend\n\nx ', 'Kläranlagen steigend x'))
         self.assertFalse(ps.same_text('', ''))
@@ -782,11 +792,17 @@ class Flow(FlowBase):
         fake = FakeXrpc()
         self.run_step(fake=fake, post_current=True)
         self.assertEqual(fake.calls, [])
-        # Residual risk, as before with the Datenstand line: a post that landed
-        # but was recorded as failed is matched by its exact text only, so a
-        # sentence that changed before the retry is not recognised
+        # A post that landed but was recorded as failed, with the sentences of
+        # before: the same Wochensatz still marks it as this week's
         self.set_posted({'id': POST_ID, 'status': 'failed'})
         fake = FakeXrpc(existing_text=old)
+        self.run_step(fake=fake)
+        self.assertEqual(fake.calls, ['createSession', 'listRecords'])
+        self.assertEqual(self.social()['posted']['bluesky'],
+                         {'id': POST_ID, 'status': 'posted', 'uri': 'at://did:plc:test/app.bsky.feed.post/old'})
+        # Not covered: a Wochensatz that itself changed before the retry
+        self.set_posted({'id': POST_ID, 'status': 'failed'})
+        fake = FakeXrpc(existing_text=old.replace('niedrig', 'stabil'))
         self.run_step(fake=fake)
         self.assertEqual(fake.calls[-1], 'createRecord')
 
@@ -913,6 +929,22 @@ class InstagramFlow(FlowBase):
                          {'id': POST_ID, 'status': 'posted', 'media_id': 'm-old', 'uri': 'https://www.instagram.com/p/old/'})
         self.assertIn("Instagram: existing post counted as this week's https://www.instagram.com/p/old/", out)
         self.assertNotIn('Instagram: posted', out)
+
+    def test_duplicate_with_older_sentences_skips_create(self):
+        # Posted with last week's Sentinel sentence, recorded as failed, retried after the update
+        old = ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['instagram']
+        self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+        self.facts['sentinel'] = {**SENT, 'week': dt.date(2026, 12, 7)}
+        fake = FakeGraph(existing_caption=old)
+        self.ig_step(fake)
+        self.assertEqual(fake.calls, ['recentMedia'])
+        self.assertEqual(self.social()['posted']['instagram']['media_id'], 'm-old')
+        self.assertIn('Sentinel KW 50/2026', self.social()['text']['instagram'])
+        # A changed Wochensatz is not recognised
+        self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+        fake = FakeGraph(existing_caption=old.replace('niedrig', 'stabil'))
+        self.ig_step(fake)
+        self.assertEqual(fake.calls, IG_FLOW)
 
     def test_failed_duplicate_check_fails_closed(self):
         fake = FakeGraph(fail_at='recentMedia')
