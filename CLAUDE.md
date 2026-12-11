@@ -84,7 +84,8 @@ After each successful deploy, `smoke-test.yml` waits until the new commit is ser
 `tools/smoke_test.py` in Chromium and WebKit: text visible with a stalled chart CDN, every feed
 loaded, no JavaScript errors, no sideways scroll at 390 px (also with every `<details>` opened),
 nav controls on screen, an offline reload from the service worker's copy (Chromium), and the map
-list against `verify_map.py` for the default week. A new
+list against `verify_map.py` for the default week. At 1280 px it also saves the wastewater chart
+and checks the PNG download's file name. A new
 section that can fail on a phone belongs there too. Run it locally before pushing:
 `uv run --with playwright python tools/smoke_test.py --url http://localhost:8080/ --data-dir <data checkout> --chrome`
 
@@ -140,6 +141,12 @@ ci: add GitHub Actions workflow for deployment
 
 ## Sections in index.html
 Each section has its own block in the inline script, headed `// ==================== N. Name`.
+Every ECharts instance is listed in `CHART_REGISTRY` (in the boot block: `el`, `get`/`set` of its
+module-level `let` variable, `render`, `dep`, and for a chart with a save button the image texts
+`sources`, `controls`, `note`, `heading`, `footnote`, `stand`); theme switch, resize and the PNG
+export read it, so a new chart needs an entry there. Renderers draw only through their module
+variable and take colours from `themeMode()`; page DOM a renderer colours with the palette
+(location swatches, map legend dots, map list, Österreich line) is wrapped in `if (!exportLight)`.
 Every time chart takes its initial dataZoom window from `rangeZoom(labels, toDate)` (category axis)
 or `timeZoom(series)` (time axis): shared control "Saison / 1 Jahr / Alles" in the sticky nav,
 `timeRange`, clamped so at least 8 weeks of the chart's own data stay visible. A new time chart
@@ -157,8 +164,29 @@ through `fmtDe`/`compactNumber` (dot grouping, decimal comma, real minus sign).
 7./8. Demographics and age heatmap — `demoPopulation` (the only per-100k denominator), `renderDemographics`, `renderAgeHeatmap`
 
 Layout: cards are grouped under `h2.group-heading` (Überblick = Lage auf einen Blick + map + combined signal + season comparison, Abwasser, Sentinel, Krankenhaus) with
-card titles as `h3`; the sticky `.section-nav` links to those ids (`#karte`, `#abwasser`, `#sentinel`,
+card titles as `h3` (inside `.card-head`, the two `h4.sub-heading` inside `.sub-head`, each with its save button); the sticky `.section-nav` links to those ids (`#karte`, `#abwasser`, `#sentinel`,
 `#spital`, `#alter`). Each chart and its `.loading-msg` sit in a `.chart-wrap`, so "Lade …" overlays
 the reserved chart area; add `notice-msg`/`error-msg` to a status that stays visible after render, or it
 covers the chart. The SARI Bundesland/Station selects are linked (`linkSelects`): a new SARI chart with
 those filters joins `SARI_REGION_SELECTS`/`SARI_STATION_SELECTS`.
+
+Bild speichern: every chart but the demographics timeline has an icon button `.chart-save`
+(`data-chart` = its `CHART_REGISTRY` key) beside its heading, enabled once its listener exists; a
+chart still loading, failed (`.failed`) or empty (no series but `__` overlays) is caught at the click
+with a toast. `saveChartImage` → `renderLightCanvas` re-runs the chart's own renderer into a detached
+light-theme instance (`exportLight` makes `themeMode()` return light; entries sharing a renderer,
+the two variant charts, are swapped together) with `animation: false` (else bars are read at height
+0), `progressive: 0` on every series (else a heatmap comes out part blank), no toolbox and scroll
+legends turned plain, then `copyChartView` copies zoom, legend selection and visual-map range from
+the on-page chart; `fitWrappedLegend` makes the image taller and moves the grid down when the plain
+legend wrapped (it reads the undocumented `getViewOfComponentModel`, guarded, so check it on an
+ECharts update), and `renderToCanvas` reads it at 2×. It re-renders rather than cloning `getOption()`, which carries the
+dark theme's colours. `composeImage` adds on a white canvas the card title, the chart heading, a
+line with the current choices and the notices the page shows under the chart (`controls`, `note`:
+missing sources, SARI week not yet published), the map's caption (`legendCaption`: what areas and
+circles stand for) and trend legend, the sources
+(`SOURCE_CREDIT`, `MAP_CREDIT`, worded as `SOURCES` in `tools/build_og_image.py`; keep them in
+step), "virenradar.at · Datenstand …" from `freshness` (variants: the trend's newest week, the bar
+chart's dated week or none) and footnotes (provisional SARI weeks, the SARI Normal/Intensiv key). File name `virenradar-<key>-YYYY-MM-DD.png`. Touch devices with
+`navigator.canShare({files})` get the share sheet (files only, built synchronously so it stays in the
+click's user activation), others a download; feedback goes to the nav's `#share-status` toast.

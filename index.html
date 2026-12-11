@@ -132,7 +132,10 @@
         <!-- 0. Lage nach Bundesland (Karte) -->
         <section class="sari-section" id="lage-karte">
             <header>
-                <h3>Lage nach Bundesland</h3>
+                <div class="card-head">
+                    <h3>Lage nach Bundesland</h3>
+                    <button type="button" class="theme-toggle chart-save" data-chart="karte" aria-label="Karte „Lage nach Bundesland“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+                </div>
                 <p class="subtitle">SARI-Aufnahmen pro 100.000 (nach Wohnregion) und Abwasser-Trend je Kläranlage</p>
             </header>
             <div class="sari-content">
@@ -170,7 +173,10 @@
         <!-- 2. Kombiniertes Virensignal -->
         <section class="sari-section">
             <header>
-                <h3>Kombiniertes Virensignal <span class="experimental-tag">experimentell</span></h3>
+                <div class="card-head">
+                    <h3>Kombiniertes Virensignal <span class="experimental-tag">experimentell</span></h3>
+                    <button type="button" class="theme-toggle chart-save" data-chart="signal" aria-label="Diagramm „Kombiniertes Virensignal“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+                </div>
                 <p class="subtitle">Z-Score normalisiert aus Abwasser (AGES), Sentinel (MedUni Wien) und SARI-Aufnahmen</p>
             </header>
             <div class="sari-content">
@@ -185,7 +191,10 @@
         <!-- 2b. Saisonvergleich -->
         <section class="sari-section">
             <header>
-                <h3>Saisonvergleich</h3>
+                <div class="card-head">
+                    <h3>Saisonvergleich</h3>
+                    <button type="button" class="theme-toggle chart-save" data-chart="saisonvergleich" aria-label="Diagramm „Saisonvergleich“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+                </div>
                 <p class="subtitle">Aktuelle Saison im Vergleich zu den Vorjahren, je Kalenderwoche ab Anfang September – unabhängig vom Zeitraum oben</p>
             </header>
             <div class="sari-content">
@@ -205,7 +214,10 @@
         <!-- 1. Viruslast im Abwasser -->
         <section class="sari-section">
             <header>
-                <h3>Viruslast im Abwasser</h3>
+                <div class="card-head">
+                    <h3>Viruslast im Abwasser</h3>
+                    <button type="button" class="theme-toggle chart-save" data-chart="abwasser" aria-label="Diagramm „Viruslast im Abwasser“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+                </div>
                 <p class="subtitle">Daten: AGES Abwasser-Monitoring Österreich</p>
             </header>
             <div class="sari-content">
@@ -235,7 +247,10 @@
         <!-- 1b. SARS-CoV-2-Varianten im Abwasser -->
         <section class="sari-section" id="varianten">
             <header>
-                <h3>SARS-CoV-2-Varianten im Abwasser</h3>
+                <div class="card-head">
+                    <h3>SARS-CoV-2-Varianten im Abwasser</h3>
+                    <button type="button" class="theme-toggle chart-save" data-chart="varianten-verlauf" aria-label="Diagramm „SARS-CoV-2-Varianten im Abwasser“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+                </div>
                 <p class="subtitle">Daten: AGES Abwasser-Monitoring Österreich (Ganzgenomsequenzierung)</p>
             </header>
             <div class="sari-content">
@@ -244,7 +259,10 @@
                     <div id="variant-loading" class="loading-msg">Lade Daten…</div>
                 </div>
                 <p class="footnote">Anteil jeder Variantengruppe an den Proben aller teilnehmenden Kläranlagen, je Kalenderwoche gemittelt. Fehlt auf 100&nbsp;% ein Rest, ließ sich dieser Teil keiner Variante zuordnen. Bei sehr niedriger Viruslast lassen sich Varianten nicht verlässlich bestimmen; Wochen ohne Ergebnis bleiben leer. Die gestrichelte Linie markiert den Beginn des Abwassermonitorings der AGES im November 2025; die Werte davor stammen aus dem früheren nationalen Monitoring. Die Farben sind die der AGES, die manche Farben für mehrere Gruppen verwendet.</p>
-                <h4 class="sub-heading" id="variant-week-title">Nachweise in der jüngsten Woche</h4>
+                <div class="sub-head">
+                    <h4 class="sub-heading" id="variant-week-title">Nachweise in der jüngsten Woche</h4>
+                    <button type="button" class="theme-toggle chart-save" data-chart="varianten-woche" aria-label="Diagramm „Nachweise je Variantengruppe“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+                </div>
                 <div class="chart-wrap">
                     <div id="variant-week-ec" class="ec-chart" role="img" aria-label="Balkendiagramm: in wie vielen Kläranlagen jede Variantengruppe nachgewiesen wurde"></div>
                 </div>
@@ -257,7 +275,10 @@
         <!-- 3 + 4. Sentinelsystem: bar chart and heatmap in one card with one mode toggle -->
         <section class="sari-section">
             <header>
-                <h3>Virusnachweise im Sentinelsystem</h3>
+                <div class="card-head">
+                    <h3>Virusnachweise im Sentinelsystem</h3>
+                    <button type="button" class="theme-toggle chart-save" data-chart="sentinel" aria-label="Diagramm „Virusnachweise im Sentinelsystem“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+                </div>
                 <p class="subtitle">Daten: MedUni Wien Sentinelsystem</p>
             </header>
             <div class="sari-content">
@@ -271,7 +292,10 @@
                 <p id="sentinel-bar-percent-note" class="footnote" hidden>Anteil der Einsendungen mit positivem Nachweis pro Woche. Mehrfachnachweise sind möglich, die Summe kann daher 100 % übersteigen. Die Einsendungen sind aus der MedUni-Grafik ausgelesen (in kleinen Wochen ±1–2 Prozentpunkte). Die MedUni nennt in ihren Updates teils den Anteil an allen Virusnachweisen (Auswahl „Erregeranteil“); der liegt meist höher, weil Proben ohne Nachweis dort nicht zählen.</p>
                 <p id="sentinel-bar-share-note" class="footnote" hidden>Anteil jedes Virus an allen Virusnachweisen der Woche, wie ihn die MedUni teils in ihren Updates nennt. Proben ohne Nachweis zählen nicht mit, daher liegt der Wert in der Regel über der Positivrate; die Summe ergibt 100 %. Eine Probe mit zwei Viren zählt zweimal.</p>
 
-                <h4 class="sub-heading" id="sentinel-heatmap-heading">Fallzahlen nach Virustyp</h4>
+                <div class="sub-head">
+                    <h4 class="sub-heading" id="sentinel-heatmap-heading">Fallzahlen nach Virustyp</h4>
+                    <button type="button" class="theme-toggle chart-save" data-chart="sentinel-heatmap" aria-label="Heatmap „Sentinel nach Virustyp“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+                </div>
                 <div class="chart-wrap">
                     <div id="sentinel-heatmap-ec" class="ec-chart tall" role="img" aria-label="Heatmap: Fallzahlen nach Virustyp und Woche"></div>
                     <div id="sentinel-heatmap-loading" class="loading-msg">Lade Heatmap-Daten…</div>
@@ -288,7 +312,10 @@
         <!-- 5. SARI Krankenhausaufnahmen -->
         <section class="sari-section">
             <header>
-                <h3>Krankenhausaufnahmen (SARI)</h3>
+                <div class="card-head">
+                    <h3>Krankenhausaufnahmen (SARI)</h3>
+                    <button type="button" class="theme-toggle chart-save" data-chart="sari" aria-label="Diagramm „Krankenhausaufnahmen (SARI)“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+                </div>
                 <p class="subtitle">Daten: SARI-Dashboard Österreich</p>
             </header>
             <div class="sari-content">
@@ -321,7 +348,10 @@
         <!-- 6. SARI-Inzidenz pro 100.000 Einwohner -->
         <section class="sari-section">
             <header>
-                <h3>SARI-Inzidenz pro 100.000 Einwohner</h3>
+                <div class="card-head">
+                    <h3>SARI-Inzidenz pro 100.000 Einwohner</h3>
+                    <button type="button" class="theme-toggle chart-save" data-chart="sari-inzidenz" aria-label="Diagramm „SARI-Inzidenz pro 100.000 Einwohner“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+                </div>
                 <p class="subtitle">Bundesländer im Vergleich – nach Wohnregion der Patient:innen</p>
             </header>
             <div class="sari-content">
@@ -359,7 +389,10 @@
         <!-- 7. Aufnahmen nach Alter und Geschlecht -->
         <section class="sari-section" id="alter">
             <header>
-                <h3>Aufnahmen nach Alter und Geschlecht</h3>
+                <div class="card-head">
+                    <h3>Aufnahmen nach Alter und Geschlecht</h3>
+                    <button type="button" class="theme-toggle chart-save" data-chart="alter" aria-label="Diagramm „Aufnahmen nach Alter und Geschlecht“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+                </div>
                 <p class="subtitle">Daten: SARI-Dashboard Österreich</p>
             </header>
             <div class="sari-content">
@@ -392,7 +425,10 @@
         <!-- 8. Altersgruppen-Heatmap -->
         <section class="sari-section">
             <header>
-                <h3>Altersgruppen im Zeitverlauf</h3>
+                <div class="card-head">
+                    <h3>Altersgruppen im Zeitverlauf</h3>
+                    <button type="button" class="theme-toggle chart-save" data-chart="alter-heatmap" aria-label="Heatmap „Altersgruppen im Zeitverlauf“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+                </div>
                 <p class="subtitle">Heatmap: Wann trifft es welche Altersgruppe?</p>
             </header>
             <div class="sari-content">
@@ -523,6 +559,7 @@
         // themselves (CSS), the card selects stay as empty frames
         document.getElementById('theme-toggle').style.display = 'none';
         document.getElementById('share-link').style.display = 'none';
+        document.querySelectorAll('.chart-save').forEach(b => { b.style.display = 'none'; });
         throw new Error('ECharts not loaded');
     }
 
@@ -1072,6 +1109,10 @@
     }
 
     const freshness = { Abwasser: null, Sentinel: null, SARI: null };
+    // Attribution in saved chart images, worded as SOURCES in tools/build_og_image.py;
+    // keys are those of `freshness`, so the Datenstand is a lookup
+    const SOURCE_CREDIT = { Abwasser: 'AGES (Abwasser)', Sentinel: 'MedUni Wien (Sentinel)', SARI: 'Dachverband der SV-Träger (SARI, CC BY 4.0)' };
+    const MAP_CREDIT = 'Karte: Statistik Austria (CC BY 4.0), EEA';
     const freshnessEl = document.getElementById('data-freshness');
     function formatKW(date) {
         const { year, week } = dateToISOWeekParts(date);
@@ -1330,7 +1371,8 @@
                 lineStyle: st, itemStyle: { color: st.color }
             });
         }
-        updateLocationList(mode);
+        // The dropdown swatches belong to the page, not to a light export
+        if (!exportLight) updateLocationList(mode);
 
         const narrow = isNarrow();
         // SARS-CoV-2 reaches back into the former programme (the other two start
@@ -1802,8 +1844,11 @@
 
         document.getElementById('map-week-label').textContent =
             weekRangeLabel(m.week) + (m.provisional ? ' (vorläufig)' : '');
-        renderMapAustria(m, pal);
-        document.querySelectorAll('.map-legend .trend-dot').forEach(dot => styleTrendDot(dot, dot.dataset.trend, pal));
+        // Page DOM in the page's theme: a light export must not repaint it
+        if (!exportLight) {
+            renderMapAustria(m, pal);
+            document.querySelectorAll('.map-legend .trend-dot').forEach(dot => styleTrendDot(dot, dot.dataset.trend, pal));
+        }
 
         const hatch = provisionalDecal();
         const regionData = m.regions.filter(r => r.code !== 'AT').map(r => ({
@@ -1878,7 +1923,7 @@
             },
             series
         }, { notMerge: true });
-        renderMapList(m, pal);
+        if (!exportLight) renderMapList(m, pal);
     }
 
     // HTML twin of a map marker: filled for a trend, a ring for low, dashed for none
@@ -2256,8 +2301,10 @@
     const INCIDENCE_INK = { light: '#52514e', dark: '#c3c2b7' };
     const SWATCH_DASH = { dashed: 4, dotted: 2 };  // dash length per line type, in px
 
+    // Set only while a chart is re-rendered for the PNG export, which is always light
+    let exportLight = false;
     // Narrows effectiveTheme() to a palette key; anything unexpected reads as light
-    const themeMode = () => effectiveTheme() === 'dark' ? 'dark' : 'light';
+    const themeMode = () => exportLight ? 'light' : (effectiveTheme() === 'dark' ? 'dark' : 'light');
 
     // mode is hoisted by the callers so a whole render costs one localStorage read
     function incidenceStyle(region, mode) {
@@ -3743,9 +3790,107 @@
 
         // Set once the combined signal has rendered from whichever sources loaded
         let combinedReady = false;
+        // Sources the combined signal lacks, named on the card and in its saved image
+        function combinedMissing() {
+            const missing = [];
+            if (!dataPool.wastewater) missing.push('Abwasser');
+            else if (dataPool.wastewaterFailed && dataPool.wastewaterFailed.length)
+                missing.push('Abwasser ' + dataPool.wastewaterFailed.map(f => f.replace(/ \(.*\)$/, '')).join(', '));
+            if (!dataPool.sari) missing.push('SARI');
+            if (!dataPool.sentinelBar) missing.push('Sentinel');
+            return missing;
+        }
 
         // Resize handling
-        let charts = [mapChart, wwChart, variantTrendChart, variantWeekChart, combinedChart, seasonChart, sentinelBarChart, sentinelHeatChart, sariChart, incidenceChart, demoChart, demoTimelineChart, ageHeatmapChart];
+        // One entry per ECharts instance. get/set reach the module-level variable,
+        // so the theme switch and the PNG export can swap the instance a renderer
+        // draws into. Entries with `sources` have a "save as image" button
+        // (data-chart = key); the rest of the fields are the texts of that image.
+        const provisionalNote = star => `${star ? '* ' : ''}Die beiden jüngsten SARI-Wochen sind vorläufig; Nachmeldungen sind zu erwarten.`;
+        const variantStand = week => week ? `Varianten ${formatKW(parseYMD(week))}` : '';
+        // A notice the page shows under a chart (missing source, unplaced plant)
+        const shownNotice = id => { const el = document.getElementById(id); return el.classList.contains('notice-msg') && el.style.display !== 'none' ? el.textContent : ''; };
+        const CHART_REGISTRY = {
+            karte: {
+                el: 'map-chart-ec', get: () => mapChart, set: c => { mapChart = c; }, render: renderMap, dep: () => mapState.ready,
+                controls: ['map-virus'],
+                note: () => {
+                    const week = mapState.weeks[mapState.idx];
+                    return [document.getElementById('map-week-label').textContent,
+                        dataPool.sariDemo && week > mapState.lastSariWeek ? SARI_PENDING_TEXT : '',
+                        shownNotice('map-loading')].filter(Boolean).join(' · ');
+                },
+                // The colour scale in the canvas says only "pro 100.000"
+                legendCaption: () => `Flächen: SARI-Aufnahmen ${SARI_DIAGNOSE_NAMES[MAP_SARI_COLUMN[mapState.virus]]} pro 100.000 Einwohner:innen (nach Wohnregion) · Kreise: Abwasser-Trend je Kläranlage`,
+                sources: () => ['SARI', 'Abwasser'], mapCredit: true, legend: true,
+                footnote: () => mapState.provisional.has(mapState.weeks[mapState.idx]) ? provisionalNote(false) : ''
+            },
+            signal: {
+                el: 'combined-chart-ec', get: () => combinedChart, set: c => { combinedChart = c; }, render: renderCombinedSignal, dep: () => combinedReady,
+                note: () => (m => m.length ? 'Ohne Daten von: ' + m.join(', ') : '')(combinedMissing()),
+                sources: () => [['Abwasser', 'wastewater'], ['Sentinel', 'sentinelBar'], ['SARI', 'sari']].filter(([, k]) => dataPool[k]).map(([s]) => s),
+                footnote: () => dataPool.sari ? provisionalNote(false) : ''
+            },
+            saisonvergleich: {
+                el: 'season-chart-ec', get: () => seasonChart, set: c => { seasonChart = c; }, render: renderSeason, dep: () => true,
+                controls: ['season-metric', 'season-virus'],
+                sources: () => [{ ww: 'Abwasser', sentinel: 'Sentinel', sari: 'SARI' }[seasonMetric]],
+                footnote: () => seasonMetric === 'sari' ? provisionalNote(true) : ''
+            },
+            abwasser: {
+                el: 'wastewater-chart-ec', get: () => wwChart, set: c => { wwChart = c; }, render: renderWastewater, dep: 'wastewater',
+                controls: ['ww-virus'], sources: () => ['Abwasser']
+            },
+            'varianten-verlauf': {
+                el: 'variant-trend-ec', get: () => variantTrendChart, set: c => { variantTrendChart = c; }, render: renderVariants, dep: 'variants',
+                heading: () => 'Anteil der Variantengruppen je Woche', sources: () => ['Abwasser'],
+                stand: () => variantStand(dataPool.variants.trend.weeks[dataPool.variants.trend.weeks.length - 1])
+            },
+            'varianten-woche': {
+                el: 'variant-week-ec', get: () => variantWeekChart, set: c => { variantWeekChart = c; }, render: renderVariants, dep: 'variants',
+                heading: () => document.getElementById('variant-week-title').textContent, sources: () => ['Abwasser'],
+                // The bar export may be undated: then no Datenstand at all
+                stand: () => variantStand(dataPool.variants.week.week)
+            },
+            sentinel: {
+                el: 'sentinel-bar-ec', get: () => sentinelBarChart, set: c => { sentinelBarChart = c; }, render: renderSentinelBar, dep: 'sentinelBar',
+                controls: ['sentinel-mode'], sources: () => ['Sentinel']
+            },
+            'sentinel-heatmap': {
+                el: 'sentinel-heatmap-ec', get: () => sentinelHeatChart, set: c => { sentinelHeatChart = c; }, render: renderSentinelHeatmap, dep: 'sentinelBar',
+                controls: ['sentinel-mode'], heading: () => document.getElementById('sentinel-heatmap-heading').textContent, sources: () => ['Sentinel']
+            },
+            sari: {
+                el: 'sari-chart-ec', get: () => sariChart, set: c => { sariChart = c; }, render: renderSari, dep: 'sari',
+                controls: ['sari-bundesland', 'sari-station'], sources: () => ['SARI'],
+                // The Normal/Intensiv shading key, shown on the page while both are stacked
+                footnote: () => [provisionalNote(true), document.getElementById('sari-icu-note').hidden ? '' : document.getElementById('sari-icu-note').textContent]
+            },
+            'sari-inzidenz': {
+                el: 'sari-incidence-ec', get: () => incidenceChart, set: c => { incidenceChart = c; }, render: renderIncidence, dep: () => incidenceReady,
+                controls: ['incidence-diagnose', 'incidence-station'],
+                // The legend is hidden for one Land and the in-canvas title on phones
+                note: () => INCIDENCE_REGION_ORDER.filter(r => incidenceSelectedRegions.has(r)).map(r => BUNDESLAND_NAMES[r]).join(', '),
+                sources: () => ['SARI'], footnote: () => provisionalNote(true)
+            },
+            alter: {
+                el: 'sari-demographics-chart-ec', get: () => demoChart, set: c => { demoChart = c; }, render: renderDemographics, dep: 'sariDemo',
+                controls: ['sari-demo-bundesland', 'sari-demo-station', 'sari-demo-per100k'],
+                // The caption without its hint at the handles, which are not in the image
+                note: () => document.getElementById('sari-demo-range').textContent.split(' · ')[0],
+                sources: () => ['SARI']
+            },
+            demoTimeline: {
+                el: 'sari-demo-timeline-ec', get: () => demoTimelineChart, set: c => { demoTimelineChart = c; }, render: rebuildDemoTimeline, dep: 'sariDemo'
+            },
+            'alter-heatmap': {
+                el: 'sari-heatmap-ec', get: () => ageHeatmapChart, set: c => { ageHeatmapChart = c; }, render: renderAgeHeatmap, dep: 'sariDemo',
+                controls: ['sari-heatmap-bundesland', 'sari-heatmap-station', 'sari-heatmap-diagnose', 'sari-heatmap-per100k', 'sari-heatmap-normalize'],
+                sources: () => ['SARI'], footnote: () => provisionalNote(false)
+            }
+        };
+        const chartEntries = Object.values(CHART_REGISTRY);
+        let charts = chartEntries.map(e => e.get());
         const responsiveRenderers = [
             [() => mapState.ready, renderMap],
             ['wastewater', renderWastewater],
@@ -3778,20 +3923,8 @@
 
         function reinitChartsForTheme() {
             charts.forEach(c => c.dispose());
-            mapChart = initChart('map-chart-ec');
-            wwChart = initChart('wastewater-chart-ec');
-            variantTrendChart = initChart('variant-trend-ec');
-            variantWeekChart = initChart('variant-week-ec');
-            combinedChart = initChart('combined-chart-ec');
-            seasonChart = initChart('season-chart-ec');
-            sentinelBarChart = initChart('sentinel-bar-ec');
-            sentinelHeatChart = initChart('sentinel-heatmap-ec');
-            sariChart = initChart('sari-chart-ec');
-            incidenceChart = initChart('sari-incidence-ec');
-            demoChart = initChart('sari-demographics-chart-ec');
-            demoTimelineChart = initChart('sari-demo-timeline-ec');
-            ageHeatmapChart = initChart('sari-heatmap-ec');
-            charts = [mapChart, wwChart, variantTrendChart, variantWeekChart, combinedChart, seasonChart, sentinelBarChart, sentinelHeatChart, sariChart, incidenceChart, demoChart, demoTimelineChart, ageHeatmapChart];
+            for (const e of chartEntries) e.set(initChart(e.el));
+            charts = chartEntries.map(e => e.get());
             for (const [dep, render] of responsiveRenderers) {
                 if (hasData(dep)) render();
             }
@@ -3812,6 +3945,299 @@
         themeToggleBtn.disabled = false;  // disabled in the HTML until this listener exists
         themeToggleBtn.addEventListener('click', () => {
             setTheme(effectiveTheme() === 'dark' ? 'light' : 'dark', true);
+        });
+
+        // ==================== Bild speichern ====================
+        // Each chart's button saves a PNG: the chart as shown (zoom, hidden
+        // series, mode), always light, with the card title, the selection, the
+        // sources and the Datenstand around it, so the image explains itself
+        // once it is passed on.
+
+        // Carry what only the on-page instance knows: zoom window, legend selection, colour-scale range
+        function copyChartView(from, to) {
+            const o = from.getOption();
+            if (!o) return;
+            // The toolbox's area-select zooms come last and do not exist on the copy (no toolbox)
+            (o.dataZoom || []).forEach((z, i) => {
+                if (z.type !== 'select') to.dispatchAction({ type: 'dataZoom', dataZoomIndex: i, start: z.start, end: z.end });
+            });
+            const off = Object.entries((o.legend && o.legend[0] && o.legend[0].selected) || {}).filter(([, on]) => !on).map(([name]) => ({ name }));
+            if (off.length) to.dispatchAction({ type: 'legendUnSelect', batch: off });
+            (o.visualMap || []).forEach((v, i) => {
+                if (v.type === 'continuous' && v.range) to.dispatchAction({ type: 'selectDataRange', visualMapIndex: i, selected: v.range });
+            });
+        }
+
+        // The chart as shown, drawn by its own renderer into a detached light-theme
+        // instance: getOption() of a dark chart carries the dark theme's colours.
+        function renderLightCanvas(entry) {
+            // Entries sharing a renderer are swapped together: renderVariants draws two
+            // charts, and the one not exported would otherwise be redrawn on the page
+            const group = chartEntries.filter(e => e.render === entry.render);
+            const live = group.map(e => e.get());
+            const temp = live.map(c => {
+                const t = echarts.init(document.createElement('div'), 'lightTheme', { width: c.getWidth(), height: c.getHeight(), devicePixelRatio: 2 });
+                const set = t.setOption;
+                // No animation (the canvas is read at once, bars would be at height 0),
+                // no toolbox icons, no chunked drawing (a progressive heatmap comes out
+                // part blank), and every legend entry instead of a paged scroll legend
+                t.setOption = (o, ...rest) => set.call(t, {
+                    ...o, animation: false, toolbox: { show: false },
+                    ...(o.legend && o.legend.type === 'scroll' ? { legend: { ...o.legend, type: 'plain' } } : {}),
+                    ...(Array.isArray(o.series) ? { series: o.series.map(sr => ({ ...sr, progressive: 0 })) } : {})
+                }, ...rest);
+                return t;
+            });
+            // Synchronous from here to the finally: no other code sees the swapped variables
+            exportLight = true;
+            group.forEach((e, i) => e.set(temp[i]));
+            try {
+                entry.render();
+                group.forEach((e, i) => copyChartView(live[i], temp[i]));
+                const t = entry.get(), o = t.getOption();
+                // "Keine Daten" state, or only overlays (programme start, provisional box).
+                // Unnamed series (map, heatmaps) count as data.
+                if (!o || !o.series || !o.series.some(sr => !String(sr.name || '').startsWith('__'))) return null;
+                fitWrappedLegend(t, o);
+                return t.renderToCanvas({ pixelRatio: 2, backgroundColor: '#ffffff' });
+            } finally {
+                exportLight = false;
+                group.forEach((e, i) => e.set(live[i]));
+                temp.forEach(t => t.dispose());
+            }
+        }
+
+        // A plain legend that wrapped onto more rows than the layout's one grows the
+        // image by the added rows, so the grid (and the y-axis name above it) moves
+        // down by as much and keeps at least the page's spacing to the last row. Reads the
+        // legend's view, which ECharts 5.5 does not document: without it the image
+        // keeps its size.
+        function fitWrappedLegend(t, o) {
+            const lm = t.getModel().getComponent('legend');
+            if (!lm || lm.get('show') === false || typeof t.getViewOfComponentModel !== 'function') return;
+            const view = t.getViewOfComponentModel(lm);
+            const content = view && view.getContentGroup && view.getContentGroup();
+            if (!content) return;
+            const rows = content.children().map(c => c.y);
+            const added = Math.max(...rows) - Math.min(...rows);
+            // Plus a little air: on phones the axis name sits close under the legend
+            const extra = added > 0 ? Math.ceil(added) + 8 : 0;
+            const grids = o.grid || [];
+            if (!extra || !grids.some(g => typeof g.top === 'number')) return;
+            t.resize({ height: t.getHeight() + extra });
+            t.setOption({ grid: grids.map(g => typeof g.top === 'number' ? { top: g.top + extra } : {}) });
+        }
+
+        // Current choice of a control: segmented "Influenza", select "Bundesland: Wien",
+        // checkbox its label while ticked
+        function controlText(id) {
+            const el = document.getElementById(id);
+            if (!el) return '';
+            if (el.classList.contains('segmented')) {
+                const span = el.querySelector('input:checked + span');
+                return span ? span.textContent : '';
+            }
+            if (el.tagName === 'SELECT') {
+                const label = document.querySelector(`label[for="${id}"]`);
+                const opt = el.selectedOptions[0];
+                return opt ? `${label ? label.textContent.trim() + ' ' : ''}${opt.textContent}` : '';
+            }
+            if (el.type === 'checkbox' && el.checked) {
+                const text = el.closest('label').querySelector('.toggle-text');
+                return text ? text.textContent : '';
+            }
+            return '';
+        }
+
+        function chartImageTexts(btn, entry) {
+            const h3 = btn.closest('section').querySelector('h3');
+            // The h3's own text, without the tag's styled span
+            const title = [...h3.childNodes].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join('').trim()
+                + (h3.querySelector('.experimental-tag') ? ' (experimentell)' : '');
+            const heading = entry.heading ? entry.heading() : '';
+            // A choice the heading already names ("Erregeranteil nach Virustyp") is not repeated
+            const state = [...(entry.controls || []).map(controlText), entry.note ? entry.note() : '']
+                .map(t => t.trim()).filter(t => t && !heading.includes(t)).join(' · ');
+            const sources = entry.sources();
+            const credits = sources.map(s => SOURCE_CREDIT[s]);
+            const credit = credits.length
+                ? (credits.length > 1 ? 'Quellen: ' : 'Quelle: ') + credits.join(', ') + (entry.mapCredit ? ' · ' + MAP_CREDIT : '')
+                : (entry.mapCredit ? MAP_CREDIT : '');
+            const stand = entry.stand ? entry.stand()
+                : sources.filter(s => freshness[s]).map(s => `${s} ${formatKW(freshness[s])}`).join(' · ');
+            return {
+                title,
+                heading,
+                state,
+                footer: [credit, 'virenradar.at' + (stand ? ' · Datenstand: ' + stand : '')].concat(entry.footnote ? entry.footnote() : []).filter(Boolean)
+            };
+        }
+
+        function wrapLines(ctx, text, maxWidth) {
+            const lines = [];
+            let line = '';
+            for (const word of text.split(/\s+/)) {
+                const next = line ? line + ' ' + word : word;
+                if (line && ctx.measureText(next).width > maxWidth) { lines.push(line); line = word; }
+                else line = next;
+            }
+            if (line) lines.push(line);
+            return lines;
+        }
+
+        const IMAGE_INK = CHART_INK.light;
+        // Header, chart, map legend and footer on one white canvas, 2× scale.
+        // Composited rather than an ECharts title, which would collide with each
+        // chart's own legend rows and grid.
+        function composeImage(entry, chartCanvas, texts) {
+            const S = 2, PAD = 16;
+            const W = chartCanvas.width / S, chartH = chartCanvas.height / S, maxW = W - 2 * PAD;
+            const family = getComputedStyle(document.body).fontFamily;
+            const ctx = document.createElement('canvas').getContext('2d');
+            const font = (size, weight = 400) => `${weight} ${size}px ${family}`;
+            const block = (text, size, weight, color, gap) => {
+                ctx.font = font(size, weight);
+                return { lines: wrapLines(ctx, text, maxW), size, weight, color, lineH: Math.round(size * 1.35), gap };
+            };
+            const header = [
+                block(texts.title, 18, 700, IMAGE_INK.strong, 4),
+                texts.heading && block(texts.heading, 14, 600, IMAGE_INK.strong, 2),
+                texts.state && block(texts.state, 13, 400, IMAGE_INK.muted, 2)
+            ].filter(Boolean);
+            const footer = texts.footer.map(t => block(t, 12, 400, IMAGE_INK.muted, 2));
+            const height = blocks => blocks.reduce((h, b) => h + b.lines.length * b.lineH + b.gap, 0);
+
+            // Map trend legend: the on-page legend is HTML, so without it the
+            // marker colours would have no key. Laid out once to measure, once to draw.
+            const legendItems = entry.legend ? [...document.querySelectorAll('.map-legend li')].map(li => {
+                const dot = li.querySelector('.trend-dot');
+                return { cls: dot ? dot.dataset.trend : null, text: li.textContent.trim() };
+            }) : [];
+            const DOT = 10, ROW = 18;
+            const caption = entry.legendCaption ? entry.legendCaption() : '';
+            function legendLayout(y0, draw) {
+                if (!legendItems.length) return 0;
+                let x = PAD, y = y0;
+                // What the area colours and the circles stand for, above the trend key
+                if (caption) {
+                    ctx.font = font(12, 600);
+                    for (const line of wrapLines(ctx, caption, maxW)) {
+                        if (draw) { ctx.fillStyle = IMAGE_INK.strong; ctx.fillText(line, PAD, y + 3); }
+                        y += ROW;
+                    }
+                }
+                ctx.font = font(12);
+                for (const it of legendItems) {
+                    const w = (it.cls ? DOT + 6 : 0) + ctx.measureText(it.text).width;
+                    if (x > PAD && x + w > W - PAD) { x = PAD; y += ROW; }
+                    if (draw) {
+                        if (it.cls) {
+                            const c = MAP_PALETTE.light.trend[it.cls];
+                            ctx.beginPath();
+                            ctx.arc(x + DOT / 2, y + ROW / 2, DOT / 2 - 1, 0, 2 * Math.PI);
+                            if (TREND_CLASSES[it.cls].angle == null) {
+                                ctx.setLineDash(it.cls === 'none' ? [2, 2] : []);
+                                ctx.lineWidth = 2;
+                                ctx.strokeStyle = c;
+                                ctx.stroke();
+                                ctx.setLineDash([]);
+                            } else {
+                                ctx.fillStyle = c;
+                                ctx.fill();
+                            }
+                        }
+                        ctx.fillStyle = IMAGE_INK.muted;
+                        ctx.fillText(it.text, x + (it.cls ? DOT + 6 : 0), y + 3);
+                    }
+                    x += w + 16;
+                }
+                return y + ROW - y0;
+            }
+
+            const headerH = 14 + height(header) + 6;
+            const legendH = legendItems.length ? legendLayout(0, false) + 6 : 0;
+            const footerH = 8 + height(footer) + 10;
+            const canvas = ctx.canvas;
+            canvas.width = Math.ceil(W * S);
+            canvas.height = Math.ceil((headerH + chartH + legendH + footerH) * S);
+            ctx.scale(S, S);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, W, headerH + chartH + legendH + footerH);
+            ctx.textBaseline = 'top';
+            const drawBlocks = (blocks, y) => {
+                for (const b of blocks) {
+                    b.lines.forEach((line, i) => {
+                        ctx.font = font(b.size, b.weight);
+                        ctx.fillStyle = b.color;
+                        let x = PAD;
+                        // The site's name leads the Datenstand line in bold
+                        if (line.startsWith('virenradar.at')) {
+                            ctx.font = font(b.size, 700);
+                            ctx.fillText('virenradar.at', x, y);
+                            x += ctx.measureText('virenradar.at').width;
+                            ctx.font = font(b.size, b.weight);
+                            line = line.slice('virenradar.at'.length);
+                        }
+                        ctx.fillText(line, x, y);
+                        y += b.lineH;
+                    });
+                    y += b.gap;
+                }
+            };
+            drawBlocks(header, 14);
+            ctx.drawImage(chartCanvas, 0, headerH, W, chartH);
+            legendLayout(headerH + chartH, true);
+            drawBlocks(footer, headerH + chartH + legendH + 8);
+            return canvas;
+        }
+
+        async function saveChartImage(btn) {
+            const entry = CHART_REGISTRY[btn.dataset.chart];
+            if (!entry || btn.closest('section').classList.contains('failed') || !hasData(entry.dep)) {
+                shareFeedback('Diagramm ist nicht geladen');
+                return;
+            }
+            let canvas;
+            try {
+                const chartCanvas = renderLightCanvas(entry);
+                if (!chartCanvas) { shareFeedback('Für diese Auswahl gibt es kein Diagramm'); return; }
+                canvas = composeImage(entry, chartCanvas, chartImageTexts(btn, entry));
+            } catch (e) {
+                console.error(e);
+                shareFeedback('Bild konnte nicht erstellt werden');
+                return;
+            }
+            const name = `virenradar-${btn.dataset.chart}-${isoToYMD(new Date())}.png`;
+            // Built synchronously (no toBlob await), so navigator.share still runs
+            // inside the click's user activation, which Safari insists on
+            const dataUrl = canvas.toDataURL('image/png');
+            const bin = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            const blob = new Blob([bytes], { type: 'image/png' });
+            // Phones: the share sheet, as for the link. Files only: with a url or
+            // text next to it, several targets drop the image.
+            if (matchMedia('(pointer: coarse)').matches && navigator.canShare) {
+                const file = new File([blob], name, { type: 'image/png' });
+                if (navigator.canShare({ files: [file] })) {
+                    try { await navigator.share({ files: [file] }); return; } catch (e) {
+                        if (e.name === 'AbortError') return;  // the reader closed the sheet
+                    }
+                }
+            }
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = name;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+            shareFeedback('Bild gespeichert ✓');
+        }
+        // Usable at once: a chart still loading, failed or empty is caught at the click
+        document.querySelectorAll('.chart-save').forEach(b => {
+            b.addEventListener('click', () => saveChartImage(b));
+            b.disabled = false;  // disabled in the HTML until this listener exists
         });
 
         buildSegmented(document.getElementById('time-range'), 'time-range', TIME_RANGES, timeRange, key => {
@@ -3963,12 +4389,7 @@
         Promise.all([tasks[0], tasks[1], tasks[3]]).then(() => {
             const status = document.getElementById('combined-loading');
             try {
-                const missing = [];
-                if (!dataPool.wastewater) missing.push('Abwasser');
-                else if (dataPool.wastewaterFailed && dataPool.wastewaterFailed.length)
-                    missing.push('Abwasser ' + dataPool.wastewaterFailed.map(f => f.replace(/ \(.*\)$/, '')).join(', '));
-                if (!dataPool.sari) missing.push('SARI');
-                if (!dataPool.sentinelBar) missing.push('Sentinel');
+                const missing = combinedMissing();
                 if (!dataPool.wastewater && !dataPool.sari && !dataPool.sentinelBar) {
                     setSectionError(status, 'keine der drei Quellen erreichbar');
                     return;

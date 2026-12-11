@@ -4,7 +4,8 @@
 Catches what a reader would see first: a blank page while the chart CDN
 stalls, JavaScript errors, sideways scrolling on a phone (also with every
 collapsible block opened), nav controls pushed off screen, an empty
-"Lage auf einen Blick" table, map numbers that disagree with the
+"Lage auf einen Blick" table, a chart that cannot be saved as an image
+(desktop), map numbers that disagree with the
 independent recomputation in verify_map.py, and an offline reload that does
 not come back from the service worker's copy (Chromium only: it runs against
 the deployed, compressed files, which a local server does not reproduce).
@@ -110,6 +111,16 @@ def normal_load(browser, url, opts, rep, case):
     page.wait_for_timeout(500)
     lay = page.evaluate(LAYOUT_JS)
     rep.check(not lay["hscroll"], case, f"no sideways scroll with every block opened ({lay['scrollW']} <= {lay['W']})")
+    if not opts.get("has_touch"):
+        # Desktop saves the image as a download; touch devices open the share sheet
+        name = ""
+        try:
+            with page.expect_download(timeout=15000) as d:
+                page.click('.chart-save[data-chart="abwasser"]')
+            name = d.value.suggested_filename
+        except Exception as e:
+            name = f"no download ({str(e).splitlines()[0][:100]})"
+        rep.check(bool(re.fullmatch(r"virenradar-abwasser-\d{4}-\d{2}-\d{2}\.png", name)), case, f"chart saved as image: {name}")
     rep.check(not errors, case, f"no JavaScript errors {errors or ''}".rstrip())
     ctx.close()
 
