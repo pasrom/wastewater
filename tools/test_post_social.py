@@ -178,36 +178,23 @@ STORY_FLOW = ['recentStories'] + IG_FLOW[1:]
 class Lengths(unittest.TestCase):
     def test_today_uses_full_text(self):
         c = ps.compose_texts(TODAY, WEEKS)
-        self.assertEqual(c['candidate'], {'bluesky': 1, 'x': 1, 'instagram': 1})
+        self.assertEqual(c['candidate'], {'bluesky': 1, 'instagram': 1})
         self.assertEqual(ps.bluesky_length(c['text']['bluesky']), 240)
-        self.assertEqual(ps.x_length(c['text']['x']), 250)
 
     def test_worst_case_drops_lines_never_cuts(self):
         self.assertEqual(len(WORST), 211)
         c = ps.compose_texts(WORST, WEEKS)
-        self.assertEqual(c['candidate'], {'bluesky': 2, 'x': 3, 'instagram': 1})
+        self.assertEqual(c['candidate'], {'bluesky': 2, 'instagram': 1})
         self.assertEqual(ps.bluesky_length(c['text']['bluesky']), 280)
-        self.assertEqual(ps.x_length(c['text']['x']), 269)
         for t in c['text'].values():
             self.assertTrue(t.startswith(WORST))
 
     def test_nothing_fits(self):
         c = ps.compose_texts('x' * 400, WEEKS)
         self.assertEqual(set(c['text']), {'instagram'})
-        self.assertEqual(c['candidate'], {'bluesky': None, 'x': None, 'instagram': 1})
+        self.assertEqual(c['candidate'], {'bluesky': None, 'instagram': 1})
         c = ps.compose_texts('x' * 2200, WEEKS)
         self.assertEqual(c['text'], {})
-
-    def test_x_length(self):
-        self.assertEqual(ps.x_length('a' * 257 + ' https://virenradar.at'), 281)
-        self.assertEqual(ps.x_length('…'), 2)
-        for ch in ('·', 'ä', '–'):
-            self.assertEqual(ps.x_length(ch), 1, ch)
-        self.assertEqual(ps.x_length('ä'), 1)  # NFD ä
-
-    def test_x_text_has_one_link_only(self):
-        x = ps.compose_texts(TODAY, WEEKS)['text']['x']
-        self.assertEqual(x.count('virenradar.at'), 1)
 
     def test_instagram_caption(self):
         for summary in (TODAY, WORST):
@@ -373,7 +360,7 @@ class Flow(FlowBase):
         self.run_step(env={})
         s = self.social()
         self.assertEqual((s['id'], s['post_id'], s['post_updated']), (ENTRY_ID, POST_ID, UPDATED))
-        self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
+        self.assertEqual(set(s['text']), {'bluesky', 'instagram'})
         self.assertNotIn('posted', s)
 
     def test_first_run_is_baseline(self):
@@ -431,7 +418,7 @@ class Flow(FlowBase):
         self.assertIn('::warning title=Bluesky post failed::RuntimeError', out)
         self.assertNotIn('boom', out)
         s = self.social()
-        self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
+        self.assertEqual(set(s['text']), {'bluesky', 'instagram'})
         self.assertEqual(s['posted']['bluesky'], {'id': POST_ID, 'status': 'failed'})
 
     def test_sentinel_or_sari_only_entry_does_not_repost(self):
@@ -666,7 +653,7 @@ class InstagramFlow(FlowBase):
                 self.ig_step(FakeGraph(kill_at=step), post_current=True)
             s = self.social()
             self.assertEqual(s['posted'], pushed)
-            self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
+            self.assertEqual(set(s['text']), {'bluesky', 'instagram'})
         self.assertFalse((self.dir / 'social.json.tmp').exists())
 
     def test_each_platform_leaves_the_other_alone(self):

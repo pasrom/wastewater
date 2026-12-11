@@ -89,7 +89,7 @@ viruses with a count and their own week).
 `social.json` is written after the data push by `tools/post_social.py` (standard library only):
 the newest feed entry id, the post id (`post_id`, one per Abwasser week, and `post_updated`, the
 time of the oldest feed entry with that week), the post text per platform (`text.bluesky` at most
-300 graphemes, `text.x` at most 280 weighted characters with the link counted as 23), the alt text,
+300 graphemes), the alt text,
 og.png's size and SHA-256 (`image`), ig.jpg's (`image_instagram`), ig_story.jpg's
 (`image_instagram_story`), the Instagram caption
 (`text.instagram`, at most 2200 characters and 5 hashtags; "Link im Profil", since caption links
@@ -106,8 +106,7 @@ id older than 72 hours is skipped; a failed post is recorded as `failed` and ret
 run within those 72 hours, and never fails the job (warning annotation and job summary).
 `tools/test_post_social.py` runs first in the same job; if it fails, nothing is written or posted.
 fetch_all_data.py builds og.png before the feed and adds a feed entry only when the image
-succeeded, so a new text never pairs with last week's image. `text.x` and `post_id` are kept for
-use outside this repository; nothing here posts to X. `python3 tools/post_social.py --data-dir
+succeeded, so a new text never pairs with last week's image. `python3 tools/post_social.py --data-dir
 <data checkout> --dry-run` prints what would be posted without any network call.
 
 Instagram (Instagram API with Unified Login: `graph.facebook.com`, pinned to `v27.0` in `IG_GRAPH`,
