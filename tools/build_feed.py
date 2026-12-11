@@ -7,7 +7,8 @@ without news leaves feed.xml byte for byte unchanged, so the data commit stays
 empty. Entries already in the feed are read back and re-rendered unchanged.
 
 The entry text is the page's Wochensatz, computed with verify_map's trend rule
-(the AGES rule the map and the glance card use), plus the Datenstand line.
+(the AGES rule the map and the glance card use), the Sentinel and SARI
+sentences of the weekly post, and the Datenstand line.
 
 It also holds the glance card's Sentinel and SARI numbers as sentences
 (sentinel_facts, sari_facts), shared with post_social.py.
@@ -312,7 +313,10 @@ def build_feed(data_dir, now=None):
         moved = [k for k, d in weeks.items() if f'{k}-{week_key(d)}' not in prev] or list(weeks)
         title = 'Neue Daten: ' + ' · '.join(f'{k} {kw(weeks[k])}' for k in moved)
         stand = 'Datenstand: ' + ' · '.join(f'{k} {kw(d)}' for k, d in weeks.items()) + '.'
-        summary = ' '.join(s for s in (week_summary(data_dir), stand, SOURCES_TEXT) if s)
+        facts = glance_facts(data_dir, weeks.get('Abwasser'))
+        sentences = (facts['sentinel'] and sentinel_sentence(facts['sentinel'], long=True),
+                     facts['sari'] and sari_sentence(facts['sari'], long=True))
+        summary = ' '.join(s for s in (week_summary(data_dir), *sentences, stand, SOURCES_TEXT) if s)
         stamp = (now or dt.datetime.now(dt.timezone.utc)).strftime('%Y-%m-%dT%H:%M:%SZ')
         entries.insert(0, {'id': entry_id, 'title': title, 'updated': stamp, 'summary': summary})
         new = title

@@ -63,7 +63,9 @@ loads `${DATA_BASE}/<path>` with `DATA_BASE` = `https://raw.githubusercontent.co
 `feed.xml` gets one entry per data state (newest week of Abwasser, Sentinel and SARI): the entry
 id is built from those weeks, so a fetch without a new week leaves the file unchanged; the text is
 the page's Wochensatz recomputed in Python with `verify_map.trend` (keep it in step with
-`weekSummary` in index.html), plus Datenstand and source attribution; at most 20 entries.
+`weekSummary` in index.html), the long Sentinel and SARI sentences of the post (see `social.json`
+below), Datenstand and source attribution; at most 20 entries. Entries already in the feed are
+read back unchanged, so a changed text never rewrites or re-adds an old entry.
 raw.githubusercontent serves it as `text/plain`; feed readers parse it, browsers show the XML.
 
 `og.png` (1200×630, served as `image/png`) shows the title, the same Wochensatz (`week_summary` from

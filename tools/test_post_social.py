@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Unit checks for post_social.py and the post sentences of build_feed.py:
-number format, the Sentinel and SARI facts and sentences against the glance
-card's rules, lengths and the candidate ladder, facet byte offsets, state
-decisions, the Bluesky, Instagram and Instagram story flows against fake
-request helpers, the live social.json state (every platform already posted)
-never reposting, and an idempotent social.json.
+"""Unit checks for post_social.py and the post sentences of build_feed.py
+(also in the feed entry): number format, the Sentinel and SARI facts and
+sentences against the glance card's rules, lengths and the candidate ladder,
+facet byte offsets, state decisions, the Bluesky, Instagram and Instagram
+story flows against fake request helpers, the live social.json state (every
+platform already posted) never reposting, and an idempotent social.json.
 
 Standard library only, no network: python3 tools/test_post_social.py
 """
@@ -489,6 +489,31 @@ class Ladder(unittest.TestCase):
 
     def test_alt_text_unchanged_by_sentences(self):
         self.assertEqual(ps.compose_texts(TODAY, WEEKS, SENT, SARI)['alt'], ps.compose_texts(TODAY, WEEKS)['alt'])
+
+
+class Feed(unittest.TestCase):
+    """build_feed: a new entry carries the long sentences; old entries stay as they are."""
+
+    def test_entry_text_and_old_entries(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(bf, 'newest_weeks', return_value=WEEKS), \
+                mock.patch.object(bf, 'week_summary', return_value=TODAY), \
+                mock.patch.object(bf, 'glance_facts', return_value={'sentinel': SENT, 'sari': SARI}):
+            path = Path(tmp) / 'feed.xml'
+            old = {'id': 'tag:virenradar.at,2026:stand/Abwasser-2026-W49/SARI-2026-W48/Sentinel-2026-W48',
+                   'title': 'Neue Daten: Abwasser KW 49/2026', 'updated': '2026-12-04T11:00:00Z',
+                   'summary': 'Abwasser KW 49/2026: alt. Datenstand: alt.'}
+            path.write_text(render([old]), encoding='utf-8')
+            self.assertEqual(bf.build_feed(tmp, now=NOW), 'Neue Daten: Abwasser KW 50/2026 · Sentinel KW 49/2026 · '
+                                                          'SARI KW 49/2026')
+            new, kept = bf.read_entries(path)
+            self.assertEqual(kept, old)
+            self.assertTrue(new['summary'].startswith(f'{TODAY} {SENT_LONG} {SARI_LONG} Datenstand: '))
+            # A run with other sentences but the same weeks changes nothing
+            before = path.read_bytes()
+            with mock.patch.object(bf, 'glance_facts', return_value={'sentinel': None, 'sari': None}):
+                self.assertIsNone(bf.build_feed(tmp, now=NOW + dt.timedelta(days=1)))
+            self.assertEqual(path.read_bytes(), before)
 
 
 class Facet(unittest.TestCase):
