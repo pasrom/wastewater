@@ -78,10 +78,13 @@ each side, which the 64 px margin absorbs. fetch_all_data.py builds it in its ow
 if it fails, the stale file is deleted, so the Instagram post waits instead of showing last week.
 `ig_story.jpg` (1080×1920, 9:16, same JPEG settings) is the same content again for the Instagram
 story, built in the same way in its own try (a failure deletes only that file). The story app lays
-its header over the top 250 px and the reply bar over the bottom 340 px, so everything, the sources
-included (CC BY attribution), sits between y=250 and y=1580. The API cannot add a link sticker, so a
-bar with "virenradar.at" stands in for it. Check a layout change by eye against those two zones,
-also with the longest Wochensatz (211 characters, all three viruses with a count and their own week).
+its header over the top 250 px; on current phones the reply bar sits below the 9:16 frame, on shorter
+screens it covers about the bottom 220 px. So the content block, the sources included (CC BY
+attribution), is measured once and drawn vertically centred between y=250 and y=1700
+(`STORY_SAFE`); the small address line of the other layouts is left out, since the header would fade
+it. The API cannot add a link sticker, so a bar with "virenradar.at" stands in for it. Check a layout
+change by eye against those two edges, also with the longest Wochensatz (211 characters, all three
+viruses with a count and their own week).
 
 `social.json` is written after the data push by `tools/post_social.py` (standard library only):
 the newest feed entry id, the post id (`post_id`, one per Abwasser week, and `post_updated`, the

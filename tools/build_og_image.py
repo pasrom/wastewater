@@ -31,10 +31,13 @@ IG_STORY_FILE = 'ig_story.jpg'
 GEO_DIR = Path(__file__).resolve().parent.parent / 'geo'
 W, H = 1200, 630
 IG_W, IG_H = 1080, 1350  # 4:5, the tallest ratio Instagram accepts for a feed image
-# 9:16, Instagram's story format. The app lays its header over the top 250 px and
-# the reply bar over the bottom 340 px, so all of the story stays between them.
+# 9:16, Instagram's story format. The app lays its header over the top 250 px. On
+# current phones the reply bar sits below the 9:16 frame; on shorter screens it covers
+# about the bottom 220 px, so all of the story stays between those two edges.
 STORY_W, STORY_H = 1080, 1920
 STORY_STAND_PX, STORY_SOURCES_PX = 24, 22  # read on a phone held at arm's length
+STORY_SAFE = (250, 1700)  # clear of the app's header (top) and reply bar (bottom)
+STORY_MAP_H = 560
 SCALE = 2  # drawn at twice the size, then downsampled: smooth edges without per-shape antialiasing
 MAP_VIRUS = ('sarscov2', 'SARS-CoV-2')
 
@@ -263,47 +266,56 @@ def to_jpeg(img, width, height):
 
 
 def render_story(data_dir, fonts=None):
-    """The Instagram story as JPEG bytes: ig.jpg's content in 9:16, kept
-    between y=250 and y=1580 (see STORY_W, STORY_H). The API cannot add a link sticker,
-    so a bar with the address stands in for it."""
+    """The Instagram story as JPEG bytes: ig.jpg's content in 9:16, centred between
+    y=STORY_SAFE[0] and y=STORY_SAFE[1], clear of the app's header and reply bar. The
+    API cannot add a link sticker, so a bar with the address stands in for it; the
+    small address line of the other layouts is left out, since the header would fade it."""
     reg, bold = fonts or load_fonts()
-    img = Image.new('RGB', (STORY_W * SCALE, STORY_H * SCALE), SURFACE)
-    d = ImageDraw.Draw(img)
     S = lambda v: v * SCALE
     pad = S(64)
     width = S(STORY_W) - 2 * pad
-
-    d.text((pad, S(270)), 'virenradar.at', font=bold(30), fill=ACCENT)
-    d.text((pad, S(314)), 'Atemwegsviren in Österreich', font=bold(52), fill=INK)
-
     sentence = week_summary(Path(data_dir)) or NO_SENTENCE
-    f, step, lines = fit_sentence(d, sentence, reg, (56, 52, 48, 44, 40, 36, 32), width, S(330))
-    y = S(400)
-    for line in lines:
-        d.text((pad, y), line, font=f, fill=INK)
-        y += step
-
     classes, heading = map_heading(data_dir)
-    d.text((pad, S(740)), heading[0], font=bold(28), fill=INK)
-    d.text((pad, S(780)), heading[1], font=reg(24), fill=MUTED)
-    draw_map(d, (pad, S(830), S(STORY_W) - pad, S(1230)), classes, dot=12)
-    draw_legend(d, pad, S(1245), reg(24), 3, width // 3, S(40))
-
     stand = datenstand(data_dir, ' ')
-    y = S(1340)
-    if stand:
-        f = reg(STORY_STAND_PX)
-        for line in wrap(d, 'Datenstand: ' + ' · '.join(stand), f, width):
+
+    def draw(d, top):
+        """Draw the block from y=top (scaled px) and return its bottom edge."""
+        y = top
+        d.text((pad, y), 'Atemwegsviren in Österreich', font=bold(52), fill=INK)
+        f, step, lines = fit_sentence(d, sentence, reg, (56, 52, 48, 44, 40, 36, 32), width, S(330))
+        y += S(86)
+        for line in lines:
             d.text((pad, y), line, font=f, fill=INK)
-            y += S(32)
-    y = max(y + S(12), S(1384))
-    d.rounded_rectangle((pad, y, S(STORY_W) - pad, y + S(80)), radius=S(40), fill=ACCENT)
-    d.text((S(STORY_W) // 2, y + S(40)), 'virenradar.at', font=bold(48), fill=SURFACE, anchor='mm')
-    y += S(94)
-    f = reg(STORY_SOURCES_PX)
-    for line in [ln for part in SOURCES.split(' · ') for ln in wrap(d, part, f, width)]:
-        d.text((pad, y), line, font=f, fill=MUTED)
-        y += S(round(STORY_SOURCES_PX * 1.4))
+            y += step
+        y += S(28)
+        d.text((pad, y), heading[0], font=bold(28), fill=INK)
+        d.text((pad, y + S(40)), heading[1], font=reg(24), fill=MUTED)
+        y += S(90)
+        draw_map(d, (pad, y, S(STORY_W) - pad, y + S(STORY_MAP_H)), classes, dot=12)
+        y += S(STORY_MAP_H + 15)
+        draw_legend(d, pad, y, reg(24), 3, width // 3, S(40))
+        y += S(95)
+        if stand:
+            f = reg(STORY_STAND_PX)
+            for line in wrap(d, 'Datenstand: ' + ' · '.join(stand), f, width):
+                d.text((pad, y), line, font=f, fill=INK)
+                y += S(32)
+        y += S(12)
+        d.rounded_rectangle((pad, y, S(STORY_W) - pad, y + S(80)), radius=S(40), fill=ACCENT)
+        d.text((S(STORY_W) // 2, y + S(40)), 'virenradar.at', font=bold(48), fill=SURFACE, anchor='mm')
+        y += S(94)
+        f = reg(STORY_SOURCES_PX)
+        for line in [ln for part in SOURCES.split(' · ') for ln in wrap(d, part, f, width)]:
+            d.text((pad, y), line, font=f, fill=MUTED)
+            y += S(round(STORY_SOURCES_PX * 1.4))
+        return y
+
+    # Measure on a scratch canvas, then draw once, centred in the safe zone
+    scratch = Image.new('RGB', (S(STORY_W), S(STORY_H)), SURFACE)
+    height = draw(ImageDraw.Draw(scratch), 0)
+    top = S(STORY_SAFE[0]) + max(0, (S(STORY_SAFE[1] - STORY_SAFE[0]) - height) // 2)
+    img = Image.new('RGB', (S(STORY_W), S(STORY_H)), SURFACE)
+    draw(ImageDraw.Draw(img), top)
     return to_jpeg(img, STORY_W, STORY_H)
 
 
