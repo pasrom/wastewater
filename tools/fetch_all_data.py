@@ -695,24 +695,31 @@ def main():
     print("\n=== Metadata ===")
     save_metadata(args.output_dir, results)
 
-    # 5. Atom feed: an entry when any source brought a new week. A broken feed
-    # fails the run like a stale source, but the data still gets pushed.
-    print("\n=== Feed ===")
-    try:
-        title = build_feed(args.output_dir)
-        print(f'New entry: {title}' if title else 'No new data week, feed unchanged')
-    except Exception as exc:  # noqa: BLE001 - any failure here must not stop the data push
-        print(f'Feed failed: {exc!r}')
-        errors = True
-
-    # 6. Share preview image: rewritten only when its content changed. Same rule
-    # as the feed: a failure turns the run red but the data still gets pushed.
+    # 5. Share preview image, before the feed: rewritten only when its content
+    # changed. A failure turns the run red but the data still gets pushed.
     print("\n=== Preview image ===")
+    image_ok = False
     try:
         print('og.png written' if build_og_image(args.output_dir) else 'og.png unchanged')
+        image_ok = True
     except Exception as exc:  # noqa: BLE001 - any failure here must not stop the data push
         print(f'Preview image failed: {exc!r}')
         errors = True
+
+    # 6. Atom feed: an entry when any source brought a new week. Only after the
+    # image succeeded, so a new entry (and the post texts built from it) never
+    # pairs with last week's image; the next run adds the entry. A broken feed
+    # fails the run like a stale source, but the data still gets pushed.
+    print("\n=== Feed ===")
+    if not image_ok:
+        print('Feed skipped: preview image failed, no new entry this run')
+    else:
+        try:
+            title = build_feed(args.output_dir)
+            print(f'New entry: {title}' if title else 'No new data week, feed unchanged')
+        except Exception as exc:  # noqa: BLE001 - any failure here must not stop the data push
+            print(f'Feed failed: {exc!r}')
+            errors = True
 
     print("\n" + "=" * 60)
     if errors:

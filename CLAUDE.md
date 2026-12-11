@@ -28,6 +28,8 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
 │   ├── verify_map.py       # Independent cross-check of the map numbers
 │   ├── build_feed.py       # Atom feed of new data weeks (feed.xml on data), called by fetch_all_data.py
 │   ├── build_og_image.py   # Share preview image (og.png on data, Pillow + DejaVu), called by fetch_all_data.py
+│   ├── post_social.py      # Post texts for a new data state (social.json on data) and the Bluesky post, run by fetch-data.yml
+│   ├── test_post_social.py # Unit checks: lengths, facet byte offsets, state decisions, post flow (run before posting)
 │   └── smoke_test.py       # Headless check of the live page (requirements-smoke.txt), run by smoke-test.yml
 └── .github/
     ├── dependabot.yml      # Weekly grouped updates: SHA-pinned actions, tools/requirements*.txt (uv); not ECharts
@@ -54,6 +56,7 @@ loads `${DATA_BASE}/<path>` with `DATA_BASE` = `https://raw.githubusercontent.co
 | Bundesland curves 2021–11/2025 (former programme) | `archive/sarscov2_bundeslaender.json` on `main` (same origin, static) | AGES archive `archive/json/abwassermonitoring_at_public_verlauf1.json`, see `tools/build_archive.py` |
 | Atom feed (footer "Feed", `<link rel="alternate">`) | `feed.xml` | written by `tools/build_feed.py` from the files above |
 | Share preview (`og:image`, `twitter:card` in `<head>`) | `og.png` | written by `tools/build_og_image.py` from the files above and `geo/` |
+| Post texts and post state | `social.json` | written by `tools/post_social.py` from `feed.xml`, `og.png` and the files above |
 
 `feed.xml` gets one entry per data state (newest week of Abwasser, Sentinel and SARI): the entry
 id is built from those weeks, so a fetch without a new week leaves the file unchanged; the text is
@@ -67,6 +70,26 @@ build_feed), the SARS-CoV-2 trend per plant on a map of Austria (`verify_map.tre
 date, so it is rewritten only when its bytes change. It needs DejaVu for umlauts (`fetch-data.yml`
 installs fonts-dejavu-core if missing) and deliberately has no fallback font: Pillow's bundled one
 has no umlauts. Messengers cache previews per URL, so a shared link may show an older image.
+
+`social.json` is written after the data push by `tools/post_social.py` (standard library only):
+the newest feed entry id, the post id (`post_id`, one per Abwasser week, and `post_updated`, the
+time of the oldest feed entry with that week), the post text per platform (`text.bluesky` at most
+300 graphemes, `text.x` at most 280 weighted characters with the link counted as 23), the alt text,
+og.png's size and SHA-256, and `posted.bluesky`. The sentence is `week_summary` from build_feed, as
+in the feed and the image; a text that does not fit drops the Datenstand line, then shortens the
+credit, and is never cut. The same step posts to Bluesky (createSession, uploadBlob, createRecord
+with an image embed and a link facet in UTF-8 byte offsets) when the secrets `BLUESKY_HANDLE` and
+`BLUESKY_APP_PASSWORD` exist; without them it only writes the texts. Once per `post_id`, so only
+when the Abwasser week moves: the sentence describes wastewater only, and a Sentinel- or SARI-only
+entry would repeat it. The first run with secrets records the current post id without posting
+(dispatch input `post_current` overrides, also for an old one, but never posts one twice); a post
+id older than 72 hours is skipped; a failed post is recorded as `failed` and retried by the next
+run within those 72 hours, and never fails the job (warning annotation and job summary).
+`tools/test_post_social.py` runs first in the same job; if it fails, nothing is written or posted.
+fetch_all_data.py builds og.png before the feed and adds a feed entry only when the image
+succeeded, so a new text never pairs with last week's image. `text.x` and `post_id` are kept for
+use outside this repository; nothing here posts to X. `python3 tools/post_social.py --data-dir
+<data checkout> --dry-run` prints what would be posted without any network call.
 
 ## Development
 ```bash

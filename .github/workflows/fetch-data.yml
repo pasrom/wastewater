@@ -10,9 +10,19 @@ on:
     # commits nothing.
     - cron: '17 */6 * * *'
   workflow_dispatch:  # Allow manual trigger
+    inputs:
+      post_current:
+        description: 'Post the current data state to Bluesky even if it is the first or an old one'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
+
+# A manual run must never overlap a scheduled one: both would post the same entry
+concurrency:
+  group: fetch-data
+  cancel-in-progress: false
 
 jobs:
   fetch:
@@ -66,6 +76,7 @@ jobs:
         # publishing: the other feeds are still fresh and must reach the dashboard.
         # The job stays red, so the stale source is not silently tolerated.
         # Not always(): a cancelled job may have been interrupted mid-write.
+        id: push
         if: success() || failure()
         run: |
           cd data
@@ -75,4 +86,38 @@ jobs:
           # metadata.json changes on every run (its timestamp); commit only
           # when a data file changed, so frequent runs leave no empty commits
           git diff --staged --quiet -- . ':!metadata.json' || git commit -m "chore: update data $(date +%Y-%m-%d)"
+          git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git data
+
+      # Post texts (social.json) and the Bluesky post run only after the data push,
+      # so feed.xml and og.png are public before a post points to the site. None of
+      # these steps can fail the fetch: a failure shows as a warning and in the job
+      # summary, and the next run retries.
+      - name: Check post texts
+        id: social-test
+        if: (success() || failure()) && steps.push.outcome == 'success' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 5
+        working-directory: main/tools
+        run: python test_post_social.py || { echo "::warning title=Post tests failed::posting skipped"; exit 1; }
+
+      - name: Post new data state (Bluesky)
+        if: (success() || failure()) && steps.social-test.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        working-directory: main/tools
+        env:
+          BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+        run: python post_social.py --data-dir ../../data ${{ inputs.post_current && '--post-current' || '' }}
+
+      - name: Commit and push post state
+        if: (success() || failure()) && steps.social-test.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          cd data
+          test -f social.json || exit 0
+          git add social.json
+          # Commit only social.json: metadata.json may still be staged from the data step
+          git diff --staged --quiet -- social.json || git commit -m "chore: update post state" -- social.json
           git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git data
