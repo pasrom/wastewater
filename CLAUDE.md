@@ -27,9 +27,9 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
 │   ├── build_archive.py    # Rebuilds archive/ from AGES's archive export (pinned by SHA-256)
 │   ├── verify_map.py       # Independent cross-check of the map numbers
 │   ├── build_feed.py       # Atom feed of new data weeks (feed.xml on data), called by fetch_all_data.py
-│   ├── build_og_image.py   # Share preview image og.png and Instagram image ig.jpg (on data, Pillow + DejaVu), called by fetch_all_data.py
-│   ├── post_social.py      # Post texts for a new data state (social.json on data) and the Bluesky and Instagram posts (--platform), run by fetch-data.yml
-│   ├── test_post_social.py # Unit checks: lengths, facet byte offsets, state decisions, both post flows (run before posting)
+│   ├── build_og_image.py   # Share preview image og.png, Instagram image ig.jpg and story ig_story.jpg (on data, Pillow + DejaVu), called by fetch_all_data.py
+│   ├── post_social.py      # Post texts for a new data state (social.json on data), the Bluesky and Instagram posts and the Instagram story (--platform), run by fetch-data.yml
+│   ├── test_post_social.py # Unit checks: lengths, facet byte offsets, state decisions, all three post flows (run before posting)
 │   └── smoke_test.py       # Headless check of the live page (requirements-smoke.txt), run by smoke-test.yml
 └── .github/
     ├── dependabot.yml      # Weekly grouped updates: SHA-pinned actions, tools/requirements*.txt (uv); not ECharts
@@ -54,10 +54,11 @@ loads `${DATA_BASE}/<path>` with `DATA_BASE` = `https://raw.githubusercontent.co
 | (not used by the page) | `sentinel/heatmap.json` | MedUni heatmap SVG, colour-decoded steps; still fetched by the pipeline |
 | Map boundaries, plant sites | `geo/*.json` on `main` (same origin) | see `tools/build_geo.py` |
 | Bundesland curves 2021–11/2025 (former programme) | `archive/sarscov2_bundeslaender.json` on `main` (same origin, static) | AGES archive `archive/json/abwassermonitoring_at_public_verlauf1.json`, see `tools/build_archive.py` |
-| Atom feed (footer "Feed", `<link rel="alternate">`) | `feed.xml` | written by `tools/build_feed.py` from the files above |
+| Atom feed ("Feed (Atom)" in the follow line under Lage auf einen Blick and in the footer line "Neue Wochen", `<link rel="alternate">`) | `feed.xml` | written by `tools/build_feed.py` from the files above |
 | Share preview (`og:image`, `twitter:card` in `<head>`) | `og.png` | written by `tools/build_og_image.py` from the files above and `geo/` |
 | Instagram image | `ig.jpg` | written by `tools/build_og_image.py`, same content as `og.png` in 1080×1350 |
-| Post texts and post state | `social.json` | written by `tools/post_social.py` from `feed.xml`, `og.png`, `ig.jpg` and the files above |
+| Instagram story | `ig_story.jpg` | written by `tools/build_og_image.py`, same content as `ig.jpg` in 1080×1920, plus a "virenradar.at" URL bar |
+| Post texts and post state | `social.json` | written by `tools/post_social.py` from `feed.xml`, `og.png`, `ig.jpg`, `ig_story.jpg` and the files above |
 
 `feed.xml` gets one entry per data state (newest week of Abwasser, Sentinel and SARI): the entry
 id is built from those weeks, so a fetch without a new week leaves the file unchanged; the text is
@@ -75,14 +76,22 @@ has no umlauts. Messengers cache previews per URL, so a shared link may show an 
 the sentence and the map set larger; the profile grid shows posts at 3:4, cutting about 34 px off
 each side, which the 64 px margin absorbs. fetch_all_data.py builds it in its own block after og.png:
 if it fails, the stale file is deleted, so the Instagram post waits instead of showing last week.
+`ig_story.jpg` (1080×1920, 9:16, same JPEG settings) is the same content again for the Instagram
+story, built in the same way in its own try (a failure deletes only that file). The story app lays
+its header over the top 250 px and the reply bar over the bottom 340 px, so everything, the sources
+included (CC BY attribution), sits between y=250 and y=1580. The API cannot add a link sticker, so a
+bar with "virenradar.at" stands in for it. Check a layout change by eye against those two zones,
+also with the longest Wochensatz (211 characters, all three viruses with a count and their own week).
 
 `social.json` is written after the data push by `tools/post_social.py` (standard library only):
 the newest feed entry id, the post id (`post_id`, one per Abwasser week, and `post_updated`, the
 time of the oldest feed entry with that week), the post text per platform (`text.bluesky` at most
 300 graphemes, `text.x` at most 280 weighted characters with the link counted as 23), the alt text,
-og.png's size and SHA-256 (`image`), ig.jpg's (`image_instagram`), the Instagram caption
+og.png's size and SHA-256 (`image`), ig.jpg's (`image_instagram`), ig_story.jpg's
+(`image_instagram_story`), the Instagram caption
 (`text.instagram`, at most 2200 characters and 5 hashtags; "Link im Profil", since caption links
-are not clickable) and `posted.bluesky` / `posted.instagram`. The sentence is `week_summary` from build_feed, as
+are not clickable) and `posted.bluesky` / `posted.instagram` / `posted.instagram_story`. The
+sentence is `week_summary` from build_feed, as
 in the feed and the image; a text that does not fit drops the Datenstand line, then shortens the
 credit, and is never cut. The same step posts to Bluesky (createSession, uploadBlob, createRecord
 with an image embed and a link facet in UTF-8 byte offsets) when the secrets `BLUESKY_HANDLE` and
@@ -104,11 +113,11 @@ portfolio is) posts when the secrets `INSTAGRAM_ACCESS_TOKEN` (system-user acces
 "Never") and `INSTAGRAM_USER_ID` (the numeric Instagram professional account id, not secret but
 kept next to the token) both exist; a token without a valid id gives a warning and no post. Same
 `decide()` rules and its own `posted.instagram`, so enabling it or a `post_current` dispatch never
-reposts to Bluesky. `fetch-data.yml` runs `post_social.py --platform bluesky` and then
-`--platform instagram` as separate steps, each followed by its own push of social.json: both write
-the shared texts, each changes only its own entries in `posted`, and the state is saved right after
-each change (before any log line), so an Instagram hang, timeout or cancel cannot touch the Bluesky
-state already pushed. Flow: duplicate check `GET /<id>/media?fields=id,caption,permalink` (newest
+reposts to Bluesky. `fetch-data.yml` runs `post_social.py --platform bluesky`, then
+`--platform instagram`, then `--platform instagram_story` as three separate steps, each followed by
+its own push of social.json: each writes the shared texts, each changes only its own entries in
+`posted`, and the state is saved right after each change (before any log line), so a later step's
+hang, timeout or cancel cannot touch the state an earlier one already pushed. Feed post flow: duplicate check `GET /<id>/media?fields=id,caption,permalink` (newest
 first; caption compared after NFC and whitespace collapse; unlike Bluesky it fails closed: a failed
 check is a failed post, retried next run), a token-less GET of the image URL that must return this
 run's ig.jpg byte for byte (3 tries, 20 s apart), `POST /<id>/media` with `image_url`, `caption` and
@@ -119,8 +128,9 @@ itself, from `raw.githubusercontent.com/<repo>/<data commit>/ig.jpg` (`--data-re
 data step pushed): the branch URL is cached for five minutes and could serve last week's image right
 after the push. If Meta ever refuses that host (error 9004), `IG_IMAGE_URL` can point to jsDelivr's
 `gh/<repo>@<sha>`. The token does not expire, so there is no refresh; Graph error code 190 gives
-the warning "Instagram token invalid, expired or revoked": generate a new token and run `gh secret
-set INSTAGRAM_ACCESS_TOKEN`. Code 100, 10 or 200 at `recentMedia` (the first call): check
+the warning "Instagram token invalid or expired or revoked" (no comma: the runner cuts
+warning titles at the first comma): generate a new token and run `gh secret set
+INSTAGRAM_ACCESS_TOKEN`. Code 100, 10 or 200 at `recentMedia` (the first call): check
 `INSTAGRAM_USER_ID` and that the account is still assigned to the app. Graph errors reach the log
 only as type, code and subcode, never the message. Two signatures would mean the request format
 is wrong rather than the token, since the docs show Bearer header and JSON body only in shared
@@ -130,8 +140,43 @@ a form-encoded POST with `access_token` in the body; GETs would then need the to
 parameter, which request() keeps out of logs but which is a URL. Not built; decide when seen.
 A Graph API version expires about two years after its successor's release; calls to it are then
 forwarded to the oldest available version, so raise `IG_GRAPH` in time (Graph API changelog).
-The alt text (both platforms) starts "Grafik von virenradar.at."; no duplicate check or decision
-looks at it.
+
+Instagram story (`--platform instagram_story`, its own state `posted.instagram_story`, its own
+step and push after the feed post's, the same two secrets and `decide()` rules; it neither waits for
+nor touches the feed post, and enabling it baselines the current week like any platform). The API
+sets no caption, alt text or sticker on a story, so it posts the image alone. Flow: backstop
+`GET /<id>/stories?fields=id,timestamp,permalink` (step `recentStories`): a story has no caption and
+Meta re-encodes the image, so any story with `timestamp` at or after `post_updated` counts as this
+week's and is recorded as posted (the log says "existing story counted as this week's", as the feed
+post's caption backstop says "existing post"); it fails closed like the feed check (a failed call,
+an unreadable timestamp or such a story without an id is a failed post). The edge lists only the
+last 24 hours, so a state lost for more than a day but less than 72 hours would post again, after
+the first story has expired; and a story the owner posts by hand after `post_updated` suppresses
+that week's automated one. Then the
+same image URL check (`ig_story.jpg`), `POST /<id>/media` with `image_url` and
+`media_type=STORIES` only, status poll, `media_publish` and best-effort permalink as for the feed
+post (`publish_container`).
+
+Story errors. `OAuthException-10` at `createContainer` in the story step gets its own warning
+"Instagram story refused (code 10)". Code 10 is a generic permission error; the reading that it
+means a Creator account comes from one unofficial report ("The user is not an Instagram Business",
+fixed there by switching to Business) and is unverified. Before switching virenradar.at from
+Creator to Business (Instagram app: Settings > Account type and tools), weigh that the switch may
+affect `INSTAGRAM_USER_ID`, the tester assignment of the app and with them the live feed post;
+afterwards re-run `me/assigned_instagram_accounts`, check the id, and watch the next feed post. The
+same code at `recentMedia` keeps the meaning above. Any other error at `recentStories` (code 190
+keeps the token warning) gets the warning
+"Instagram story /stories check refused": the docs list only Facebook Login permissions for that
+edge, so it may be refused on Unified Login. Since the check fails closed, the story then cannot
+post at all until that is resolved, either by dropping the backstop (and accepting the duplicate
+risk) or by dropping the story. Open as of 2026-12-11: the docs settle neither question (the feed
+post works with this Creator account); the first `post_current` dispatch after the deploy is the
+probe for both `/stories` and story publishing, and a refusal records only `failed` for the story.
+A first scheduled run after the deploy that already brings a new Abwasser week baselines the story
+(first enable) while Bluesky and the feed post go out; a `post_current` dispatch then posts the
+missing story.
+The alt text (Bluesky and the feed post; the story has none) starts "Grafik von virenradar.at.";
+no duplicate check or decision looks at it.
 
 Meta setup (owner, by hand; labels as in Meta's English UI, which changes often):
 1. The Meta app belongs to the business portfolio and has the use case "Manage messaging & content
@@ -240,7 +285,7 @@ or `timeZoom(series)` (time axis): shared control "Saison / 1 Jahr / Alles" in t
 `timeRange`, clamped so at least 8 weeks of the chart's own data stay visible. A new time chart
 should do the same and use `TIME_X_AXIS` (German month labels). Numbers in tooltips and labels go
 through `fmtDe`/`compactNumber` (dot grouping, decimal comma, real minus sign).
-9. Lage auf einen Blick (first card under Überblick) — `weekSummary` (Wochensatz over the table: AGES Österreich trend word per virus at its newest sample week; for a rising/falling virus "N von M Kläranlagen steigend/sinkend", counted over plants with a trend that week; viruses without a count sharing a word are grouped; one function so a feed or preview image can reuse the definition), `renderGlance` (newest week per virus: AGES Österreich trend as arrow + word (`TREND_CLASSES`, the same words as the map), Sentinel positivity, SARI admissions AT in the newest final week; a week shared by all viruses goes to the column header, provisional weeks and "x von y" go to the `<details>` list, Mein Bundesland to its own line under the table), refreshed by every feed via `refreshGlance`; the Impfplan hint is calendar-based (Sep–Dec), never data-triggered. "Wie lese ich das?" (`details.glance-guide`, static text in the card) says per source what it measures, its delay and what it cannot say; its facts come from the AGES dashboard (20 plants, weekly 24 h sample, about half the population), the MedUni Sentinel pages and the SARI dataset description on data.gv.at; recheck them when a source changes its programme. "Mein Bundesland" (`myRegion`, `setMyRegion`; its select `#my-region` sits in the sticky nav next to the time range): it sets the starting value of the linked SARI selects, adds the Land to the incidence selection (and on clearing removes it only if it added it), outlines it on the map (`geo.regions`) and adds its SARI line under the table. Shareable link (`SHARE_PARAMS`, `shareUrl`, `noteViewChange`): `?virus=&kw=YYYY-WW&zeitraum=saison|jahr|alles&bl=` sets map virus, map week, time range and Mein Bundesland for that visit without storing them; the URL is rewritten with `history.replaceState` only once a visit came from a link or the reader changed one of those controls; `kw` is omitted while the map shows its default week; the "Ansicht teilen" icon button (`#share-link`, sticky nav next to the theme toggle) opens the system share sheet on touch devices and copies elsewhere; the link carries the hash of the group in view (highlighted chip), none at the top. "Neu seit deinem letzten Besuch" (`noteVisit`, `#visit-news` under the Datenstand line): once every feed has settled, the newest ISO week per source (`freshness`) is compared with localStorage `lastSeenWeeks` (`{Abwasser, Sentinel, SARI: "YYYY-Www"}`, only on this device) and then stored; a hint names sources with a newer week, nothing on a first visit, with blocked storage or for a source unknown last time; a source that failed to load keeps its old week. ECharts loads at the end of the body; a tiny `<head>` script sets the theme before first paint, and the guard right after the CDN script marks every card when ECharts is missing
+9. Lage auf einen Blick (first card under Überblick) — `weekSummary` (Wochensatz over the table: AGES Österreich trend word per virus at its newest sample week; for a rising/falling virus "N von M Kläranlagen steigend/sinkend", counted over plants with a trend that week; viruses without a count sharing a word are grouped; one function so a feed or preview image can reuse the definition), `renderGlance` (newest week per virus: AGES Österreich trend as arrow + word (`TREND_CLASSES`, the same words as the map), Sentinel positivity, SARI admissions AT in the newest final week; a week shared by all viruses goes to the column header, provisional weeks and "x von y" go to the `<details>` list, Mein Bundesland to its own line under the table), refreshed by every feed via `refreshGlance`; the Impfplan hint is calendar-based (Sep–Dec), never data-triggered. The follow line under the card's `<details>` (`.glance-follow`, "Jede neue Abwasser-Woche automatisch:") offers the weekly posts as plain links: Bluesky and Instagram with single-colour Simple Icons glyphs (CC0) inline as SVG, and "Feed (Atom)"; no embeds or widgets, so no third-party script. The footer repeats them in its line "Neue Wochen". "Wie lese ich das?" (`details.glance-guide`, static text in the card) says per source what it measures, its delay and what it cannot say; its facts come from the AGES dashboard (20 plants, weekly 24 h sample, about half the population), the MedUni Sentinel pages and the SARI dataset description on data.gv.at; recheck them when a source changes its programme. "Mein Bundesland" (`myRegion`, `setMyRegion`; its select `#my-region` sits in the sticky nav next to the time range): it sets the starting value of the linked SARI selects, adds the Land to the incidence selection (and on clearing removes it only if it added it), outlines it on the map (`geo.regions`) and adds its SARI line under the table. Shareable link (`SHARE_PARAMS`, `shareUrl`, `noteViewChange`): `?virus=&kw=YYYY-WW&zeitraum=saison|jahr|alles&bl=` sets map virus, map week, time range and Mein Bundesland for that visit without storing them; the URL is rewritten with `history.replaceState` only once a visit came from a link or the reader changed one of those controls; `kw` is omitted while the map shows its default week; the "Ansicht teilen" icon button (`#share-link`, sticky nav next to the theme toggle) opens the system share sheet on touch devices and copies elsewhere; the link carries the hash of the group in view (highlighted chip), none at the top. "Neu seit deinem letzten Besuch" (`noteVisit`, `#visit-news` under the Datenstand line): once every feed has settled, the newest ISO week per source (`freshness`) is compared with localStorage `lastSeenWeeks` (`{Abwasser, Sentinel, SARI: "YYYY-Www"}`, only on this device) and then stored; a hint names sources with a newer week, nothing on a first visit, with blocked storage or for a source unknown last time; a source that failed to load keeps its old week. ECharts loads at the end of the body; a tiny `<head>` script sets the theme before first paint, and the guard right after the CDN script marks every card when ECharts is missing
 0. Map by Bundesland — `loadMapAssets`, `plantTrend` (AGES trend rule: OLS over a plant's last ≤4 samples within 5 calendar weeks, slope/mean; same thresholds as the AGES trend map, which only shows the current week and publishes no data file, so it was checked by reading its rendered markers: 60/60 plants on 2026-11-16; `tools/verify_map.py` reimplements it independently), `mapModel`, `renderMap`, `renderMapList`
 1. Wastewater — `extractWastewaterTraces`, `renderWastewater`; SARS-CoV-2 marks the switch to AGES's monitoring (`programmeStartSeries`, 2025-11-17, as on AGES's chart). The location list also offers the nine Bundesland curves of the former programme (`loadWwArchive`, keys `bl:<SARI code>` via `isArchiveLoc`/`wwLabel`/`wwTrace`, so the Land Wien never collides with the plant Wien): SARS-CoV-2 only, dashed, ending November 2025, sharing the plants' 8 colour slots; thinned to Mondays and Thursdays on load so the axis tooltip still matches Österreich's samples; with one ticked, `wwZoom` opens the window at least a year before the switch, since "1 Jahr" and "Saison" start after the curves end. They are daily curves smoothed by AGES, in the same unit, but from 48 plants: checked against the current Österreich series they follow the same course at a level that drifts (median 0.82, quartiles 0.6–1.05), so they are shown next to the current data, never joined to it
 1b. SARS-CoV-2 variants (`#varianten`, in the Abwasser group) — `loadVariants`, `renderVariants`: stacked weekly share per variant group (time axis, `timeZoom`; a null point after a week followed by a pause, so months without sequencing stay empty, and a lone week between two pauses gets a second point on its Sunday so it is drawn; legend limited to groups present in the selected window) and a bar chart of plants with each group in the newest week, single variants in the tooltip. The bar export has no date: `variant_week_date` in the pipeline names the week only when the bar groups match the groups of the trend's newest week, else the heading says "jüngste ausgewertete Woche". Colours are AGES's own (stored per group in the file), which reuse eight colours for 16 groups. The pipeline does not age this file: sequencing pauses for weeks at low signal

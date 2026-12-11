@@ -5,12 +5,14 @@ og.png is a 1200x630 PNG that messengers show next to a shared link: the page
 title, the page's Wochensatz, a map of Austria with the 4-week trend of
 SARS-CoV-2 (the map's default virus) at every AGES plant, the Datenstand and
 the sources. ig.jpg is the same content as a 1080x1350 (4:5) JPEG for the
-Instagram post (tools/post_social.py), with the sentence and map set larger.
+Instagram post (tools/post_social.py), with the sentence and map set larger,
+and ig_story.jpg the same again as a 1080x1920 (9:16) Instagram story.
 The sentence and the trend come from build_feed / verify_map, so the images say
 exactly what the page and the feed say. Nothing in them depends on the run date:
-a fetch without new data produces the same bytes and leaves both files untouched.
+a fetch without new data produces the same bytes and leaves the files untouched.
 
-Usage: python3 tools/build_og_image.py --data-dir <checkout of the data branch>  (writes og.png and ig.jpg)
+Usage: python3 tools/build_og_image.py --data-dir <checkout of the data branch>
+       (writes og.png, ig.jpg and ig_story.jpg)
 """
 
 import argparse
@@ -25,9 +27,14 @@ from verify_map import monday, plant_series, trend
 
 OG_FILE = 'og.png'
 IG_FILE = 'ig.jpg'
+IG_STORY_FILE = 'ig_story.jpg'
 GEO_DIR = Path(__file__).resolve().parent.parent / 'geo'
 W, H = 1200, 630
 IG_W, IG_H = 1080, 1350  # 4:5, the tallest ratio Instagram accepts for a feed image
+# 9:16, Instagram's story format. The app lays its header over the top 250 px and
+# the reply bar over the bottom 340 px, so all of the story stays between them.
+STORY_W, STORY_H = 1080, 1920
+STORY_STAND_PX, STORY_SOURCES_PX = 24, 22  # read on a phone held at arm's length
 SCALE = 2  # drawn at twice the size, then downsampled: smooth edges without per-shape antialiasing
 MAP_VIRUS = ('sarscov2', 'SARS-CoV-2')
 
@@ -243,11 +250,61 @@ def render_instagram(data_dir, fonts=None):
         d.text((pad, y), line, font=f, fill=MUTED)
         y += S(26)
 
-    img = img.resize((IG_W, IG_H), Image.LANCZOS)
+    return to_jpeg(img, IG_W, IG_H)
+
+
+def to_jpeg(img, width, height):
+    """The image drawn at SCALE, downsampled to width x height, as JPEG bytes."""
+    img = img.resize((width, height), Image.LANCZOS)
     buf = io.BytesIO()
     # 4:4:4 keeps coloured text edges clean; Pillow writes no EXIF unless asked
     img.save(buf, format='JPEG', quality=90, subsampling=0, optimize=True)
     return buf.getvalue()
+
+
+def render_story(data_dir, fonts=None):
+    """The Instagram story as JPEG bytes: ig.jpg's content in 9:16, kept
+    between y=250 and y=1580 (see STORY_W, STORY_H). The API cannot add a link sticker,
+    so a bar with the address stands in for it."""
+    reg, bold = fonts or load_fonts()
+    img = Image.new('RGB', (STORY_W * SCALE, STORY_H * SCALE), SURFACE)
+    d = ImageDraw.Draw(img)
+    S = lambda v: v * SCALE
+    pad = S(64)
+    width = S(STORY_W) - 2 * pad
+
+    d.text((pad, S(270)), 'virenradar.at', font=bold(30), fill=ACCENT)
+    d.text((pad, S(314)), 'Atemwegsviren in Österreich', font=bold(52), fill=INK)
+
+    sentence = week_summary(Path(data_dir)) or NO_SENTENCE
+    f, step, lines = fit_sentence(d, sentence, reg, (56, 52, 48, 44, 40, 36, 32), width, S(330))
+    y = S(400)
+    for line in lines:
+        d.text((pad, y), line, font=f, fill=INK)
+        y += step
+
+    classes, heading = map_heading(data_dir)
+    d.text((pad, S(740)), heading[0], font=bold(28), fill=INK)
+    d.text((pad, S(780)), heading[1], font=reg(24), fill=MUTED)
+    draw_map(d, (pad, S(830), S(STORY_W) - pad, S(1230)), classes, dot=12)
+    draw_legend(d, pad, S(1245), reg(24), 3, width // 3, S(40))
+
+    stand = datenstand(data_dir, ' ')
+    y = S(1340)
+    if stand:
+        f = reg(STORY_STAND_PX)
+        for line in wrap(d, 'Datenstand: ' + ' · '.join(stand), f, width):
+            d.text((pad, y), line, font=f, fill=INK)
+            y += S(32)
+    y = max(y + S(12), S(1384))
+    d.rounded_rectangle((pad, y, S(STORY_W) - pad, y + S(80)), radius=S(40), fill=ACCENT)
+    d.text((S(STORY_W) // 2, y + S(40)), 'virenradar.at', font=bold(48), fill=SURFACE, anchor='mm')
+    y += S(94)
+    f = reg(STORY_SOURCES_PX)
+    for line in [ln for part in SOURCES.split(' · ') for ln in wrap(d, part, f, width)]:
+        d.text((pad, y), line, font=f, fill=MUTED)
+        y += S(round(STORY_SOURCES_PX * 1.4))
+    return to_jpeg(img, STORY_W, STORY_H)
 
 
 def write_if_changed(path, content):
@@ -268,6 +325,11 @@ def build_ig_image(data_dir, fonts=None):
     return write_if_changed(Path(data_dir) / IG_FILE, render_instagram(data_dir, fonts))
 
 
+def build_story_image(data_dir, fonts=None):
+    """Write ig_story.jpg when its content changed. Returns True when it was written."""
+    return write_if_changed(Path(data_dir) / IG_STORY_FILE, render_story(data_dir, fonts))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--data-dir', required=True, type=Path, help='checkout of the data branch')
@@ -275,6 +337,7 @@ def main():
     fonts = load_fonts()
     print('Preview image: written' if build_og_image(a.data_dir, fonts) else 'Preview image: unchanged')
     print('Instagram image: written' if build_ig_image(a.data_dir, fonts) else 'Instagram image: unchanged')
+    print('Instagram story: written' if build_story_image(a.data_dir, fonts) else 'Instagram story: unchanged')
 
 
 if __name__ == '__main__':
