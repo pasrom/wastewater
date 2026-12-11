@@ -33,7 +33,7 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
     ├── dependabot.yml      # Weekly grouped updates: SHA-pinned actions, tools/requirements*.txt (uv); not ECharts
     └── workflows/
         ├── deploy.yml      # GitHub Pages deployment on push to main
-        ├── fetch-data.yml  # Wednesday and Saturday data fetch
+        ├── fetch-data.yml  # Data fetch every six hours (commits only new data)
         └── smoke-test.yml  # After each successful deploy (and on demand): tools/smoke_test.py against the live page
 ```
 
