@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Unit checks for post_social.py: lengths, facet byte offsets, state decisions,
-the Bluesky, Instagram and Instagram story flows against fake request helpers,
-the live social.json state (Bluesky and Instagram already posted) never
-reposting, and an idempotent social.json.
+"""Unit checks for post_social.py and the post sentences of build_feed.py:
+number format, the Sentinel and SARI facts and sentences against the glance
+card's rules, lengths and the candidate ladder, facet byte offsets, state
+decisions, the Bluesky, Instagram and Instagram story flows against fake
+request helpers, the live social.json state (every platform already posted)
+never reposting, and an idempotent social.json.
 
 Standard library only, no network: python3 tools/test_post_social.py
 """
@@ -12,6 +14,7 @@ import datetime as dt
 import io
 import http.client
 import json
+import re
 import struct
 import tempfile
 import unicodedata
@@ -21,6 +24,7 @@ import zlib
 from pathlib import Path
 from unittest import mock
 
+import build_feed as bf
 import post_social as ps
 from build_feed import render
 
@@ -31,6 +35,32 @@ TODAY = ('Abwasser KW 50/2026: SARS-CoV-2 steigt (20 von 20 Kläranlagen steigen
 WORST = ('Abwasser: SARS-CoV-2 steigt stark (18 von 20 Kläranlagen steigend, KW 50/2026), '
          'Influenza steigt stark (11 von 20 Kläranlagen steigend, KW 49/2026), '
          'RSV steigt stark (14 von 20 Kläranlagen steigend, KW 48/2026).')
+# Wochensatz of two viruses with a plant count: 142 characters
+TWO = ('Abwasser KW 50/2026: SARS-CoV-2 steigt (20 von 20 Kläranlagen steigend), '
+       'Influenza steigt stark (11 von 20 Kläranlagen steigend), RSV niedrig.')
+SHORT = 'Abwasser KW 50/2026: SARS-CoV-2, Influenza und RSV stabil.'
+NBSP = '\u00a0'
+
+
+def sentinel(counts, eins=156.0):
+    """Sentinel facts for KW 49/2026: detections per row, every other row 0."""
+    return {'week': dt.date(2026, 11, 30), 'eins': eins,
+            'counts': {**dict.fromkeys(bf.SENTINEL_ROWS, 0.0), **counts}}
+
+
+# The glance card on 2026-12-11: Sentinel KW 49 (21, 21 and 0 of 156; Rhino 26), SARI KW 47
+SENT = sentinel({'SARS-CoV-2': 21, 'Influenza': 21, 'Metapneumovirus': 1, 'Rhinoviren': 26, 'Adenoviren': 4,
+                 'Parainfluenza': 7, 'andere Coronaviren': 7})
+SARI = {'week': dt.date(2026, 11, 16), 'counts': {'SARS-CoV-2': 109, 'Influenza': 61, 'RSV': 1}}
+# Longest realistic sentences: three 13,5 % shares, a two-name tail, 4-digit counts
+SENT_WORST = sentinel({'SARS-CoV-2': 21, 'Influenza': 21, 'RSV': 21, 'Metapneumovirus': 22, 'andere Coronaviren': 22})
+SARI_WORST = {'week': dt.date(2026, 11, 16), 'counts': {'SARS-CoV-2': 1234, 'Influenza': 1234, 'RSV': 1234}}
+SENT_SHORT = f'Sentinel KW 49: SARS-CoV-2 13,5{NBSP}%, Influenza 13,5{NBSP}%, RSV 0{NBSP}% positiv.'
+SENT_TAIL = SENT_SHORT[:-1] + f'; am häufigsten Rhinoviren (16,7{NBSP}%).'
+SENT_LONG = (f'Sentinel KW 49/2026: SARS-CoV-2 13,5{NBSP}%, Influenza 13,5{NBSP}%, RSV 0{NBSP}% der Proben positiv; '
+             f'am häufigsten Rhinoviren (16,7{NBSP}%).')
+SARI_SHORT = 'SARI-Aufnahmen KW 47: SARS-CoV-2 109, Influenza 61, RSV 1.'
+SARI_LONG = 'SARI-Aufnahmen KW 47/2026 (letzte vollständige Woche): SARS-CoV-2 109, Influenza 61, RSV 1.'
 ENTRY_ID = 'tag:virenradar.at,2026:stand/Abwasser-2026-W50/SARI-2026-W49/Sentinel-2026-W49'
 POST_ID = 'tag:virenradar.at,2026:post/Abwasser-2026-W50'
 UPDATED = '2026-12-11T11:44:47Z'
@@ -61,6 +91,10 @@ LIVE_SOCIAL = {
                'instagram': {'id': POST_ID, 'status': 'posted', 'media_id': '17950841247363099',
                              'uri': 'https://www.instagram.com/p/Dg0G9SUjUBO/'}},
 }
+# The same after the first story (2026-12-11): every platform has posted KW 50
+LIVE_STORY = {'id': POST_ID, 'status': 'posted', 'media_id': '18121541534050560',
+              'uri': 'https://www.instagram.com/stories/virenradar.at/4049915400111814618'}
+LIVE_SOCIAL_ALL = {**LIVE_SOCIAL, 'posted': {**LIVE_SOCIAL['posted'], 'instagram_story': LIVE_STORY}}
 
 
 def tiny_png(width=1200, height=630):
@@ -221,13 +255,250 @@ class Lengths(unittest.TestCase):
         self.assertLessEqual(len(alt), ps.ALT_LIMIT)
 
 
+class Numbers(unittest.TestCase):
+    def test_fmt_de_rounds_like_the_page(self):
+        self.assertEqual(bf.fmt_de(1 / 80 * 100), '1,3')  # f'{1.25:.1f}' gives '1.2'
+        self.assertEqual(bf.fmt_de(21 / 156 * 100), '13,5')
+        self.assertEqual(bf.fmt_de(13.4615), '13,5')
+        self.assertEqual(bf.fmt_de(1.005, 2), '1,01')  # shortest decimal 1.005, as Intl; the binary value is below
+        self.assertEqual(bf.fmt_de(2.675, 2), '2,68')
+        self.assertEqual(bf.fmt_de(1141, 0), '1.141')
+        self.assertEqual(bf.fmt_de(1234567.891, 2), '1.234.567,89')
+        self.assertEqual(bf.fmt_de(-2.25), '\u22122,3')
+        self.assertEqual(bf.fmt_pct(0.05), f'0,1{NBSP}%')
+
+
+class SentinelFacts(unittest.TestCase):
+    """sentinel_facts and sentinel_sentence: the glance card's Sentinel column."""
+
+    def facts(self, week_counts, eins=156, abwasser=dt.date(2026, 12, 7), weeks=('KW48/2026', 'KW49/2026')):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'sentinel').mkdir()
+            bar = {'weeks': list(weeks), 'data': {w: week_counts for w in weeks},
+                   'einsendungen': {w: eins for w in weeks}}
+            (Path(tmp) / 'sentinel' / 'barchart.json').write_text(json.dumps(bar))
+            return bf.sentinel_facts(Path(tmp), abwasser)
+
+    def test_today(self):
+        f = self.facts({'Adeno': 4.0, 'Corona': 7.0, 'Covid-19': 21.0, 'Entero': 0, 'Inf_A': 19.0, 'Inf_B': 2.0,
+                        'Inf_C': 0, 'Metapneumo_V': 1.0, 'ParaInfluenza': 7.0, 'RSV': 0, 'Rhino': 26.0})
+        self.assertEqual(f, SENT)
+        self.assertEqual(bf.sentinel_sentence(f), SENT_TAIL)
+        self.assertEqual(bf.sentinel_sentence(f, tail=False), SENT_SHORT)
+        self.assertEqual(bf.sentinel_sentence(f, long=True), SENT_LONG)
+
+    def test_influenza_sums_a_b_c(self):
+        f = self.facts({'Inf_A': 1, 'Inf_B': 2, 'Inf_C': 3})
+        self.assertEqual(f['counts']['Influenza'], 6)
+        self.assertIn(f'Influenza 3,8{NBSP}%', bf.sentinel_sentence(f))
+
+    def test_tail(self):
+        cases = [  # counts, expected end of the short sentence
+            ({'SARS-CoV-2': 30, 'Rhinoviren': 26}, 'positiv; am häufigsten SARS-CoV-2.'),
+            ({'Influenza': 30, 'RSV': 30}, 'positiv; am häufigsten Influenza und RSV.'),
+            ({'Adenoviren': 26, 'Rhinoviren': 26, 'SARS-CoV-2': 3},
+             f'positiv; am häufigsten Rhinoviren und Adenoviren (je 16,7{NBSP}%).'),
+            ({'SARS-CoV-2': 26, 'Rhinoviren': 26},
+             f'positiv; am häufigsten SARS-CoV-2 und Rhinoviren (je 16,7{NBSP}%).'),
+            ({'Adenoviren': 26, 'Rhinoviren': 26, 'Parainfluenza': 26}, 'positiv.'),
+            ({}, 'positiv.'),
+        ]
+        for counts, end in cases:
+            with self.subTest(counts=counts):
+                text = bf.sentinel_sentence(sentinel(counts))
+                self.assertTrue(text.endswith(end), text)
+        self.assertEqual(bf.sentinel_sentence(sentinel({})),
+                         f'Sentinel KW 49: SARS-CoV-2 0{NBSP}%, Influenza 0{NBSP}%, RSV 0{NBSP}% positiv.')
+
+    def test_no_einsendungen(self):
+        f = self.facts({'Covid-19': 0}, eins=0)
+        for kw in ({}, {'long': True}, {'tail': False}):
+            self.assertEqual(bf.sentinel_sentence(f, **kw).replace('/2026', ''), 'Sentinel KW 49: keine Einsendungen.')
+
+    def test_coinfections_stay_per_virus(self):
+        # Ten samples, each with SARS-CoV-2 and Influenza: 100 % each, never a summed 200 %
+        text = bf.sentinel_sentence(self.facts({'Covid-19': 10, 'Inf_A': 10}, eins=10))
+        self.assertIn(f'SARS-CoV-2 100,0{NBSP}%, Influenza 100,0{NBSP}%, RSV 0{NBSP}%', text)
+        self.assertNotIn('200', text)
+
+    def test_bad_counts_raise(self):
+        for counts, eins in (({'Covid-19': float('nan')}, 156), ({'Rhino': -1}, 156), ({'Covid-19': 1}, float('inf')),
+                             ({'Covid-19': 1}, -3), ({'RSV': 'viele'}, 156)):
+            with self.subTest(counts=counts, eins=eins), self.assertRaises(ValueError):
+                self.facts(counts, eins=eins)
+
+    def test_stale_or_missing(self):
+        self.assertIsNotNone(self.facts({}, abwasser=dt.date(2026, 12, 21)))  # three weeks behind
+        self.assertIsNone(self.facts({}, abwasser=dt.date(2026, 12, 28)))     # four
+        self.assertIsNone(self.facts({}, weeks=()))
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(bf.sentinel_facts(Path(tmp), dt.date(2026, 12, 7)))
+
+
+class SariFacts(unittest.TestCase):
+    """sari_facts and sari_sentence: the glance card's SARI column."""
+
+    def facts(self, rows, abwasser=dt.date(2026, 12, 7)):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'sari').mkdir()
+            (Path(tmp) / 'sari' / 'patient.json').write_text(json.dumps({'data': rows}))
+            return bf.sari_facts(Path(tmp), abwasser)
+
+    @staticmethod
+    def rows(day, covid, flu=0, rsv=0, aufnahmen=999, bev=6203):
+        """Two Wohnorte and both stations; `covid` etc. land on the first row only."""
+        return [{'date': day, 'WOHNORT': w, 'STATION': st, 'COVID': covid if (w, st) == ('W', 'I') else 1,
+                 'INFLUENZA': flu, 'RSV': rsv, 'AUFNAHMEN': aufnahmen, 'BEV_ZAHL': bev}
+                for w in ('W', 'T') for st in ('I', 'N')]
+
+    def weeks(self, *counts, start=dt.date(2026, 11, 2)):
+        return [r for i, n in enumerate(counts) for r in self.rows((start + dt.timedelta(7 * i)).isoformat(), n)]
+
+    def test_final_week_is_third_newest(self):
+        # The two provisional weeks are never used, however large
+        f = self.facts(self.weeks(5, 10, 100, 900, 800))
+        self.assertEqual(f['week'], dt.date(2026, 11, 16))
+        # 100 on one row plus 1 on each of the other three: summed over Wohnorte and stations
+        self.assertEqual(f['counts'], {'SARS-CoV-2': 103, 'Influenza': 0, 'RSV': 0})
+
+    def test_today(self):
+        rows = self.weeks(0, 500, 500, start=dt.date(2026, 11, 16))
+        for r in rows[:4]:
+            r.update(COVID=0)
+        rows[0].update(COVID=109, INFLUENZA=61, RSV=1)
+        f = self.facts(rows)
+        self.assertEqual(f, SARI)
+        self.assertEqual(bf.sari_sentence(f), SARI_SHORT)
+        self.assertEqual(bf.sari_sentence(f, long=True), SARI_LONG)
+
+    def test_aufnahmen_ignored_and_grouping(self):
+        f = self.facts(self.weeks(1231, 0, 0))
+        self.assertEqual(f['counts']['SARS-CoV-2'], 1234)
+        self.assertNotIn('999', bf.sari_sentence(f))
+        self.assertIn('SARS-CoV-2 1.234,', bf.sari_sentence(f))
+
+    def test_weeks_without_population_do_not_count(self):
+        rows = self.weeks(7, 0, 0) + self.rows('2026-11-23', 50, bev=None)
+        self.assertEqual(self.facts(rows)['week'], dt.date(2026, 11, 2))
+
+    def test_bad_counts_raise(self):
+        for value in (-1, float('inf'), float('nan')):
+            rows = self.weeks(1, 2, 3)
+            rows[5]['INFLUENZA'] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.facts(rows)
+
+    def test_too_few_stale_or_missing(self):
+        self.assertIsNone(self.facts(self.weeks(1, 2)))
+        self.assertIsNotNone(self.facts(self.weeks(1, 2, 3), abwasser=dt.date(2026, 12, 7)))   # five weeks behind
+        self.assertIsNone(self.facts(self.weeks(1, 2, 3), abwasser=dt.date(2026, 12, 14)))     # six
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(bf.sari_facts(Path(tmp), dt.date(2026, 12, 7)))
+
+
+class PageInStep(unittest.TestCase):
+    """build_feed's Sentinel rows, SARI columns and provisional weeks against index.html."""
+    PAGE = Path(__file__).resolve().parent.parent / 'index.html'
+    # MedUni's row keys on the page -> the readable names in the post
+    NAMES = {'Covid19': 'SARS-CoV-2', 'Influenza': 'Influenza', 'Entero': 'Enteroviren', 'MPV': 'Metapneumovirus',
+             'RSV': 'RSV', 'RH': 'Rhinoviren', 'AD': 'Adenoviren', 'Para': 'Parainfluenza', 'Corona': 'andere Coronaviren'}
+
+    def const(self, name):
+        m = re.search(rf'const {name} = (.*?);\n', self.PAGE.read_text(encoding='utf-8'), re.S)
+        self.assertIsNotNone(m, name)
+        return m.group(1)
+
+    def test_sentinel_rows(self):
+        rows = re.findall(r'(\w+): \[([^\]]*)\]', self.const('SENTINEL_HEATMAP_ROWS'))
+        page = [(self.NAMES[k], tuple(re.findall(r"'([^']+)'", v))) for k, v in rows]
+        self.assertEqual(page, list(bf.SENTINEL_ROWS.items()))
+
+    def test_sari(self):
+        self.assertEqual(int(self.const('SARI_PROVISIONAL_WEEKS')), bf.SARI_PROVISIONAL_WEEKS)
+        page = dict(re.findall(r"(\w+): '(\w+)'", self.const('MAP_SARI_COLUMN')))
+        self.assertEqual({bf.VIRUSES[k]: v for k, v in page.items()}, bf.SARI_COLUMNS)
+
+
+class Ladder(unittest.TestCase):
+    STAND = 'Datenstand: Abwasser KW 50/2026 · Sentinel KW 49/2026 · SARI KW 49/2026'
+
+    def pick(self, summary, sent=SENT, sari=SARI):
+        c = ps.compose_texts(summary, WEEKS, sent, sari)
+        return c['candidate']['bluesky'], ps.bluesky_length(c['text']['bluesky'])
+
+    def test_today(self):
+        self.assertEqual(self.pick(TODAY), (2, 277))
+        self.assertEqual(ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['bluesky'],
+                         f'{TODAY}\n\n{SENT_SHORT}\n{SARI_SHORT}\n\nQuellen: AGES, MedUni Wien, DVSV\nvirenradar.at')
+
+    def test_rungs(self):
+        self.assertEqual(len(SENT_TAIL), 104)
+        self.assertEqual([len(bf.sentinel_sentence(SENT_WORST)), len(bf.sentinel_sentence(SENT_WORST, tail=False)),
+                          len(bf.sari_sentence(SARI_WORST))], [138, 72, 67])
+        self.assertEqual((len(SHORT), len(TWO)), (58, 142))
+        cases = [  # summary, sentinel, sari, (rung, graphemes)
+            (SHORT, SENT, SARI, (1, 271)), (SHORT, SENT_WORST, SARI_WORST, (2, 248)),
+            (TODAY, SENT_WORST, SARI_WORST, (2, 289)),
+            (TWO, SENT, SARI, (3, 261)), (TWO, SENT_WORST, SARI_WORST, (3, 264)),
+            (WORST, SENT, SARI, (5, 280)), (WORST, SENT_WORST, SARI_WORST, (5, 280)),
+        ]
+        for summary, sent, sari, expected in cases:
+            with self.subTest(summary=len(summary), worst=sent is SENT_WORST):
+                self.assertEqual(self.pick(summary, sent, sari), expected)
+
+    def test_whole_sentences_and_no_datenstand_next_to_one(self):
+        for summary in (SHORT, TODAY, TWO, WORST):
+            for sent, sari in ((SENT, SARI), (SENT_WORST, SARI_WORST), (None, SARI), (SENT, None)):
+                whole = [bf.sentinel_sentence(sent), bf.sentinel_sentence(sent, tail=False)] if sent else []
+                whole += [bf.sari_sentence(sari)] if sari else []
+                for text in ps.candidates(summary, self.STAND, sent, sari):
+                    with self.subTest(summary=len(summary), text=text):
+                        self.assertTrue(text.startswith(summary + '\n\n'))
+                        lines = text.split('\n')
+                        said = [line for line in lines if line.startswith(('Sentinel', 'SARI'))]
+                        self.assertTrue(all(line in whole for line in said))
+                        self.assertFalse(said and 'Datenstand' in text)
+                        self.assertTrue(text.endswith('\nvirenradar.at'))
+
+    def test_without_facts_unchanged(self):
+        texts = ps.candidates(TODAY, self.STAND)
+        self.assertEqual(texts, [f'{TODAY}\n\n{self.STAND}\n{ps.CREDITS[0]}\nvirenradar.at',
+                                 f'{TODAY}\n\n{ps.CREDITS[0]}\nvirenradar.at',
+                                 f'{TODAY}\n\n{ps.CREDITS[1]}\nvirenradar.at'])
+        self.assertEqual(self.pick(TODAY, None, None), (1, 240))
+
+    def test_one_source_only(self):
+        self.assertEqual(ps.candidates(TODAY, self.STAND, None, SARI)[0],
+                         f'{TODAY}\n\n{SARI_SHORT}\n\n{ps.CREDITS[1]}\nvirenradar.at')
+        self.assertEqual(ps.candidates(TODAY, self.STAND, SENT, None)[:2],
+                         [f'{TODAY}\n\n{SENT_TAIL}\n\n{ps.CREDITS[1]}\nvirenradar.at',
+                          f'{TODAY}\n\n{SENT_SHORT}\n\n{ps.CREDITS[1]}\nvirenradar.at'])
+        self.assertEqual(len(ps.candidates(TODAY, self.STAND, SENT, None)), 5)
+
+    def test_instagram_caption_with_sentences(self):
+        for summary, sent, sari, length in ((TODAY, SENT, SARI, 531), (WORST, SENT_WORST, SARI_WORST, 686)):
+            cap = ps.compose_texts(summary, WEEKS, sent, sari)['text']['instagram']
+            self.assertEqual(len(cap), length)
+            self.assertTrue(cap.startswith(f'{summary}\n\n{bf.sentinel_sentence(sent, long=True)}\n'
+                                           f'{bf.sari_sentence(sari, long=True)}\n\n{ps.IG_CREDITS}\n\n'))
+            self.assertNotIn('Datenstand', cap)
+            self.assertTrue(cap.endswith(ps.IG_HASHTAGS))
+            self.assertEqual(cap.count('#'), ps.IG_MAX_HASHTAGS)
+        cap = ps.compose_texts(TODAY, WEEKS, None, SARI)['text']['instagram']
+        self.assertIn(f'\n\n{SARI_LONG}\n\n', cap)
+
+    def test_alt_text_unchanged_by_sentences(self):
+        self.assertEqual(ps.compose_texts(TODAY, WEEKS, SENT, SARI)['alt'], ps.compose_texts(TODAY, WEEKS)['alt'])
+
+
 class Facet(unittest.TestCase):
     def test_byte_offsets(self):
-        text = ps.compose_texts(TODAY, WEEKS)['text']['bluesky']
-        idx = ps.link_facet(text)['index']
-        self.assertEqual((idx['byteStart'], idx['byteEnd']), (231, 244))
-        self.assertEqual(text.encode('utf-8')[idx['byteStart']:idx['byteEnd']], b'virenradar.at')
-        self.assertNotEqual(idx['byteStart'], text.rindex('virenradar.at'))
+        for facts, offsets in (((), (231, 244)), ((SENT, SARI), (268, 281))):
+            text = ps.compose_texts(TODAY, WEEKS, *facts)['text']['bluesky']
+            idx = ps.link_facet(text)['index']
+            self.assertEqual((idx['byteStart'], idx['byteEnd']), offsets)
+            self.assertEqual(text.encode('utf-8')[idx['byteStart']:idx['byteEnd']], b'virenradar.at')
+            self.assertNotEqual(idx['byteStart'], text.rindex('virenradar.at'))
 
 
 class Png(unittest.TestCase):
@@ -314,7 +585,8 @@ class Request(unittest.TestCase):
 
 
 class FlowBase(unittest.TestCase):
-    """run() end to end on a temporary data dir, with week_summary/newest_weeks patched."""
+    """run() end to end on a temporary data dir, with week_summary, newest_weeks
+    and the Sentinel and SARI facts patched (self.facts['sentinel'|'sari'])."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -323,12 +595,22 @@ class FlowBase(unittest.TestCase):
         (self.dir / 'ig.jpg').write_bytes(TINY_JPEG)
         (self.dir / 'ig_story.jpg').write_bytes(TINY_STORY)
         self.write_feed([{'id': ENTRY_ID, 'title': 't', 'updated': UPDATED, 'summary': 's'}])
+        self.facts = {'sentinel': SENT, 'sari': SARI}
         patches = [mock.patch.object(ps, 'week_summary', return_value=TODAY),
-                   mock.patch.object(ps, 'newest_weeks', return_value=WEEKS)]
+                   mock.patch.object(ps, 'newest_weeks', return_value=WEEKS),
+                   mock.patch.object(bf, 'sentinel_facts', side_effect=lambda d, a: self.load('sentinel', a)),
+                   mock.patch.object(bf, 'sari_facts', side_effect=lambda d, a: self.load('sari', a))]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
         self.addCleanup(self.tmp.cleanup)
+
+    def load(self, name, abwasser):
+        self.assertEqual(abwasser, WEEKS['Abwasser'])
+        fact = self.facts[name]
+        if isinstance(fact, Exception):
+            raise fact
+        return fact
 
     def write_feed(self, entries):
         (self.dir / 'feed.xml').write_text(render(entries), encoding='utf-8')
@@ -377,7 +659,9 @@ class Flow(FlowBase):
                          {'id': POST_ID, 'status': 'posted', 'uri': 'at://did:plc:test/app.bsky.feed.post/new'})
         rec = fake.records[0]
         self.assertEqual(rec['langs'], ['de'])
-        self.assertEqual(rec['facets'][0]['index'], {'byteStart': 231, 'byteEnd': 244})
+        self.assertEqual(rec['text'], ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['bluesky'])
+        self.assertIn(SENT_SHORT, rec['text'])
+        self.assertEqual(rec['facets'][0]['index'], {'byteStart': 268, 'byteEnd': 281})
         self.assertEqual(rec['embed']['images'][0]['aspectRatio'], {'width': 1200, 'height': 630})
         self.assertTrue(rec['embed']['images'][0]['alt'])
         self.assertNotIn(PASSWORD, out)
@@ -426,10 +710,14 @@ class Flow(FlowBase):
         newer = 'tag:virenradar.at,2026:stand/Abwasser-2026-W50/SARI-2026-W50/Sentinel-2026-W50'
         self.write_feed([{'id': newer, 'title': 't', 'updated': '2026-12-15T06:17:00Z', 'summary': 's'},
                          {'id': ENTRY_ID, 'title': 't', 'updated': UPDATED, 'summary': 's'}])
+        # The new week changes the sentences, and with them the stored texts, but posts nothing
+        self.facts = {'sentinel': {**SENT, 'week': dt.date(2026, 12, 7)},
+                      'sari': {**SARI, 'week': dt.date(2026, 11, 23)}}
         fake = FakeXrpc()
-        self.run_step(fake=fake)
+        self.run_step(fake=fake, post_current=True)
         self.assertEqual(fake.calls, [])
         s = self.social()
+        self.assertIn('Sentinel KW 50:', s['text']['bluesky'])
         self.assertEqual((s['id'], s['post_id'], s['post_updated']), (newer, POST_ID, UPDATED))
         # A new Abwasser week posts again
         week51 = 'tag:virenradar.at,2026:stand/Abwasser-2026-W51/SARI-2026-W50/Sentinel-2026-W50'
@@ -439,8 +727,46 @@ class Flow(FlowBase):
         self.assertEqual(fake.calls[-1], 'createRecord')
         self.assertEqual(self.social()['posted']['bluesky']['id'], POST_ID.replace('W50', 'W51'))
 
+    def test_broken_source_leaves_its_sentence_out(self):
+        self.facts['sari'] = ValueError('broken patient.json')
+        fake = FakeXrpc()
+        out = self.run_step(post_current=True, fake=fake)
+        self.assertIn('::warning title=Sentence left out::sari: ValueError', out)
+        self.assertNotIn('broken', out)
+        text = fake.records[0]['text']
+        self.assertIn(SENT_TAIL, text)
+        self.assertNotIn('SARI', text)
+        self.assertEqual(self.social()['posted']['bluesky']['status'], 'posted')
+
+    def test_no_facts_gives_the_old_texts(self):
+        self.facts = {'sentinel': None, 'sari': None}
+        self.run_step(env={})
+        self.assertEqual(self.social()['text'], ps.compose_texts(TODAY, WEEKS)['text'])
+        self.assertIn('Datenstand', self.social()['text']['bluesky'])
+
+    def test_retry_after_sentinel_moved_posts_once_with_new_text(self):
+        self.run_step(post_current=True, fake=FakeXrpc(fail_at='uploadBlob'))
+        self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'failed'})
+        old = self.social()['text']['bluesky']
+        self.facts['sentinel'] = {**SENT, 'week': dt.date(2026, 12, 7)}
+        fake = FakeXrpc()
+        self.run_step(fake=fake)
+        self.assertEqual(fake.calls.count('createRecord'), 1)
+        self.assertIn('Sentinel KW 50:', fake.records[0]['text'])
+        self.assertNotEqual(fake.records[0]['text'], old)
+        fake = FakeXrpc()
+        self.run_step(fake=fake, post_current=True)
+        self.assertEqual(fake.calls, [])
+        # Residual risk, as before with the Datenstand line: a post that landed
+        # but was recorded as failed is matched by its exact text only, so a
+        # sentence that changed before the retry is not recognised
+        self.set_posted({'id': POST_ID, 'status': 'failed'})
+        fake = FakeXrpc(existing_text=old)
+        self.run_step(fake=fake)
+        self.assertEqual(fake.calls[-1], 'createRecord')
+
     def test_list_records_hit_skips_create(self):
-        text = ps.compose_texts(TODAY, WEEKS)['text']['bluesky']
+        text = ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['bluesky']
         fake = FakeXrpc(existing_text=text)
         self.run_step(post_current=True, fake=fake)
         self.assertEqual(fake.calls, ['createSession', 'listRecords'])
@@ -494,7 +820,8 @@ class InstagramFlow(FlowBase):
         self.assertEqual(fake.containers[1]['media_type'], 'STORIES')
         body = fake.containers[0]
         self.assertEqual(body['image_url'], f'https://raw.githubusercontent.com/pasrom/wastewater/{DATA_REV}/ig.jpg')
-        self.assertEqual(body['caption'], ps.compose_texts(TODAY, WEEKS)['text']['instagram'])
+        self.assertEqual(body['caption'], ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['instagram'])
+        self.assertIn(SENT_LONG, body['caption'])
         self.assertEqual(body['alt_text'], ps.compose_texts(TODAY, WEEKS)['alt'])
         self.assertIn('Instagram: posted https://www.instagram.com/p/new/', out)
         raw = (self.dir / 'social.json').read_text(encoding='utf-8')
@@ -551,7 +878,7 @@ class InstagramFlow(FlowBase):
                                  {'id': POST_ID, 'status': 'posted', 'media_id': 'm-new', 'uri': ''})
 
     def test_duplicate_caption_skips_create(self):
-        cap = ps.compose_texts(TODAY, WEEKS)['text']['instagram']
+        cap = ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['instagram']
         # Stored with other whitespace and decomposed umlauts: still the same post
         stored = unicodedata.normalize('NFD', cap).replace('\n\n', '\n') + ' '
         fake = FakeGraph(existing_caption=stored)
@@ -919,6 +1246,52 @@ class LiveState(FlowBase):
             out = self.run_step(env=ENV_IG, post_current=True, fake=fake, platforms=(platform,))
             self.assertIn(f'{ps.PLATFORMS[platform]}: entry already handled (posted)', out)
         self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+        self.assertEqual((self.dir / 'social.json').read_bytes(), first)
+
+
+class LiveStateAll(FlowBase):
+    """social.json as on the data branch after W50 went out on all three
+    platforms, with the texts of before this change (text.x, no sentences):
+    the new texts, a moved Sentinel or SARI week, or a broken source must
+    never post that week again anywhere."""
+
+    def setUp(self):
+        super().setUp()
+        (self.dir / 'social.json').write_text(json.dumps(LIVE_SOCIAL_ALL, ensure_ascii=False, indent=2),
+                                              encoding='utf-8')
+
+    def test_no_repost_in_any_path(self):
+        facts = [{'sentinel': SENT, 'sari': SARI}, {'sentinel': None, 'sari': None},
+                 {'sentinel': {**SENT, 'week': dt.date(2026, 12, 7)}, 'sari': {**SARI, 'week': dt.date(2026, 11, 23)}},
+                 {'sentinel': ValueError('x'), 'sari': KeyError('y')}]
+        cases = [  # env, post_current, dry_run, now
+            (ENV_IG, False, False, NOW), (ENV_IG, True, False, NOW),
+            (ENV_IG, True, False, NOW + dt.timedelta(hours=73)), (ENV_IG, False, False, NOW + dt.timedelta(hours=73)),
+            (ENV_IG, True, True, NOW), (ENV, True, False, NOW), ({}, True, False, NOW),
+        ]
+        for self.facts in facts:
+            for platforms in (tuple(ps.PLATFORMS), ('bluesky',), ('instagram',), ('instagram_story',)):
+                for env, current, dry, now in cases:
+                    with self.subTest(facts=self.facts, platforms=platforms, current=current, dry=dry, now=now):
+                        fake = FakeGraph()
+                        self.run_step(env=env, post_current=current, fake=fake, dry_run=dry, now=now,
+                                      platforms=platforms)
+                        self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+                        self.assertEqual(self.social()['posted'], LIVE_SOCIAL_ALL['posted'])
+
+    def test_first_run_rewrites_texts_only(self):
+        fake = FakeGraph()
+        for platform in ps.PLATFORMS:
+            out = self.run_step(env=ENV_IG, fake=fake, platforms=(platform,))
+            self.assertIn(f'{ps.PLATFORMS[platform]}: entry already handled (posted)', out)
+        self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+        s = self.social()
+        self.assertEqual(s['posted'], LIVE_SOCIAL_ALL['posted'])
+        self.assertEqual(set(s['text']), {'bluesky', 'instagram'})
+        self.assertIn(SENT_SHORT, s['text']['bluesky'])
+        self.assertIn(SARI_LONG, s['text']['instagram'])
+        first = (self.dir / 'social.json').read_bytes()
+        self.run_step(env=ENV_IG, fake=fake)
         self.assertEqual((self.dir / 'social.json').read_bytes(), first)
 
 

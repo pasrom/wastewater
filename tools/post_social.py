@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Post texts for a new data state (social.json on the data branch) and the Bluesky and Instagram posts and story.
 
-Runs after the data push. Composes, from the newest feed entry and the same
-Wochensatz as feed.xml and og.png (build_feed.week_summary), one post text per
-platform plus the image's alt text, and writes them to social.json. With the
-secrets BLUESKY_HANDLE and BLUESKY_APP_PASSWORD it also posts the newest entry
-to Bluesky (og.png); with INSTAGRAM_ACCESS_TOKEN and INSTAGRAM_USER_ID to
-Instagram (ig.jpg, fetched by Meta from the commit-pinned raw URL of the data
-branch, `--data-rev`) and, with the same secrets, an Instagram story
-(ig_story.jpg, no caption). Each platform keeps its own state in `posted`, so
-one never reposts because of the other. A post goes out only when the Abwasser
-week moves (`post_id`): the sentence describes wastewater only, so a Sentinel-
-or SARI-only entry would repeat it. Nothing in social.json depends on the run
-time, so a run without a new entry leaves the file byte for byte unchanged.
+Runs after the data push. Composes, from the newest feed entry, the same
+Wochensatz as feed.xml and og.png (build_feed.week_summary) and a Sentinel and
+a SARI sentence with the glance card's numbers (build_feed.sentinel_facts,
+sari_facts), one post text per platform plus the image's alt text, and writes
+them to social.json. With the secrets BLUESKY_HANDLE and BLUESKY_APP_PASSWORD
+it also posts the newest entry to Bluesky (og.png); with INSTAGRAM_ACCESS_TOKEN
+and INSTAGRAM_USER_ID to Instagram (ig.jpg, fetched by Meta from the
+commit-pinned raw URL of the data branch, `--data-rev`) and, with the same
+secrets, an Instagram story (ig_story.jpg, no caption). Each platform keeps its
+own state in `posted`, so one never reposts because of the other. A post goes
+out only when the Abwasser week moves (`post_id`): one post per Abwasser week,
+so a Sentinel- or SARI-only entry changes the stored texts but posts nothing.
+Nothing in social.json depends on the run time, so a run without a new entry
+leaves the file byte for byte unchanged.
 
 Instagram goes through the Instagram API with Unified Login on graph.facebook.com
 with a system-user access token that does not expire; an invalid, expired or
@@ -40,7 +42,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from build_feed import FEED_FILE, kw, newest_weeks, read_entries, week_summary
+from build_feed import (FEED_FILE, glance_facts, kw, newest_weeks, read_entries, sari_sentence, sentinel_sentence,
+                        week_summary)
 
 SOCIAL_FILE = 'social.json'
 OG_FILE = 'og.png'
@@ -118,11 +121,25 @@ def same_text(a, b):
 
 # ---------- composition ----------
 
-def candidates(summary, stand):
-    """Bluesky texts from longest to shortest; the sentence itself is never cut."""
-    return [f'{summary}\n\n{stand}\n{CREDITS[0]}\n{LINK_BLUESKY}',
-            f'{summary}\n\n{CREDITS[0]}\n{LINK_BLUESKY}',
-            f'{summary}\n\n{CREDITS[1]}\n{LINK_BLUESKY}']
+def candidates(summary, stand, sentinel=None, sari=None):
+    """Bluesky texts from longest to shortest. The Wochensatz comes first and no
+    sentence is ever cut: first the Sentinel sentence loses its 'am häufigsten'
+    tail, then the SARI sentence goes (its week is the oldest), then the
+    Sentinel one; the Datenstand line only stands where no sentence does, since
+    its SARI week would differ from the sentence's final week."""
+    sari_text = sari and sari_sentence(sari)
+    blocks = []
+    if sentinel:
+        short = sentinel_sentence(sentinel, tail=False)
+        blocks = [(sentinel_sentence(sentinel), sari_text), (short, sari_text), (short,)]
+    elif sari:
+        blocks = [(sari_text,)]
+    texts = ['\n'.join(filter(None, b)) for b in blocks]
+    texts = [f'{summary}\n\n{t}\n\n{CREDITS[1]}\n{LINK_BLUESKY}' for t in texts] + [
+        f'{summary}\n\n{stand}\n{CREDITS[0]}\n{LINK_BLUESKY}',
+        f'{summary}\n\n{CREDITS[0]}\n{LINK_BLUESKY}',
+        f'{summary}\n\n{CREDITS[1]}\n{LINK_BLUESKY}']
+    return list(dict.fromkeys(texts))  # without a tail or SARI, some rungs coincide
 
 
 def pick(texts, fits):
@@ -130,18 +147,23 @@ def pick(texts, fits):
     return next(((n, t) for n, t in enumerate(texts, 1) if fits(t)), (None, None))
 
 
-def compose_texts(summary, weeks):
-    """Post texts and alt text for a Wochensatz and the newest week per source."""
+def compose_texts(summary, weeks, sentinel=None, sari=None):
+    """Post texts and alt text for a Wochensatz, the newest week per source and
+    the glance card's Sentinel and SARI facts (build_feed; None leaves a sentence out)."""
     stand = 'Datenstand: ' + ' · '.join(f'{k} {kw(d)}' for k, d in weeks.items())
-    n_b, bluesky = pick(candidates(summary, stand), fits_bluesky)
+    n_b, bluesky = pick(candidates(summary, stand, sentinel, sari), fits_bluesky)
     alt = (f'Grafik von virenradar.at. {summary} Karte von Österreich: SARS-CoV-2-Trend im '
            'Abwasser je Kläranlage als farbige Punkte (sinkt, stabil, steigt, steigt stark, niedrig, '
            f'keine Daten). {stand}. Quellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband '
            'der Sozialversicherungsträger (SARI, CC BY 4.0).')
     # Links in captions are not clickable, hence the pointer to the profile
-    n_i, instagram = pick([f'{summary}\n\n{stand}\n{IG_CREDITS}\n\n'
-                           f'Alle Kurven und Karten auf virenradar.at (Link im Profil)\n\n{IG_HASHTAGS}'],
-                          fits_instagram)
+    ending = f'{IG_CREDITS}\n\nAlle Kurven und Karten auf virenradar.at (Link im Profil)\n\n{IG_HASHTAGS}'
+    sentences = [t for t in (sentinel and sentinel_sentence(sentinel, long=True),
+                             sari and sari_sentence(sari, long=True)) if t]
+    # The image shows the Datenstand, so a caption with a sentence leaves it out
+    captions = [f'{summary}\n\n' + '\n'.join(sentences) + f'\n\n{ending}'] if sentences else []
+    captions.append(f'{summary}\n\n{stand}\n{ending}')
+    n_i, instagram = pick(captions, fits_instagram)
     picked = dict(zip(TEXTS, ((n_b, bluesky), (n_i, instagram))))
     return {'text': {k: t for k, (_, t) in picked.items() if t},
             'candidate': {k: n for k, (n, _) in picked.items()}, 'alt': alt}
@@ -559,7 +581,8 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
     png = og.read_bytes()
     jpegs = {platform: (data_dir / name).read_bytes() if (data_dir / name).exists() else None
              for platform, name in IG_IMAGES.items()}
-    composed = compose_texts(summary, newest_weeks(data_dir))
+    weeks = newest_weeks(data_dir)
+    composed = compose_texts(summary, weeks, **glance_facts(data_dir, weeks.get('Abwasser')))
     text = composed['text']
     path = data_dir / SOCIAL_FILE
     posted = dict(load_social(path).get('posted') or {})
