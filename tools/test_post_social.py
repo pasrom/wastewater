@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Unit checks for post_social.py: lengths, facet byte offsets, state decisions,
-the Bluesky post flow against a fake request helper, and an idempotent social.json.
+the Bluesky and Instagram post flows against fake request helpers, the live
+social.json state (Bluesky already posted) never reposting, and an idempotent
+social.json.
 
 Standard library only, no network: python3 tools/test_post_social.py
 """
@@ -12,6 +14,7 @@ import http.client
 import json
 import struct
 import tempfile
+import unicodedata
 import unittest
 import urllib.error
 import zlib
@@ -35,6 +38,23 @@ NOW = dt.datetime(2026, 12, 11, 12, 17, tzinfo=dt.timezone.utc)
 PASSWORD = 'abcd-efgh-ijkl-mnop'
 JWT = 'eyJ-secret-access-jwt'
 ENV = {'BLUESKY_HANDLE': 'example.bsky.social', 'BLUESKY_APP_PASSWORD': PASSWORD}
+IG_TOKEN = 'EAAsecret-system-user-token'
+IG_ID = '17841400000000001'
+ENV_IG = {**ENV, 'INSTAGRAM_ACCESS_TOKEN': IG_TOKEN, 'INSTAGRAM_USER_ID': IG_ID}
+TINY_JPEG = ps.JPEG_MAGIC + b'\xe0' + b'\0' * 29
+DATA_REV = '0123456789abcdef0123456789abcdef01234567'
+IG_POSTED = {'id': POST_ID, 'status': 'posted', 'media_id': 'm-new', 'uri': 'https://www.instagram.com/p/new/'}
+# social.json on the data branch after the first real Bluesky post (2026-12-11)
+LIVE_SOCIAL = {
+    'id': ENTRY_ID, 'updated': UPDATED, 'post_id': POST_ID, 'post_updated': UPDATED,
+    'image': {'path': 'og.png', 'sha256': '8ff67284aaddc42e8d3f1706455c9e30b8eb8e144bb063e933bcd135632ce2d5',
+              'bytes': 176952, 'width': 1200, 'height': 630},
+    'alt': ('Vorschaubild von virenradar.at. Abwasser KW 50/2026: SARS-CoV-2 steigt (20 von 20 Kläranlagen '
+            'steigend), Influenza und RSV niedrig. Karte von Österreich: ...'),
+    'text': {'bluesky': 'Abwasser KW 50/2026: ...', 'x': 'Abwasser KW 50/2026: ...'},
+    'posted': {'bluesky': {'id': POST_ID, 'status': 'posted',
+                           'uri': 'at://did:plc:se3ohwt72lnewg2kyou42nz5/app.bsky.feed.post/3n4fmps4y222j'}},
+}
 
 
 def tiny_png(width=1200, height=630):
@@ -73,17 +93,79 @@ class FakeXrpc:
         raise AssertionError(step)
 
 
+class FakeGraph:
+    """Stands in for post_social.request on Instagram's steps; every other
+    step goes to the FakeXrpc, so one run can use both platforms."""
+
+    STEPS = {'recentMedia', 'imageUrl', 'createContainer', 'containerStatus', 'mediaPublish', 'permalink'}
+    # Path and query per step on graph.facebook.com/v27.0 (Unified Login)
+    PATHS = {'recentMedia': ('GET', f'/{IG_ID}/media?fields=id,caption,permalink'),
+             'createContainer': ('POST', f'/{IG_ID}/media'),
+             'containerStatus': ('GET', '/c1?fields=status_code'),
+             'mediaPublish': ('POST', f'/{IG_ID}/media_publish'),
+             'permalink': ('GET', '/m-new?fields=permalink')}
+
+    def __init__(self, xrpc=None, fail_at=None, crash_at=None, kill_at=None, error='OAuthException-2',
+                 statuses=('FINISHED',), existing_caption=None, served=TINY_JPEG):
+        self.xrpc = xrpc or FakeXrpc()
+        self.fail_at, self.crash_at, self.kill_at, self.error = fail_at, crash_at, kill_at, error
+        self.statuses, self.existing_caption = list(statuses), existing_caption
+        # One answer per image URL try; the last one repeats
+        self.served = list(served) if isinstance(served, list) else [served]
+        self.calls, self.containers, self.sleeps = [], [], []
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+
+    def __call__(self, step, method, url, *, body=None, data=None, content_type=None, token=None, raw=False):
+        if step not in self.STEPS:
+            return self.xrpc(step, method, url, body=body, data=data, content_type=content_type, token=token)
+        self.calls.append(step)
+        assert IG_TOKEN not in url  # the token travels in the Authorization header only
+        if step == self.kill_at:
+            raise KeyboardInterrupt  # stands in for the runner killing the step
+        if step == self.crash_at:
+            raise RuntimeError('boom')
+        if step == self.fail_at:
+            raise ps.PostError(step, 400, self.error)
+        if step == 'imageUrl':
+            assert method == 'GET' and token is None and raw
+            assert url == ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=DATA_REV)
+            body = self.served.pop(0) if len(self.served) > 1 else self.served[0]
+            return {'status': 200, 'content_type': 'image/jpeg', 'body': body}
+        assert token == IG_TOKEN and (method, url) == (self.PATHS[step][0],
+                                                       'https://graph.facebook.com/v27.0' + self.PATHS[step][1]), url
+        if step == 'recentMedia':
+            old = [{'id': 'm-old', 'caption': self.existing_caption, 'permalink': 'https://www.instagram.com/p/old/'}]
+            return {'data': old if self.existing_caption else []}
+        if step == 'createContainer':
+            assert set(body) == {'image_url', 'caption', 'alt_text'}
+            self.containers.append(body)
+            return {'id': 'c1'}
+        if step == 'containerStatus':
+            return {'status_code': self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]}
+        if step == 'mediaPublish':
+            assert body == {'creation_id': 'c1'}
+            return {'id': 'm-new'}
+        if step == 'permalink':
+            return {'permalink': 'https://www.instagram.com/p/new/'}
+        raise AssertionError(step)
+
+
+IG_FLOW = ['recentMedia', 'imageUrl', 'createContainer', 'containerStatus', 'mediaPublish', 'permalink']
+
+
 class Lengths(unittest.TestCase):
     def test_today_uses_full_text(self):
         c = ps.compose_texts(TODAY, WEEKS)
-        self.assertEqual(c['candidate'], {'bluesky': 1, 'x': 1})
+        self.assertEqual(c['candidate'], {'bluesky': 1, 'x': 1, 'instagram': 1})
         self.assertEqual(ps.bluesky_length(c['text']['bluesky']), 240)
         self.assertEqual(ps.x_length(c['text']['x']), 250)
 
     def test_worst_case_drops_lines_never_cuts(self):
         self.assertEqual(len(WORST), 211)
         c = ps.compose_texts(WORST, WEEKS)
-        self.assertEqual(c['candidate'], {'bluesky': 2, 'x': 3})
+        self.assertEqual(c['candidate'], {'bluesky': 2, 'x': 3, 'instagram': 1})
         self.assertEqual(ps.bluesky_length(c['text']['bluesky']), 280)
         self.assertEqual(ps.x_length(c['text']['x']), 269)
         for t in c['text'].values():
@@ -91,8 +173,10 @@ class Lengths(unittest.TestCase):
 
     def test_nothing_fits(self):
         c = ps.compose_texts('x' * 400, WEEKS)
+        self.assertEqual(set(c['text']), {'instagram'})
+        self.assertEqual(c['candidate'], {'bluesky': None, 'x': None, 'instagram': 1})
+        c = ps.compose_texts('x' * 2200, WEEKS)
         self.assertEqual(c['text'], {})
-        self.assertEqual(c['candidate'], {'bluesky': None, 'x': None})
 
     def test_x_length(self):
         self.assertEqual(ps.x_length('a' * 257 + ' https://virenradar.at'), 281)
@@ -105,8 +189,27 @@ class Lengths(unittest.TestCase):
         x = ps.compose_texts(TODAY, WEEKS)['text']['x']
         self.assertEqual(x.count('virenradar.at'), 1)
 
+    def test_instagram_caption(self):
+        for summary in (TODAY, WORST):
+            cap = ps.compose_texts(summary, WEEKS)['text']['instagram']
+            self.assertTrue(cap.startswith(summary + '\n\nDatenstand: Abwasser KW 50/2026'))
+            self.assertIn('Link im Profil', cap)
+            self.assertTrue(cap.endswith(ps.IG_HASHTAGS))
+            self.assertLessEqual(len(cap), ps.IG_CAPTION_LIMIT)
+            self.assertLessEqual(cap.count('#'), ps.IG_MAX_HASHTAGS)
+        self.assertEqual(ps.IG_MAX_HASHTAGS, 5)
+        self.assertTrue(ps.fits_instagram('#a ' * 5))
+        self.assertFalse(ps.fits_instagram('#a ' * 6))
+
+    def test_same_text(self):
+        self.assertTrue(ps.same_text('Kla\u0308ranlagen  steigend\n\nx ', 'Kläranlagen steigend x'))
+        self.assertFalse(ps.same_text('', ''))
+        self.assertFalse(ps.same_text(None, 'a'))
+        self.assertFalse(ps.same_text('a b', 'ab'))
+
     def test_alt_text(self):
         alt = ps.compose_texts(TODAY, WEEKS)['alt']
+        self.assertTrue(alt.startswith('Grafik von virenradar.at. '))
         self.assertIn(TODAY, alt)
         self.assertLessEqual(len(alt), ps.ALT_LIMIT)
 
@@ -179,6 +282,23 @@ class Request(unittest.TestCase):
         self.assertEqual(self.http_error(b'["not", "a", "dict"]').error, '')
         self.assertEqual(self.http_error(b'<html>').error, '')
 
+    def test_graph_error_object(self):
+        body = (b'{"error": {"message": "Error validating access token: Session has expired",'
+                b' "type": "OAuthException", "code": 190, "error_subcode": 463, "fbtrace_id": "A1"}}')
+        err = self.http_error(body)
+        self.assertEqual(err.error, 'OAuthException-190-463')
+        self.assertNotIn('expired', str(err))
+        self.assertEqual(self.http_error(b'{"error": {"type": "OAuthException", "code": 190}}').error,
+                         'OAuthException-190')
+
+    def test_raw_answer(self):
+        resp = mock.MagicMock()
+        resp.__enter__.return_value = resp
+        resp.status, resp.headers, resp.read.return_value = 200, {'Content-Type': 'image/jpeg'}, b'\xff\xd8\xff'
+        with mock.patch('urllib.request.urlopen', return_value=resp):
+            got = ps.request('imageUrl', 'GET', 'https://example.org/ig.jpg', raw=True)
+        self.assertEqual(got, {'status': 200, 'content_type': 'image/jpeg', 'body': b'\xff\xd8\xff'})
+
     def test_http_exception(self):
         with mock.patch('urllib.request.urlopen', side_effect=http.client.IncompleteRead(b'')), \
                 self.assertRaises(ps.PostError) as cm:
@@ -186,13 +306,14 @@ class Request(unittest.TestCase):
         self.assertEqual((cm.exception.status, cm.exception.error), ('-', 'IncompleteRead'))
 
 
-class Flow(unittest.TestCase):
+class FlowBase(unittest.TestCase):
     """run() end to end on a temporary data dir, with week_summary/newest_weeks patched."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         (self.dir / 'og.png').write_bytes(tiny_png())
+        (self.dir / 'ig.jpg').write_bytes(TINY_JPEG)
         self.write_feed([{'id': ENTRY_ID, 'title': 't', 'updated': UPDATED, 'summary': 's'}])
         patches = [mock.patch.object(ps, 'week_summary', return_value=TODAY),
                    mock.patch.object(ps, 'newest_weeks', return_value=WEEKS)]
@@ -204,27 +325,34 @@ class Flow(unittest.TestCase):
     def write_feed(self, entries):
         (self.dir / 'feed.xml').write_text(render(entries), encoding='utf-8')
 
-    def run_step(self, env=ENV, post_current=False, fake=None, dry_run=False, now=NOW):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), mock.patch.dict('os.environ', {}, clear=True):
+    def run_step(self, env=ENV, post_current=False, fake=None, dry_run=False, now=NOW, platforms=tuple(ps.PLATFORMS)):
+        """Run the step; returns stdout plus the job summary it wrote."""
+        out, summary = io.StringIO(), self.dir / 'summary.md'
+        summary.write_text('', encoding='utf-8')
+        fake = fake or FakeXrpc()
+        with contextlib.redirect_stdout(out), \
+                mock.patch.dict('os.environ', {'GITHUB_STEP_SUMMARY': str(summary)}, clear=True):
             code = ps.run(self.dir, dry_run=dry_run, post_current=post_current, env=env, now=now,
-                          call=fake or FakeXrpc())
+                          call=fake, data_rev=DATA_REV, sleep=getattr(fake, 'sleep', lambda s: None),
+                          platforms=platforms)
         self.assertEqual(code, 0)
-        return out.getvalue()
+        return out.getvalue() + summary.read_text(encoding='utf-8')
 
     def social(self):
         return json.loads((self.dir / 'social.json').read_text(encoding='utf-8'))
 
-    def set_posted(self, value):
+    def set_posted(self, value, platform='bluesky'):
         s = self.social()
-        s['posted'] = {'bluesky': value}
+        s.setdefault('posted', {})[platform] = value
         (self.dir / 'social.json').write_text(json.dumps(s), encoding='utf-8')
 
+
+class Flow(FlowBase):
     def test_not_configured_writes_texts_only(self):
         self.run_step(env={})
         s = self.social()
         self.assertEqual((s['id'], s['post_id'], s['post_updated']), (ENTRY_ID, POST_ID, UPDATED))
-        self.assertEqual(set(s['text']), {'bluesky', 'x'})
+        self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
         self.assertNotIn('posted', s)
 
     def test_first_run_is_baseline(self):
@@ -282,7 +410,7 @@ class Flow(unittest.TestCase):
         self.assertIn('::warning title=Bluesky post failed::RuntimeError', out)
         self.assertNotIn('boom', out)
         s = self.social()
-        self.assertEqual(set(s['text']), {'bluesky', 'x'})
+        self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
         self.assertEqual(s['posted']['bluesky'], {'id': POST_ID, 'status': 'failed'})
 
     def test_sentinel_or_sari_only_entry_does_not_repost(self):
@@ -331,6 +459,275 @@ class Flow(unittest.TestCase):
         self.assertIn('Bluesky:  post', out)
         self.assertNotIn(PASSWORD, out)
 
+
+class InstagramFlow(FlowBase):
+    """Instagram next to Bluesky. Each test starts with this week already
+    posted to Bluesky, as on the data branch."""
+
+    def setUp(self):
+        super().setUp()
+        self.run_step(env={})
+        self.set_posted({'id': POST_ID, 'status': 'posted', 'uri': 'at://did:plc:test/app.bsky.feed.post/new'})
+
+    def ig_step(self, fake, **kw):
+        return self.run_step(env=ENV_IG, fake=fake, platforms=('instagram',), **kw)
+
+    def assert_no_bluesky(self, fake):
+        self.assertEqual(fake.xrpc.calls, [])
+        self.assertEqual(self.social()['posted']['bluesky']['status'], 'posted')
+
+    def test_success_posts_only_to_instagram_and_hides_token(self):
+        fake = FakeGraph()
+        out = self.run_step(env=ENV_IG, post_current=True, fake=fake)
+        self.assert_no_bluesky(fake)
+        self.assertEqual(fake.calls, IG_FLOW)
+        self.assertEqual(self.social()['posted']['instagram'], IG_POSTED)
+        body = fake.containers[0]
+        self.assertEqual(body['image_url'], f'https://raw.githubusercontent.com/pasrom/wastewater/{DATA_REV}/ig.jpg')
+        self.assertEqual(body['caption'], ps.compose_texts(TODAY, WEEKS)['text']['instagram'])
+        self.assertEqual(body['alt_text'], ps.compose_texts(TODAY, WEEKS)['alt'])
+        self.assertIn('Instagram: posted https://www.instagram.com/p/new/', out)
+        raw = (self.dir / 'social.json').read_text(encoding='utf-8')
+        for secret in (IG_TOKEN, PASSWORD, JWT):
+            self.assertNotIn(secret, out)
+            self.assertNotIn(secret, raw)
+        self.assertEqual(self.social()['image_instagram']['path'], 'ig.jpg')
+        # A second run does nothing more and leaves the file byte for byte unchanged
+        first = (self.dir / 'social.json').read_bytes()
+        fake2 = FakeGraph()
+        out = self.run_step(env=ENV_IG, post_current=True, fake=fake2)
+        self.assertEqual((fake2.calls, fake2.xrpc.calls), ([], []))
+        self.assertEqual((self.dir / 'social.json').read_bytes(), first)
+        self.assertIn('unchanged', out)
+        self.assertNotIn('::warning', out)
+
+    def test_first_enable_is_baseline(self):
+        fake = FakeGraph()
+        self.ig_step(fake)
+        self.assertEqual(fake.calls, [])
+        self.assert_no_bluesky(fake)
+        self.assertEqual(self.social()['posted']['instagram'], {'id': POST_ID, 'status': 'baseline'})
+
+    def test_container_error_fails_and_retries(self):
+        out = self.ig_step(FakeGraph(statuses=('IN_PROGRESS', 'ERROR')), post_current=True)
+        self.assertIn('::warning title=Instagram post failed::containerStatus: HTTP - ERROR', out)
+        self.assertEqual(self.social()['posted']['instagram'], {'id': POST_ID, 'status': 'failed'})
+        fake = FakeGraph()
+        self.ig_step(fake)
+        self.assert_no_bluesky(fake)
+        self.assertEqual(fake.calls, IG_FLOW)
+        self.assertEqual(self.social()['posted']['instagram'], IG_POSTED)
+
+    def test_poll_timeout_fails(self):
+        fake = FakeGraph(statuses=('IN_PROGRESS',))
+        self.ig_step(fake, post_current=True)
+        self.assertEqual(fake.calls.count('containerStatus'), ps.IG_POLL[0])
+        self.assertEqual(fake.sleeps, [ps.IG_POLL[1]] * (ps.IG_POLL[0] - 1))
+        self.assertNotIn('mediaPublish', fake.calls)
+        self.assertEqual(self.social()['posted']['instagram']['status'], 'failed')
+
+    def test_publish_failure_fails(self):
+        fake = FakeGraph(fail_at='mediaPublish')
+        self.ig_step(fake, post_current=True)
+        self.assertEqual(fake.calls[-1], 'mediaPublish')
+        self.assertEqual(self.social()['posted']['instagram'], {'id': POST_ID, 'status': 'failed'})
+
+    def test_permalink_failure_still_posted(self):
+        for kind in ('fail_at', 'crash_at'):
+            with self.subTest(kind=kind):
+                self.set_posted({'id': POST_ID, 'status': 'baseline'}, 'instagram')
+                self.ig_step(FakeGraph(**{kind: 'permalink'}), post_current=True)
+                self.assertEqual(self.social()['posted']['instagram'],
+                                 {'id': POST_ID, 'status': 'posted', 'media_id': 'm-new', 'uri': ''})
+
+    def test_duplicate_caption_skips_create(self):
+        cap = ps.compose_texts(TODAY, WEEKS)['text']['instagram']
+        # Stored with other whitespace and decomposed umlauts: still the same post
+        stored = unicodedata.normalize('NFD', cap).replace('\n\n', '\n') + ' '
+        fake = FakeGraph(existing_caption=stored)
+        self.ig_step(fake, post_current=True)
+        self.assertEqual(fake.calls, ['recentMedia'])
+        self.assertEqual(self.social()['posted']['instagram']['uri'], 'https://www.instagram.com/p/old/')
+
+    def test_failed_duplicate_check_fails_closed(self):
+        fake = FakeGraph(fail_at='recentMedia')
+        out = self.ig_step(fake, post_current=True)
+        self.assertNotIn('createContainer', fake.calls)
+        self.assertIn('::warning title=Instagram post failed::recentMedia: HTTP 400', out)
+        self.assertEqual(self.social()['posted']['instagram']['status'], 'failed')
+
+    def test_image_url_retried_then_ok(self):
+        fake = FakeGraph(served=[TINY_JPEG + b'last week', TINY_JPEG + b'last week', TINY_JPEG])
+        self.ig_step(fake, post_current=True)
+        self.assertEqual(fake.calls.count('imageUrl'), 3)
+        self.assertEqual(fake.sleeps[:2], [ps.IG_IMAGE_TRIES[1]] * 2)
+        self.assertEqual(self.social()['posted']['instagram'], IG_POSTED)
+
+    def test_image_url_mismatch_creates_no_container(self):
+        fake = FakeGraph(served=TINY_JPEG + b'last week')
+        out = self.ig_step(fake, post_current=True)
+        self.assertEqual(fake.calls, ['recentMedia'] + ['imageUrl'] * ps.IG_IMAGE_TRIES[0])
+        self.assertIn('imageUrl: HTTP 200 content differs from ig.jpg', out)
+        self.assertEqual(self.social()['posted']['instagram']['status'], 'failed')
+
+    def test_not_a_jpeg_fails_without_post_calls(self):
+        (self.dir / 'ig.jpg').write_bytes(tiny_png())
+        fake = FakeGraph()
+        self.ig_step(fake, post_current=True)
+        self.assertEqual(fake.calls, [])
+        self.assertEqual(self.social()['posted']['instagram']['status'], 'failed')
+
+    def test_invalid_token_has_its_own_warning(self):
+        fake = FakeGraph(fail_at='recentMedia', error='OAuthException-190-460')
+        out = self.ig_step(fake, post_current=True)
+        self.assertIn('::warning title=Instagram token invalid, expired or revoked – generate a new one::recentMedia: '
+                      'HTTP 400 OAuthException-190-460', out)
+        self.assertEqual(self.social()['posted']['instagram']['status'], 'failed')
+        # Code 190 only, not a code that merely contains 190
+        out = self.ig_step(FakeGraph(fail_at='recentMedia', error='OAuthException-1901'))
+        self.assertIn('::warning title=Instagram post failed::', out)
+
+    def test_user_id_required(self):
+        for user_id in ('', '1784/../me', 'abc', '\u0661\u0667\u0668\u0664\u0661\u0664'):  # last: Arabic-Indic digits
+            with self.subTest(user_id=user_id):
+                fake = FakeGraph()
+                out = self.run_step(env={**ENV_IG, 'INSTAGRAM_USER_ID': user_id}, fake=fake, post_current=True,
+                                    platforms=('instagram',))
+                self.assertIn('::warning title=Instagram not configured::INSTAGRAM_USER_ID', out)
+                self.assertIn('Instagram: not configured', out)
+                self.assertEqual(fake.calls, [])
+                self.assertNotIn('instagram', self.social()['posted'])
+        # Without a token the missing id is no news
+        self.assertNotIn('::warning', self.run_step(env=ENV, fake=FakeGraph(), platforms=('instagram',)))
+
+    def test_missing_image_leaves_bluesky_alone(self):
+        (self.dir / 'ig.jpg').unlink()
+        (self.dir / 'social.json').unlink()
+        fake = FakeGraph()
+        out = self.run_step(env=ENV_IG, post_current=True, fake=fake)
+        self.assertEqual(fake.calls, [])
+        self.assertEqual(fake.xrpc.calls[-1], 'createRecord')
+        s = self.social()
+        self.assertEqual(s['posted']['bluesky']['status'], 'posted')
+        self.assertEqual(s['posted']['instagram'], {'id': POST_ID, 'status': 'failed'})
+        self.assertNotIn('image_instagram', s)
+        self.assertIn('::warning title=Instagram post failed::ig.jpg missing', out)
+        # Once the image is there, the week is still posted
+        (self.dir / 'ig.jpg').write_bytes(TINY_JPEG)
+        self.ig_step(FakeGraph())
+        self.assertEqual(self.social()['posted']['instagram'], IG_POSTED)
+
+    def test_instagram_crash_keeps_bluesky_result(self):
+        (self.dir / 'social.json').unlink()
+        fake = FakeGraph(crash_at='createContainer')
+        out = self.run_step(env=ENV_IG, post_current=True, fake=fake)
+        self.assertIn('::warning title=Instagram post failed::RuntimeError', out)
+        s = self.social()
+        self.assertEqual(s['posted']['bluesky']['status'], 'posted')
+        self.assertEqual(s['posted']['instagram'], {'id': POST_ID, 'status': 'failed'})
+
+    def test_killed_instagram_step_keeps_bluesky_state(self):
+        (self.dir / 'social.json').unlink()
+        bsky = FakeXrpc()
+        self.run_step(env=ENV_IG, post_current=True, fake=FakeGraph(xrpc=bsky), platforms=('bluesky',))
+        self.assertEqual(bsky.calls[-1], 'createRecord')
+        pushed = self.social()['posted']
+        for step in ('containerStatus', 'mediaPublish'):
+            with self.subTest(step=step), self.assertRaises(KeyboardInterrupt):
+                self.ig_step(FakeGraph(kill_at=step), post_current=True)
+            s = self.social()
+            self.assertEqual(s['posted'], pushed)
+            self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
+        self.assertFalse((self.dir / 'social.json.tmp').exists())
+
+    def test_each_platform_leaves_the_other_alone(self):
+        before = self.social()['posted']['bluesky']
+        fake = FakeGraph()
+        self.ig_step(fake, post_current=True)
+        self.assertEqual(fake.xrpc.calls, [])
+        self.assertEqual(self.social()['posted']['bluesky'], before)
+        ig_state = {'instagram': self.social()['posted']['instagram']}
+        self.set_posted({'id': POST_ID, 'status': 'failed'})
+        fake = FakeGraph()
+        self.run_step(env=ENV_IG, fake=fake, platforms=('bluesky',))
+        self.assertEqual(fake.calls, [])
+        self.assertEqual(fake.xrpc.calls[-1], 'createRecord')
+        self.assertEqual({k: self.social()['posted'][k] for k in ig_state}, ig_state)
+
+    def test_state_saved_before_printing(self):
+        # A step killed while printing (or with an unwritable summary) keeps its state
+        with mock.patch.object(ps, 'summary_line', side_effect=KeyboardInterrupt), \
+                self.assertRaises(KeyboardInterrupt):
+            self.ig_step(FakeGraph(), post_current=True)
+        self.assertEqual(self.social()['posted']['instagram'], IG_POSTED)
+
+    def test_unwritable_summary_is_ignored(self):
+        with mock.patch.dict('os.environ', {'GITHUB_STEP_SUMMARY': str(self.dir)}):
+            ps.summary_line('x')  # a directory: OSError, swallowed
+
+    def test_dry_run_calls_nothing(self):
+        fake = FakeGraph()
+        before = (self.dir / 'social.json').read_bytes()
+        out = self.run_step(env=ENV_IG, post_current=True, fake=fake, dry_run=True)
+        self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+        self.assertEqual((self.dir / 'social.json').read_bytes(), before)
+        self.assertIn('Bluesky:  done', out)
+        self.assertIn('Instagram: post', out)
+        self.assertIn(f'Instagram image URL: https://raw.githubusercontent.com/pasrom/wastewater/{DATA_REV}/ig.jpg',
+                      out)
+        self.assertNotIn(IG_TOKEN, out)
+        out = self.run_step(env=ENV_IG, fake=fake, dry_run=True, platforms=('bluesky',))
+        self.assertNotIn('Instagram', out.split('---- text')[0])
+
+
+class LiveState(FlowBase):
+    """social.json as on the data branch after the first real Bluesky post:
+    no path through run() may post that week to Bluesky again."""
+
+    def setUp(self):
+        super().setUp()
+        (self.dir / 'social.json').write_text(json.dumps(LIVE_SOCIAL, ensure_ascii=False, indent=2), encoding='utf-8')
+
+    def test_no_bluesky_repost_in_any_path(self):
+        cases = [  # env, post_current, dry_run, now
+            (ENV, False, False, NOW), (ENV, True, False, NOW),
+            (ENV_IG, False, False, NOW), (ENV_IG, True, False, NOW),
+            (ENV_IG, True, False, NOW + dt.timedelta(hours=73)),
+            (ENV_IG, False, False, NOW + dt.timedelta(hours=73)),
+            (ENV_IG, True, True, NOW), ({}, True, False, NOW),
+        ]
+        for platforms in (tuple(ps.PLATFORMS), ('bluesky',), ('instagram',)):
+            for env, current, dry, now in cases:
+                with self.subTest(platforms=platforms, instagram='INSTAGRAM_ACCESS_TOKEN' in env,
+                                  current=current, dry=dry, now=now):
+                    fake = FakeGraph()
+                    self.run_step(env=env, post_current=current, fake=fake, dry_run=dry, now=now,
+                                  platforms=platforms)
+                    self.assertEqual(fake.xrpc.calls, [])
+                    s = self.social()
+                    self.assertEqual(s['posted']['bluesky'], LIVE_SOCIAL['posted']['bluesky'])
+        # The changed alt text is not part of any duplicate check or decision
+        self.assertNotEqual(self.social()['alt'], LIVE_SOCIAL['alt'])
+
+    def test_enabling_instagram(self):
+        # Secrets set: the scheduled run records the week as baseline
+        fake = FakeGraph()
+        out = self.run_step(env=ENV_IG, fake=fake, platforms=('bluesky',))
+        self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+        self.assertIn('Bluesky: entry already handled (posted)', out)
+        self.assertEqual(self.social()['posted'], LIVE_SOCIAL['posted'])
+        self.run_step(env=ENV_IG, fake=fake, platforms=('instagram',))
+        self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+        s = self.social()
+        self.assertEqual(s['posted'], {**LIVE_SOCIAL['posted'], 'instagram': {'id': POST_ID, 'status': 'baseline'}})
+        self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
+        # The post_current dispatch posts to Instagram only, in both steps
+        fake = FakeGraph()
+        for platforms in (('bluesky',), ('instagram',)):
+            self.run_step(env=ENV_IG, post_current=True, fake=fake, platforms=platforms)
+        self.assertEqual(fake.xrpc.calls, [])
+        self.assertEqual(fake.calls, IG_FLOW)
+        self.assertEqual(self.social()['posted'], {**LIVE_SOCIAL['posted'], 'instagram': IG_POSTED})
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

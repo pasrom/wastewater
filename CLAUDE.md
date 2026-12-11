@@ -27,9 +27,9 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
 │   ├── build_archive.py    # Rebuilds archive/ from AGES's archive export (pinned by SHA-256)
 │   ├── verify_map.py       # Independent cross-check of the map numbers
 │   ├── build_feed.py       # Atom feed of new data weeks (feed.xml on data), called by fetch_all_data.py
-│   ├── build_og_image.py   # Share preview image (og.png on data, Pillow + DejaVu), called by fetch_all_data.py
-│   ├── post_social.py      # Post texts for a new data state (social.json on data) and the Bluesky post, run by fetch-data.yml
-│   ├── test_post_social.py # Unit checks: lengths, facet byte offsets, state decisions, post flow (run before posting)
+│   ├── build_og_image.py   # Share preview image og.png and Instagram image ig.jpg (on data, Pillow + DejaVu), called by fetch_all_data.py
+│   ├── post_social.py      # Post texts for a new data state (social.json on data) and the Bluesky and Instagram posts (--platform), run by fetch-data.yml
+│   ├── test_post_social.py # Unit checks: lengths, facet byte offsets, state decisions, both post flows (run before posting)
 │   └── smoke_test.py       # Headless check of the live page (requirements-smoke.txt), run by smoke-test.yml
 └── .github/
     ├── dependabot.yml      # Weekly grouped updates: SHA-pinned actions, tools/requirements*.txt (uv); not ECharts
@@ -56,7 +56,8 @@ loads `${DATA_BASE}/<path>` with `DATA_BASE` = `https://raw.githubusercontent.co
 | Bundesland curves 2021–11/2025 (former programme) | `archive/sarscov2_bundeslaender.json` on `main` (same origin, static) | AGES archive `archive/json/abwassermonitoring_at_public_verlauf1.json`, see `tools/build_archive.py` |
 | Atom feed (footer "Feed", `<link rel="alternate">`) | `feed.xml` | written by `tools/build_feed.py` from the files above |
 | Share preview (`og:image`, `twitter:card` in `<head>`) | `og.png` | written by `tools/build_og_image.py` from the files above and `geo/` |
-| Post texts and post state | `social.json` | written by `tools/post_social.py` from `feed.xml`, `og.png` and the files above |
+| Instagram image | `ig.jpg` | written by `tools/build_og_image.py`, same content as `og.png` in 1080×1350 |
+| Post texts and post state | `social.json` | written by `tools/post_social.py` from `feed.xml`, `og.png`, `ig.jpg` and the files above |
 
 `feed.xml` gets one entry per data state (newest week of Abwasser, Sentinel and SARI): the entry
 id is built from those weeks, so a fetch without a new week leaves the file unchanged; the text is
@@ -70,12 +71,18 @@ build_feed), the SARS-CoV-2 trend per plant on a map of Austria (`verify_map.tre
 date, so it is rewritten only when its bytes change. It needs DejaVu for umlauts (`fetch-data.yml`
 installs fonts-dejavu-core if missing) and deliberately has no fallback font: Pillow's bundled one
 has no umlauts. Messengers cache previews per URL, so a shared link may show an older image.
+`ig.jpg` (1080×1350, 4:5 JPEG, quality 90, 4:4:4) is the same content for the Instagram post,
+the sentence and the map set larger; the profile grid shows posts at 3:4, cutting about 34 px off
+each side, which the 64 px margin absorbs. fetch_all_data.py builds it in its own block after og.png:
+if it fails, the stale file is deleted, so the Instagram post waits instead of showing last week.
 
 `social.json` is written after the data push by `tools/post_social.py` (standard library only):
 the newest feed entry id, the post id (`post_id`, one per Abwasser week, and `post_updated`, the
 time of the oldest feed entry with that week), the post text per platform (`text.bluesky` at most
 300 graphemes, `text.x` at most 280 weighted characters with the link counted as 23), the alt text,
-og.png's size and SHA-256, and `posted.bluesky`. The sentence is `week_summary` from build_feed, as
+og.png's size and SHA-256 (`image`), ig.jpg's (`image_instagram`), the Instagram caption
+(`text.instagram`, at most 2200 characters and 5 hashtags; "Link im Profil", since caption links
+are not clickable) and `posted.bluesky` / `posted.instagram`. The sentence is `week_summary` from build_feed, as
 in the feed and the image; a text that does not fit drops the Datenstand line, then shortens the
 credit, and is never cut. The same step posts to Bluesky (createSession, uploadBlob, createRecord
 with an image embed and a link facet in UTF-8 byte offsets) when the secrets `BLUESKY_HANDLE` and
@@ -90,6 +97,64 @@ fetch_all_data.py builds og.png before the feed and adds a feed entry only when 
 succeeded, so a new text never pairs with last week's image. `text.x` and `post_id` are kept for
 use outside this repository; nothing here posts to X. `python3 tools/post_social.py --data-dir
 <data checkout> --dry-run` prints what would be posted without any network call.
+
+Instagram (Instagram API with Unified Login: `graph.facebook.com`, pinned to `v27.0` in `IG_GRAPH`,
+token in the `Authorization: Bearer` header, JSON bodies; no Facebook Page needed, a business
+portfolio is) posts when the secrets `INSTAGRAM_ACCESS_TOKEN` (system-user access token, expiry
+"Never") and `INSTAGRAM_USER_ID` (the numeric Instagram professional account id, not secret but
+kept next to the token) both exist; a token without a valid id gives a warning and no post. Same
+`decide()` rules and its own `posted.instagram`, so enabling it or a `post_current` dispatch never
+reposts to Bluesky. `fetch-data.yml` runs `post_social.py --platform bluesky` and then
+`--platform instagram` as separate steps, each followed by its own push of social.json: both write
+the shared texts, each changes only its own entries in `posted`, and the state is saved right after
+each change (before any log line), so an Instagram hang, timeout or cancel cannot touch the Bluesky
+state already pushed. Flow: duplicate check `GET /<id>/media?fields=id,caption,permalink` (newest
+first; caption compared after NFC and whitespace collapse; unlike Bluesky it fails closed: a failed
+check is a failed post, retried next run), a token-less GET of the image URL that must return this
+run's ig.jpg byte for byte (3 tries, 20 s apart), `POST /<id>/media` with `image_url`, `caption` and
+`alt_text`, `GET /<container>?fields=status_code` (6 × 10 s), `POST /<id>/media_publish`, then
+`GET /<media>?fields=permalink` (best effort: a failure there still counts as posted). A missing
+ig.jpg counts as a failed post, so the week is retried rather than baselined. Meta fetches the image
+itself, from `raw.githubusercontent.com/<repo>/<data commit>/ig.jpg` (`--data-rev`, the commit the
+data step pushed): the branch URL is cached for five minutes and could serve last week's image right
+after the push. If Meta ever refuses that host (error 9004), `IG_IMAGE_URL` can point to jsDelivr's
+`gh/<repo>@<sha>`. The token does not expire, so there is no refresh; Graph error code 190 gives
+the warning "Instagram token invalid, expired or revoked": generate a new token and run `gh secret
+set INSTAGRAM_ACCESS_TOKEN`. Code 100, 10 or 200 at `recentMedia` (the first call): check
+`INSTAGRAM_USER_ID` and that the account is still assigned to the app. Graph errors reach the log
+only as type, code and subcode, never the message. Two signatures would mean the request format
+is wrong rather than the token, since the docs show Bearer header and JSON body only in shared
+examples: `OAuthException-2500` or `-190` already at `recentMedia` with a fresh token (header not
+accepted), `OAuthException-100` at `createContainer` (JSON body not parsed). The fallback would be
+a form-encoded POST with `access_token` in the body; GETs would then need the token as query
+parameter, which request() keeps out of logs but which is a URL. Not built; decide when seen.
+A Graph API version expires about two years after its successor's release; calls to it are then
+forwarded to the oldest available version, so raise `IG_GRAPH` in time (Graph API changelog).
+The alt text (both platforms) starts "Grafik von virenradar.at."; no duplicate check or decision
+looks at it.
+
+Meta setup (owner, by hand; labels as in Meta's English UI, which changes often):
+1. The Meta app belongs to the business portfolio and has the use case "Manage messaging & content
+   on Instagram". Adding the Instagram account to the portfolio under Business settings is not
+   needed on this path.
+2. App Dashboard, tab "API setup with Unified login": create or select a configuration with
+   "System-user access token", expiry "Never", permissions `instagram_basic` and
+   `instagram_content_publish`.
+3. "Generate access tokens" > "Add account": this invites the Instagram professional account as
+   Instagram Tester. Accept it in Instagram on the web: Settings > Website permissions > Apps and
+   websites > Tester invites.
+4. "Generate token" (shown only once). Check that the configuration preview or the Access Token
+   Debugger shows "Expires: Never"; otherwise the token dies silently and there is no refresh.
+5. The account id for `INSTAGRAM_USER_ID`:
+   `GET https://graph.facebook.com/v27.0/me/assigned_instagram_accounts?fields=id,username`
+   with that token, e.g. in the Graph API Explorer (with this token `/me` is the system user).
+6. `gh secret set INSTAGRAM_ACCESS_TOKEN` (paste at the prompt) and `gh secret set
+   INSTAGRAM_USER_ID`.
+Alternative, unverified for this API: a system user under Business settings > Users > System
+users, assigned the app and the Instagram account (Assign assets), with Generate new token,
+expiry Never and the same two permissions. Whether an app in development mode may publish to an
+account of its own portfolio without App Review is not settled by the docs: the first
+`post_current` dispatch shows it.
 
 ## Development
 ```bash

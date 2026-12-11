@@ -12,7 +12,7 @@ on:
   workflow_dispatch:  # Allow manual trigger
     inputs:
       post_current:
-        description: 'Post the current data state to Bluesky even if it is the first or an old one'
+        description: 'Post the current data state to Bluesky and Instagram even if it is the first or an old one (a platform that already posted it is skipped)'
         type: boolean
         default: false
 
@@ -87,11 +87,19 @@ jobs:
           # when a data file changed, so frequent runs leave no empty commits
           git diff --staged --quiet -- . ':!metadata.json' || git commit -m "chore: update data $(date +%Y-%m-%d)"
           git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git data
+          # The pushed commit, for the Instagram image URL
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      # Post texts (social.json) and the Bluesky post run only after the data push,
-      # so feed.xml and og.png are public before a post points to the site. None of
-      # these steps can fail the fetch: a failure shows as a warning and in the job
-      # summary, and the next run retries.
+      # Post texts (social.json) and the Bluesky and Instagram posts run only after
+      # the data push, so feed.xml, og.png and ig.jpg are public before a post
+      # points to the site; Instagram fetches ig.jpg itself from the raw URL pinned
+      # to the data commit pushed above (--data-rev). Each platform has its own step and
+      # its own push of social.json, Bluesky first: Instagram's longer calls (a
+      # hang, the timeout, a cancel) can never touch the Bluesky state already
+      # pushed. post_social.py saves the state right after each change, so even a
+      # step killed by its timeout leaves what it recorded for the push after it.
+      # None of these steps can fail the fetch: a failure shows as a warning and
+      # in the job summary, and the next run retries.
       - name: Check post texts
         id: social-test
         if: (success() || failure()) && steps.push.outcome == 'success' && github.ref == 'refs/heads/main'
@@ -108,9 +116,11 @@ jobs:
         env:
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
-        run: python post_social.py --data-dir ../../data ${{ inputs.post_current && '--post-current' || '' }}
+        run: >-
+          python post_social.py --data-dir ../../data --platform bluesky
+          ${{ inputs.post_current && '--post-current' || '' }}
 
-      - name: Commit and push post state
+      - name: Commit and push post state (Bluesky)
         if: (success() || failure()) && steps.social-test.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 5
@@ -119,5 +129,30 @@ jobs:
           test -f social.json || exit 0
           git add social.json
           # Commit only social.json: metadata.json may still be staged from the data step
-          git diff --staged --quiet -- social.json || git commit -m "chore: update post state" -- social.json
+          git diff --staged --quiet -- social.json || git commit -m "chore: update post state (Bluesky)" -- social.json
+          git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git data
+
+      - name: Post new data state (Instagram)
+        if: (success() || failure()) && steps.social-test.outcome == 'success'
+        continue-on-error: true
+        # 30 s per call, image URL retries and container polling
+        timeout-minutes: 10
+        working-directory: main/tools
+        env:
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+        run: >-
+          python post_social.py --data-dir ../../data --platform instagram
+          --data-rev "${{ steps.push.outputs.sha }}"
+          ${{ inputs.post_current && '--post-current' || '' }}
+
+      - name: Commit and push post state (Instagram)
+        if: (success() || failure()) && steps.social-test.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          cd data
+          test -f social.json || exit 0
+          git add social.json
+          git diff --staged --quiet -- social.json || git commit -m "chore: update post state (Instagram)" -- social.json
           git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git data

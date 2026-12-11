@@ -1,18 +1,28 @@
 #!/usr/bin/env python3
-"""Post texts for a new data state (social.json on the data branch) and the Bluesky post.
+"""Post texts for a new data state (social.json on the data branch) and the Bluesky and Instagram posts.
 
 Runs after the data push. Composes, from the newest feed entry and the same
 Wochensatz as feed.xml and og.png (build_feed.week_summary), one post text per
 platform plus the image's alt text, and writes them to social.json. With the
 secrets BLUESKY_HANDLE and BLUESKY_APP_PASSWORD it also posts the newest entry
-to Bluesky. A post goes out only when the Abwasser week moves (`post_id`): the
-sentence describes wastewater only, so a Sentinel- or SARI-only entry would
-repeat it. Nothing in social.json depends on the run time,
-so a run without a new entry leaves the file byte for byte unchanged.
+to Bluesky (og.png); with INSTAGRAM_ACCESS_TOKEN and INSTAGRAM_USER_ID to
+Instagram (ig.jpg, fetched by Meta from the commit-pinned raw URL of the data
+branch, `--data-rev`). Each platform keeps its own state in `posted`, so one
+never reposts because of the other. A post goes out only when the Abwasser
+week moves (`post_id`): the sentence describes wastewater only, so a Sentinel-
+or SARI-only entry would repeat it. Nothing in social.json depends on the run
+time, so a run without a new entry leaves the file byte for byte unchanged.
+
+Instagram goes through the Instagram API with Unified Login on graph.facebook.com
+with a system-user access token that does not expire; an invalid, expired or
+revoked token shows as its own warning. `--platform` runs one platform only:
+the workflow posts each in its own step and pushes social.json after each, so
+Instagram can never touch the Bluesky state.
 
 `text.x` is kept for use outside this repository; nothing here posts to X.
 
-Usage: python3 tools/post_social.py --data-dir <checkout of the data branch> [--dry-run] [--post-current]
+Usage: python3 tools/post_social.py --data-dir <checkout of the data branch> [--data-rev <sha>]
+       [--dry-run] [--post-current]
 """
 
 import argparse
@@ -24,6 +34,7 @@ import os
 import re
 import struct
 import sys
+import time
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -54,6 +65,30 @@ TIMEOUT = 30
 PDS = 'https://bsky.social'
 ABWASSER_RE = re.compile(r'Abwasser-(\d{4}-W\d{2})')
 POST_ID_PREFIX = 'tag:virenradar.at,2026:post/Abwasser-'
+TEXTS = ('bluesky', 'x', 'instagram')   # post texts in social.json
+PLATFORMS = {'bluesky': 'Bluesky', 'instagram': 'Instagram'}  # platforms posted to, in this order
+TOKEN_INVALID_RE = re.compile(r'-190(-|$)')  # Graph OAuthException code 190: token invalid, expired or revoked
+
+# Instagram API with Unified Login: Facebook Graph, system-user token, no Facebook Page.
+# Pinned version: an unversioned call uses the app's default version. A version expires
+# about two years after its successor's release; calls to it are then forwarded to the
+# oldest available one, so raise this in time (Graph API changelog).
+IG_FILE = 'ig.jpg'
+IG_GRAPH = 'https://graph.facebook.com/v27.0'
+IG_USER_ID_RE = re.compile(r'[0-9]{5,25}')  # goes into URL paths: ASCII digits only
+IG_CAPTION_LIMIT = 2200                 # characters
+IG_MAX_HASHTAGS = 5                     # Instagram's newer per-post cap; the API reference still says 30
+IG_MAX_IMAGE_BYTES = 8_000_000
+IG_HASHTAGS = '#Abwassermonitoring #SARSCoV2 #Influenza #RSV #Österreich'
+IG_CREDITS = ('Quellen: AGES (Abwasser), MedUni Wien (Sentinel), '
+              'Dachverband der Sozialversicherungsträger (SARI)')
+IG_POLL = (6, 10)                       # container status: tries, seconds apart
+IG_IMAGE_TRIES = (3, 20)                # image URL check: tries, seconds apart
+JPEG_MAGIC = b'\xff\xd8\xff'
+# Pinned to the data commit: the branch URL is cached for five minutes and
+# could hand Meta last week's image right after the push
+IG_IMAGE_URL = 'https://raw.githubusercontent.com/{repo}/{rev}/' + IG_FILE
+DEFAULT_REPO = 'pasrom/wastewater'
 
 
 # ---------- lengths ----------
@@ -80,6 +115,17 @@ def fits_x(text):
     return x_length(text) <= X_LIMIT
 
 
+def fits_instagram(text):
+    return len(text) <= IG_CAPTION_LIMIT and text.count('#') <= IG_MAX_HASHTAGS
+
+
+def same_text(a, b):
+    """Equal after NFC and collapsing whitespace: a platform may normalise a
+    stored text, which must not defeat the duplicate check."""
+    norm = lambda t: ' '.join(unicodedata.normalize('NFC', t or '').split())  # noqa: E731
+    return bool(a) and norm(a) == norm(b)
+
+
 # ---------- composition ----------
 
 def candidates(summary, stand, link):
@@ -99,12 +145,17 @@ def compose_texts(summary, weeks):
     stand = 'Datenstand: ' + ' · '.join(f'{k} {kw(d)}' for k, d in weeks.items())
     n_b, bluesky = pick(candidates(summary, stand, LINK_BLUESKY), fits_bluesky)
     n_x, x = pick(candidates(summary, stand, LINK_X), fits_x)
-    alt = (f'Vorschaubild von virenradar.at. {summary} Karte von Österreich: SARS-CoV-2-Trend im '
+    alt = (f'Grafik von virenradar.at. {summary} Karte von Österreich: SARS-CoV-2-Trend im '
            'Abwasser je Kläranlage als farbige Punkte (sinkt, stabil, steigt, steigt stark, niedrig, '
            f'keine Daten). {stand}. Quellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband '
            'der Sozialversicherungsträger (SARI, CC BY 4.0).')
-    text = {k: v for k, v in (('bluesky', bluesky), ('x', x)) if v}
-    return {'text': text, 'candidate': {'bluesky': n_b, 'x': n_x}, 'alt': alt}
+    # Links in captions are not clickable, hence the pointer to the profile
+    n_i, instagram = pick([f'{summary}\n\n{stand}\n{IG_CREDITS}\n\n'
+                           f'Alle Kurven und Karten auf virenradar.at (Link im Profil)\n\n{IG_HASHTAGS}'],
+                          fits_instagram)
+    picked = dict(zip(TEXTS, ((n_b, bluesky), (n_x, x), (n_i, instagram))))
+    return {'text': {k: t for k, (_, t) in picked.items() if t},
+            'candidate': {k: n for k, (n, _) in picked.items()}, 'alt': alt}
 
 
 def link_facet(text):
@@ -122,6 +173,11 @@ def png_info(png):
     width, height = struct.unpack('>II', png[16:24])
     return {'path': OG_FILE, 'sha256': hashlib.sha256(png).hexdigest(), 'bytes': len(png),
             'width': width, 'height': height}
+
+
+def jpeg_info(jpeg):
+    """Path, SHA-256 and size of the Instagram image; post_instagram checks it is a JPEG."""
+    return {'path': IG_FILE, 'sha256': hashlib.sha256(jpeg).hexdigest(), 'bytes': len(jpeg)}
 
 
 # ---------- decision ----------
@@ -153,9 +209,10 @@ def parse_time(stamp):
 
 
 def decide(posted, entry, configured, post_current, now):
-    """What to do for Bluesky: 'not-configured', 'baseline', 'done', 'skipped-old' or 'post'.
+    """What to do on one platform: 'not-configured', 'baseline', 'done', 'skipped-old' or 'post'.
 
-    `entry` is the post target ({id, updated}). The first run with credentials
+    `posted` is that platform's entry in social.json's `posted`, `entry` the
+    post target ({id, updated}). The first run with credentials
     records it without posting; a failed post is retried while it is younger
     than 72 hours; --post-current forces it unless it was already posted."""
     if not configured:
@@ -175,7 +232,7 @@ def decide(posted, entry, configured, post_current, now):
     return 'post'
 
 
-# ---------- Bluesky ----------
+# ---------- HTTP ----------
 
 class PostError(Exception):
     def __init__(self, step, status, error):
@@ -183,9 +240,20 @@ class PostError(Exception):
         self.step, self.status, self.error = step, status, error
 
 
-def request(step, method, url, *, body=None, data=None, content_type=None, token=None):
-    """One XRPC call; returns the JSON answer. On failure raises PostError with
-    only the HTTP status and the JSON `error` field, never headers or bodies."""
+def error_token(answer):
+    """The loggable part of an error answer: XRPC's `error` string, or for the
+    Graph API's error object only type, code and subcode (OAuthException-190-463),
+    never its message."""
+    error = answer.get('error') if isinstance(answer, dict) else ''
+    if isinstance(error, dict):
+        error = '-'.join(str(error[k]) for k in ('type', 'code', 'error_subcode') if error.get(k) is not None)
+    return re.sub(r'[^\w.-]', '', str(error or ''))[:64]
+
+
+def request(step, method, url, *, body=None, data=None, content_type=None, token=None, raw=False):
+    """One HTTP call; returns the JSON answer, or with `raw` the status, content
+    type and body bytes. On failure raises PostError with only the HTTP status
+    and a short error token, never URLs, headers or bodies."""
     headers = {}
     if body is not None:
         data, content_type = json.dumps(body).encode('utf-8'), 'application/json'
@@ -196,21 +264,25 @@ def request(step, method, url, *, body=None, data=None, content_type=None, token
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+            if raw:
+                return {'status': resp.status, 'content_type': resp.headers.get('Content-Type', ''),
+                        'body': resp.read()}
             return json.loads(resp.read() or b'{}')
     except urllib.error.HTTPError as e:
         try:
-            answer = json.loads(e.read())
-            error = answer.get('error') if isinstance(answer, dict) else ''
+            error = error_token(json.loads(e.read()))
         except (ValueError, OSError, http.client.HTTPException):
             error = ''
         # Only a short token from the server reaches the log
-        raise PostError(step, e.code, re.sub(r'[^\w.-]', '', str(error or ''))[:64]) from None
+        raise PostError(step, e.code, error) from None
     except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as e:
         raise PostError(step, '-', type(e).__name__) from None
 
 
+# ---------- Bluesky ----------
+
 def post_bluesky(handle, password, text, alt, png, image, now, call=request):
-    """Post text with og.png and a link facet; returns the record's at:// URI."""
+    """Post text with og.png and a link facet; returns {'uri': the record's at:// URI}."""
     if len(png) > MAX_IMAGE_BYTES:
         raise PostError('image', '-', f'{len(png)} bytes > {MAX_IMAGE_BYTES}')
     xrpc = f'{PDS}/xrpc/'
@@ -224,8 +296,8 @@ def post_bluesky(handle, password, text, alt, png, image, now, call=request):
                       + urllib.parse.urlencode({'repo': did, 'collection': 'app.bsky.feed.post', 'limit': 10}),
                       token=token)
         for rec in recent.get('records') or []:
-            if (rec.get('value') or {}).get('text') == text and rec.get('uri'):
-                return rec['uri']
+            if same_text((rec.get('value') or {}).get('text'), text) and rec.get('uri'):
+                return {'uri': rec['uri']}
     except PostError as e:
         print(f'Bluesky: duplicate check failed ({e}), posting anyway')
     blob = call('uploadBlob', 'POST', xrpc + 'com.atproto.repo.uploadBlob',
@@ -242,16 +314,90 @@ def post_bluesky(handle, password, text, alt, png, image, now, call=request):
     }
     created = call('createRecord', 'POST', xrpc + 'com.atproto.repo.createRecord',
                    body={'repo': did, 'collection': 'app.bsky.feed.post', 'record': record}, token=token)
-    return created['uri']
+    return {'uri': created['uri']}
+
+
+# ---------- Instagram ----------
+
+def post_instagram(token, ig_id, caption, alt, jpeg, image_url, call=request, sleep=time.sleep):
+    """Publish ig.jpg (fetched by Meta from image_url) with caption and alt text
+    on the Instagram professional account ig_id; returns {'media_id', 'uri'}
+    where uri is the permalink, '' if unknown. The token goes in the
+    Authorization header, never into a URL."""
+    if not jpeg.startswith(JPEG_MAGIC):
+        raise PostError('image', '-', 'not a JPEG')
+    if len(jpeg) > IG_MAX_IMAGE_BYTES:
+        raise PostError('image', '-', f'{len(jpeg)} bytes > {IG_MAX_IMAGE_BYTES}')
+    # Backstop for a post whose answer or state push got lost: the same caption
+    # among the newest media counts as posted. Unlike Bluesky this fails closed:
+    # a failed check raises, and the next run retries, since an Instagram
+    # duplicate cannot be deleted through this API.
+    # Observed (not documented): the edge lists the newest media first, so its first page is enough
+    recent = call('recentMedia', 'GET', f'{IG_GRAPH}/{ig_id}/media?fields=id,caption,permalink', token=token)
+    for m in recent.get('data') or []:
+        if same_text(m.get('caption'), caption) and m.get('id'):
+            return {'media_id': m['id'], 'uri': m.get('permalink') or ''}
+    check_image_url(image_url, jpeg, call, sleep)
+    container = call('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media', token=token,
+                     body={'image_url': image_url, 'caption': caption, 'alt_text': alt})['id']
+    tries, pause = IG_POLL
+    for i in range(tries):
+        status = call('containerStatus', 'GET', f'{IG_GRAPH}/{container}?fields=status_code',
+                      token=token).get('status_code')
+        if status == 'FINISHED':
+            break
+        if status in ('ERROR', 'EXPIRED'):
+            raise PostError('containerStatus', '-', status)
+        if i < tries - 1:
+            sleep(pause)
+    else:
+        raise PostError('containerStatus', '-', f'not finished after {tries} checks')
+    media_id = call('mediaPublish', 'POST', f'{IG_GRAPH}/{ig_id}/media_publish', token=token,
+                    body={'creation_id': container})['id']
+    # Published: from here on nothing may turn this into a failure, or the next
+    # run would post the week a second time
+    try:
+        uri = call('permalink', 'GET', f'{IG_GRAPH}/{media_id}?fields=permalink', token=token).get('permalink') or ''
+    except Exception:  # noqa: BLE001
+        uri = ''
+    return {'media_id': media_id, 'uri': uri}
+
+
+def check_image_url(image_url, jpeg, call=request, sleep=time.sleep):
+    """Meta fetches the image itself; make sure the URL already serves this
+    week's file, or the post would show another image (or fail inside Meta).
+    A few tries, since a fresh commit may take a moment to be served."""
+    tries, pause = IG_IMAGE_TRIES
+    for i in range(tries):
+        try:
+            got = call('imageUrl', 'GET', image_url, raw=True)
+            if not got['content_type'].startswith('image/jpeg'):
+                raise PostError('imageUrl', got['status'], re.sub(r'[^\w./-]', '', got['content_type'])[:64])
+            if got['body'] != jpeg:
+                raise PostError('imageUrl', got['status'], 'content differs from ig.jpg')
+            return
+        except PostError:
+            if i == tries - 1:
+                raise
+            sleep(pause)
 
 
 # ---------- main ----------
 
 def summary_line(line):
+    """Append to the job summary; never fails the step."""
     path = os.environ.get('GITHUB_STEP_SUMMARY')
     if path:
-        with open(path, 'a', encoding='utf-8') as f:
-            f.write(line + '\n')
+        try:
+            with open(path, 'a', encoding='utf-8') as f:
+                f.write(line + '\n')
+        except OSError:
+            pass
+
+
+def reason_of(exc):
+    """What of an exception may reach the log: PostError's short text, else only the type."""
+    return str(exc) if isinstance(exc, PostError) else type(exc).__name__
 
 
 def load_social(path):
@@ -266,12 +412,13 @@ def ruler(title):
     return f'---- {title} ' + '-' * max(4, 60 - len(title))
 
 
-def print_dry_run(social, composed, decision):
+def print_dry_run(social, composed, decisions, image_url):
     print(f"Entry:    {social['id']}")
     print(f"Updated:  {social['updated']}")
     print(f"Post id:  {social['post_id']} (since {social['post_updated']})")
-    print(f'Bluesky:  {decision}')
-    for platform in ('bluesky', 'x'):
+    for platform, d in decisions.items():
+        print(f'{PLATFORMS[platform] + ":":<9} {d}')
+    for platform in TEXTS:
         text = social['text'].get(platform)
         print(ruler(f"text.{platform} (candidate {composed['candidate'][platform]})"))
         if not text:
@@ -285,18 +432,78 @@ def print_dry_run(social, composed, decision):
                   f"{len(text.encode('utf-8'))}/{BLUESKY_BYTES} bytes")
             sel = text.encode('utf-8')[facet['byteStart']:facet['byteEnd']].decode('utf-8')
             print(f"Facet:    bytes {facet['byteStart']}–{facet['byteEnd']} -> {sel!r} -> {SITE_URL}")
-        else:
+        elif platform == 'x':
             print(f'Length:   {x_length(text)}/{X_LIMIT} weighted (URL counted as {X_URL_LENGTH})')
+        else:
+            print(f"Length:   {len(text)}/{IG_CAPTION_LIMIT} characters, "
+                  f"{text.count('#')}/{IG_MAX_HASHTAGS} hashtags")
     print(ruler('alt'))
     print(social['alt'])
     print(f"Length:   {len(social['alt'])}/{ALT_LIMIT}")
     img = social['image']
     print(ruler('image'))
     print(f"{img['path']}: {img['bytes']} bytes, {img['width']}×{img['height']}, sha256 {img['sha256']}")
+    ig = social.get('image_instagram')
+    print(f"{ig['path']}: {ig['bytes']} bytes, sha256 {ig['sha256']}" if ig else f'{IG_FILE}: missing')
+    if 'instagram' in decisions:
+        print(f'Instagram image URL: {image_url}')
 
 
-def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=request):
-    """The whole step; returns 0 unless the script itself is broken."""
+def handle(platform, decision, target, posted, save, post):
+    """Carry out one platform's decision. The new state goes into `posted` and is
+    saved before anything is printed, so a step killed afterwards keeps it."""
+    label = PLATFORMS[platform]
+    if decision == 'not-configured':
+        print(f'{label}: not configured')
+    elif decision == 'done':
+        print(f"{label}: entry already handled ({posted[platform].get('status')})")
+    elif decision in ('baseline', 'skipped-old'):
+        posted[platform] = {'id': target['id'], 'status': decision}
+        save()
+        print(f'{label}: {decision}, nothing posted')
+    elif decision == 'no-text':
+        print(f'{label}: no text fits, nothing posted')
+    elif decision == 'no-image':
+        # Recorded as failed, so a later run with the image retries instead of baselining
+        posted[platform] = {'id': target['id'], 'status': 'failed'}
+        save()
+        print(f'::warning title={label} post failed::{IG_FILE} missing')
+        summary_line(f'{label}: {IG_FILE} missing, retried next run')
+    else:
+        try:
+            result = post()
+        except Exception as e:  # noqa: BLE001 - a failed post must never lose the texts
+            reason = reason_of(e)
+            # Recorded, so the next run retries this entry (within 72 hours) instead of baselining
+            posted[platform] = {'id': target['id'], 'status': 'failed'}
+            save()
+            title = f'{label} post failed'
+            if TOKEN_INVALID_RE.search(reason):
+                title = f'{label} token invalid, expired or revoked – generate a new one'
+            print(f'::warning title={title}::{reason}')
+            summary_line(f'{label}: post failed, retried next run ({reason})')
+            return
+        posted[platform] = {'id': target['id'], 'status': 'posted', **result}
+        save()
+        print(f"{label}: posted {result['uri']}")
+        summary_line(f"{label}: posted {result['uri']}")
+
+
+def write_if_changed(path, text):
+    """Write atomically when the content changed; returns True when written."""
+    if path.exists() and path.read_text(encoding='utf-8') == text:
+        return False
+    tmp = path.with_name(path.name + '.tmp')
+    tmp.write_text(text, encoding='utf-8')
+    os.replace(tmp, path)
+    return True
+
+
+def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=request,
+        data_rev=None, sleep=time.sleep, platforms=tuple(PLATFORMS)):
+    """The whole step for the given platforms; returns 0 unless the script itself
+    is broken. Every run writes the shared texts; of `posted` it changes only
+    the entries of its own platforms."""
     env = os.environ if env is None else env
     now = now or dt.datetime.now(dt.timezone.utc)
     data_dir = Path(data_dir)
@@ -318,58 +525,58 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
         return 0
     entry = entries[0]
     png = og.read_bytes()
+    ig = data_dir / IG_FILE
+    jpeg = ig.read_bytes() if ig.exists() else None
     composed = compose_texts(summary, newest_weeks(data_dir))
+    text = composed['text']
     path = data_dir / SOCIAL_FILE
-    old = load_social(path)
-    posted = dict(old.get('posted') or {})
+    posted = dict(load_social(path).get('posted') or {})
     social = {'id': entry['id'], 'updated': entry['updated'],
-              'post_id': target['id'], 'post_updated': target['updated'], 'image': png_info(png),
-              'alt': composed['alt'], 'text': composed['text']}
-    for platform in ('bluesky', 'x'):
-        if platform not in composed['text']:
+              'post_id': target['id'], 'post_updated': target['updated'], 'image': png_info(png)}
+    if jpeg is not None:
+        social['image_instagram'] = jpeg_info(jpeg)
+    social.update(alt=composed['alt'], text=text)
+    for platform in TEXTS:
+        if platform not in text:
             print(f'::warning title=Post text too long::{platform}: no candidate fits the limit')
 
-    handle, password = env.get('BLUESKY_HANDLE', ''), env.get('BLUESKY_APP_PASSWORD', '')
-    decision = decide(posted.get('bluesky'), target, bool(handle and password), post_current, now)
-    if decision == 'post' and 'bluesky' not in composed['text']:
-        decision = 'no-text'
+    bsky_handle, password = env.get('BLUESKY_HANDLE', ''), env.get('BLUESKY_APP_PASSWORD', '')
+    ig_token, ig_id = env.get('INSTAGRAM_ACCESS_TOKEN', ''), env.get('INSTAGRAM_USER_ID', '').strip()
+    if 'instagram' in platforms and ig_token and not IG_USER_ID_RE.fullmatch(ig_id):
+        print('::warning title=Instagram not configured::INSTAGRAM_USER_ID missing or not a numeric account id')
+        ig_token = ''
+    image_url = IG_IMAGE_URL.format(repo=env.get('GITHUB_REPOSITORY') or DEFAULT_REPO, rev=data_rev or 'data')
+    configured = {'bluesky': bool(bsky_handle and password), 'instagram': bool(ig_token)}
+    decisions = {}
+    for platform in platforms:
+        d = decide(posted.get(platform), target, configured[platform], post_current, now)
+        if d == 'post' and platform not in text:
+            d = 'no-text'
+        if d == 'post' and platform == 'instagram' and jpeg is None:
+            d = 'no-image'
+        decisions[platform] = d
     if dry_run:
         social['posted'] = posted
-        print_dry_run(social, composed, decision)
+        print_dry_run(social, composed, decisions, image_url)
         return 0
 
-    if decision == 'not-configured':
-        print('Bluesky: not configured')
-    elif decision == 'done':
-        print(f"Bluesky: entry already handled ({posted['bluesky'].get('status')})")
-    elif decision in ('baseline', 'skipped-old'):
-        posted['bluesky'] = {'id': target['id'], 'status': decision}
-        print(f'Bluesky: {decision}, nothing posted')
-    elif decision == 'no-text':
-        print('Bluesky: no text fits, nothing posted')
-    else:
-        try:
-            uri = post_bluesky(handle, password, composed['text']['bluesky'], composed['alt'],
-                               png, social['image'], now, call)
-        except Exception as e:  # noqa: BLE001 - a failed post must never lose the texts
-            reason = str(e) if isinstance(e, PostError) else type(e).__name__
-            # Recorded, so the next run retries this entry (within 72 hours) instead of baselining
-            posted['bluesky'] = {'id': target['id'], 'status': 'failed'}
-            print(f'::warning title=Bluesky post failed::{reason}')
-            summary_line(f'Bluesky: post failed, retried next run ({reason})')
-        else:
-            posted['bluesky'] = {'id': target['id'], 'status': 'posted', 'uri': uri}
-            print(f'Bluesky: posted {uri}')
-            summary_line(f'Bluesky: posted {uri}')
+    written = False
 
-    if posted:
-        social['posted'] = posted
-    text = json.dumps(social, ensure_ascii=False, indent=2) + '\n'
-    if not path.exists() or path.read_text(encoding='utf-8') != text:
-        path.write_text(text, encoding='utf-8')
-        print(f'Social: {SOCIAL_FILE} written')
-    else:
-        print(f'Social: {SOCIAL_FILE} unchanged')
+    def save():
+        nonlocal written
+        out = {**social, 'posted': posted} if posted else social
+        written = write_if_changed(path, json.dumps(out, ensure_ascii=False, indent=2) + '\n') or written
+
+    save()  # the texts first, before any network call
+    if 'bluesky' in decisions:
+        handle('bluesky', decisions['bluesky'], target, posted, save,
+               lambda: post_bluesky(bsky_handle, password, text['bluesky'], composed['alt'], png,
+                                    social['image'], now, call))
+    if 'instagram' in decisions:
+        handle('instagram', decisions['instagram'], target, posted, save,
+               lambda: post_instagram(ig_token, ig_id, text['instagram'], composed['alt'], jpeg,
+                                      image_url, call, sleep))
+    print(f'Social: {SOCIAL_FILE} written' if written else f'Social: {SOCIAL_FILE} unchanged')
     return 0
 
 
@@ -378,9 +585,15 @@ def main(argv=None):
     ap.add_argument('--data-dir', required=True, type=Path, help='checkout of the data branch')
     ap.add_argument('--dry-run', action='store_true', help='print what would be posted; no network, no file write')
     ap.add_argument('--post-current', action='store_true',
-                    help='post the current Abwasser week even on the first run or when it is older than 72 hours')
+                    help='post the current Abwasser week even on the first run or when it is older than 72 hours '
+                         '(a platform that already posted it is skipped)')
+    ap.add_argument('--platform', choices=tuple(PLATFORMS),
+                    help='post to this platform only (default: all); the shared texts are written either way')
+    ap.add_argument('--data-rev', help='commit of the data branch that holds ig.jpg (default: the branch name, '
+                                       'enough for a dry run)')
     a = ap.parse_args(argv)
-    return run(a.data_dir, a.dry_run, a.post_current)
+    return run(a.data_dir, a.dry_run, a.post_current, data_rev=a.data_rev,
+               platforms=(a.platform,) if a.platform else tuple(PLATFORMS))
 
 
 if __name__ == '__main__':

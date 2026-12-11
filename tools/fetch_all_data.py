@@ -25,7 +25,9 @@ The script creates the following structure:
     │   └── patient.json
     ├── metadata.json
     ├── feed.xml        (Atom feed of new data weeks, tools/build_feed.py)
-    └── og.png          (share preview image, tools/build_og_image.py)
+    ├── og.png          (share preview image, tools/build_og_image.py)
+    ├── ig.jpg          (Instagram image, tools/build_og_image.py)
+    └── social.json     (post texts and post state, tools/post_social.py in fetch-data.yml)
 """
 
 import argparse
@@ -39,7 +41,7 @@ from pathlib import Path
 import requests
 
 from build_feed import build_feed
-from build_og_image import build_og_image
+from build_og_image import IG_FILE, build_ig_image, build_og_image
 # Import SVG parsing functions from extract_virus_data
 from extract_virus_data import (
     read_sentinel_charts,
@@ -704,6 +706,16 @@ def main():
         image_ok = True
     except Exception as exc:  # noqa: BLE001 - any failure here must not stop the data push
         print(f'Preview image failed: {exc!r}')
+        errors = True
+
+    # 5b. Instagram image. Its own block: a failure here must not hold back the
+    # feed entry and the Bluesky post. The stale file is removed instead, so the
+    # Instagram post waits for a run that renders this week's image.
+    try:
+        print('ig.jpg written' if build_ig_image(args.output_dir) else 'ig.jpg unchanged')
+    except Exception as exc:  # noqa: BLE001 - any failure here must not stop the data push
+        print(f'Instagram image failed: {exc!r}')
+        Path(args.output_dir, IG_FILE).unlink(missing_ok=True)
         errors = True
 
     # 6. Atom feed: an entry when any source brought a new week. Only after the

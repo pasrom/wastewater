@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Share preview image (Open Graph) for virenradar.at, written to the data branch by the data job.
+"""Share preview image (Open Graph) and Instagram image for virenradar.at, written to the data branch by the data job.
 
-A 1200x630 PNG that messengers show next to a shared link: the page title, the
-page's Wochensatz, a map of Austria with the 4-week trend of SARS-CoV-2 (the
-map's default virus) at every AGES plant, the Datenstand and the sources.
-The sentence and the trend come from build_feed / verify_map, so the image says
-exactly what the page and the feed say. Nothing in it depends on the run date:
-a fetch without new data produces the same bytes and leaves og.png untouched.
+og.png is a 1200x630 PNG that messengers show next to a shared link: the page
+title, the page's Wochensatz, a map of Austria with the 4-week trend of
+SARS-CoV-2 (the map's default virus) at every AGES plant, the Datenstand and
+the sources. ig.jpg is the same content as a 1080x1350 (4:5) JPEG for the
+Instagram post (tools/post_social.py), with the sentence and map set larger.
+The sentence and the trend come from build_feed / verify_map, so the images say
+exactly what the page and the feed say. Nothing in them depends on the run date:
+a fetch without new data produces the same bytes and leaves both files untouched.
 
-Usage: python3 tools/build_og_image.py --data-dir <checkout of the data branch>
+Usage: python3 tools/build_og_image.py --data-dir <checkout of the data branch>  (writes og.png and ig.jpg)
 """
 
 import argparse
@@ -22,8 +24,10 @@ from build_feed import kw, newest_weeks, week_summary
 from verify_map import monday, plant_series, trend
 
 OG_FILE = 'og.png'
+IG_FILE = 'ig.jpg'
 GEO_DIR = Path(__file__).resolve().parent.parent / 'geo'
 W, H = 1200, 630
+IG_W, IG_H = 1080, 1350  # 4:5, the tallest ratio Instagram accepts for a feed image
 SCALE = 2  # drawn at twice the size, then downsampled: smooth edges without per-shape antialiasing
 MAP_VIRUS = ('sarscov2', 'SARS-CoV-2')
 
@@ -37,6 +41,7 @@ LEGEND = [('down', 'sinkt'), ('stable', 'stabil'), ('up', 'steigt'), ('strong', 
           ('low', 'niedrig'), ('none', 'keine Daten')]
 SOURCES = ('Quellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband der SV-Träger '
            '(SARI, CC BY 4.0) · Karte: Statistik Austria (CC BY 4.0), EEA')
+NO_SENTENCE = 'Abwasser: derzeit keine aktuellen Daten.'
 
 # DejaVu (fonts-dejavu-core, ensured by fetch-data.yml). No fallback: Pillow's
 # bundled font has no umlauts and would publish "Kl?ranlagen"; better no new image.
@@ -80,9 +85,9 @@ def plant_classes(data_dir):
     return {n: trend(s, week)[0] for n, s in series.items() if n != 'Österreich'}, week
 
 
-def draw_map(draw, box, classes):
-    """Länder outlines and one dot per plant, equirectangular with the
-    longitude scaled by cos(47.5°) so Austria keeps its familiar shape."""
+def draw_map(draw, box, classes, dot=9):
+    """Länder outlines and one dot per plant (radius `dot`), equirectangular with
+    the longitude scaled by cos(47.5°) so Austria keeps its familiar shape."""
     geo = json.loads((GEO_DIR / 'bundeslaender.json').read_text(encoding='utf-8'))
     plants = json.loads((GEO_DIR / 'plants.json').read_text(encoding='utf-8'))['plants']
     kx = 0.6756
@@ -101,7 +106,7 @@ def draw_map(draw, box, classes):
         draw.polygon([proj(*p) for p in r], fill=LAND)
     for r in rings:
         draw.line([proj(*p) for p in r] + [proj(*r[0])], fill=SURFACE, width=2 * SCALE)
-    rad = 9 * SCALE
+    rad = dot * SCALE
     for p in sorted(plants, key=lambda p: -p['load']):
         cls = classes.get(p['name'], 'none')
         x, y = proj(p['lon'], p['lat'])
@@ -109,6 +114,44 @@ def draw_map(draw, box, classes):
             draw.ellipse((x - rad, y - rad, x + rad, y + rad), fill=SURFACE, outline=TREND[cls], width=3 * SCALE)
         else:
             draw.ellipse((x - rad, y - rad, x + rad, y + rad), fill=TREND[cls], outline=SURFACE, width=2 * SCALE)
+
+
+def fit_sentence(draw, sentence, reg, sizes, width, band):
+    """(font, line step, lines) at the largest size whose lines fit the band height:
+    a longer sentence (viruses with different weeks) is set smaller instead of
+    pushing the map down."""
+    for size in sizes:
+        f, step = reg(size), round(size * 1.4) * SCALE
+        lines = wrap(draw, sentence, f, width)
+        if len(lines) * step <= band:
+            break
+    return f, step, lines
+
+
+def map_heading(data_dir):
+    """Trend class per plant and the two heading lines over the legend."""
+    classes, week = plant_classes(data_dir)
+    return classes, (f'Abwasser-Trend {MAP_VIRUS[1]}',
+                     'je Kläranlage' + (f', {kw(monday(week))}' if week else ''))
+
+
+def draw_legend(draw, x0, y0, font, cols, col_w, row_h):
+    """The six trend classes as dots with labels, `cols` per row."""
+    rad = 8 * SCALE
+    for i, (cls, label) in enumerate(LEGEND):
+        x = x0 + (i % cols) * col_w
+        yy = y0 + (i // cols) * row_h
+        cy = yy + row_h * 13 // 32
+        if cls in RING:
+            draw.ellipse((x, cy - rad, x + 2 * rad, cy + rad), fill=SURFACE, outline=TREND[cls], width=3 * SCALE)
+        else:
+            draw.ellipse((x, cy - rad, x + 2 * rad, cy + rad), fill=TREND[cls])
+        draw.text((x + 2 * rad + 10 * SCALE, yy), label, font=font, fill=MUTED)
+
+
+def datenstand(data_dir, sep=': '):
+    """['Abwasser: KW 50/2026', ...]: the newest week per source."""
+    return [f'{k}{sep}{kw(day)}' for k, day in newest_weeks(Path(data_dir)).items()]
 
 
 def render(data_dir, fonts=None):
@@ -122,48 +165,33 @@ def render(data_dir, fonts=None):
     d.text((pad, S(44)), 'virenradar.at', font=bold(24), fill=ACCENT)
     d.text((pad, S(78)), 'Atemwegsviren in Österreich', font=bold(48), fill=INK)
 
-    # The sentence gets the band from y=156 to 270; a longer one (viruses with
-    # different weeks) is set smaller instead of pushing the map into the footer
-    sentence = week_summary(Path(data_dir)) or 'Abwasser: derzeit keine aktuellen Daten.'
-    for size in (30, 26, 23, 20):
-        f, step = reg(size), S(round(size * 1.4))
-        lines = wrap(d, sentence, f, S(W) - 2 * pad)
-        if len(lines) * step <= S(114):
-            break
+    # The sentence gets the band from y=156 to 270
+    sentence = week_summary(Path(data_dir)) or NO_SENTENCE
+    f, step, lines = fit_sentence(d, sentence, reg, (30, 26, 23, 20), S(W) - 2 * pad, S(114))
     y = S(156)
     for line in lines:
         d.text((pad, y), line, font=f, fill=INK)
         y += step
 
-    classes, week = plant_classes(data_dir)
+    classes, heading = map_heading(data_dir)
     map_top = S(270)
     draw_map(d, (pad, map_top, S(660), S(560)), classes)
 
     # Legend and Datenstand to the right of the map
     lx, ly = S(720), map_top + S(6)
-    d.text((lx, ly), f'Abwasser-Trend {MAP_VIRUS[1]}', font=bold(22), fill=INK)
+    d.text((lx, ly), heading[0], font=bold(22), fill=INK)
     ly += S(30)
-    d.text((lx, ly), 'je Kläranlage' + (f', {kw(monday(week))}' if week else ''), font=reg(20), fill=MUTED)
+    d.text((lx, ly), heading[1], font=reg(20), fill=MUTED)
     ly += S(36)
-    f = reg(21)
-    rad = S(8)
-    for i, (cls, label) in enumerate(LEGEND):
-        x = lx + (i % 2) * S(210)
-        yy = ly + (i // 2) * S(32)
-        cy = yy + S(13)
-        if cls in RING:
-            d.ellipse((x, cy - rad, x + 2 * rad, cy + rad), fill=SURFACE, outline=TREND[cls], width=S(3))
-        else:
-            d.ellipse((x, cy - rad, x + 2 * rad, cy + rad), fill=TREND[cls])
-        d.text((x + 2 * rad + S(10), yy), label, font=f, fill=MUTED)
+    draw_legend(d, lx, ly, reg(21), 2, S(210), S(32))
     ly += 3 * S(32) + S(10)
-    weeks = newest_weeks(Path(data_dir))
-    if weeks:
+    stand = datenstand(data_dir)
+    if stand:
         f = reg(20)
         d.text((lx, ly), 'Datenstand', font=bold(20), fill=INK)
         ly += S(28)
-        for k, day in weeks.items():
-            d.text((lx, ly), f'{k}: {kw(day)}', font=f, fill=MUTED)
+        for line in stand:
+            d.text((lx, ly), line, font=f, fill=MUTED)
             ly += S(26)
 
     d.text((pad, S(H - 44)), SOURCES, font=reg(16), fill=MUTED)
@@ -174,21 +202,79 @@ def render(data_dir, fonts=None):
     return buf.getvalue()
 
 
+def render_instagram(data_dir, fonts=None):
+    """The Instagram image as JPEG bytes: og.png's content in portrait, the
+    sentence and the map large. The profile grid shows posts at 3:4, which cuts
+    about 34 px off each side of a 4:5 image; the 64 px margin keeps all of it
+    visible there."""
+    reg, bold = fonts or load_fonts()
+    img = Image.new('RGB', (IG_W * SCALE, IG_H * SCALE), SURFACE)
+    d = ImageDraw.Draw(img)
+    S = lambda v: v * SCALE
+    pad = S(64)
+    width = S(IG_W) - 2 * pad
+
+    d.text((pad, S(64)), 'virenradar.at', font=bold(30), fill=ACCENT)
+    d.text((pad, S(108)), 'Atemwegsviren in Österreich', font=bold(52), fill=INK)
+
+    sentence = week_summary(Path(data_dir)) or NO_SENTENCE
+    f, step, lines = fit_sentence(d, sentence, reg, (48, 44, 40, 36, 32, 28), width, S(270))
+    y = S(200)
+    for line in lines:
+        d.text((pad, y), line, font=f, fill=INK)
+        y += step
+
+    classes, heading = map_heading(data_dir)
+    d.text((pad, S(500)), heading[0], font=bold(28), fill=INK)
+    d.text((pad, S(540)), heading[1], font=reg(24), fill=MUTED)
+    draw_map(d, (pad, S(590), S(IG_W) - pad, S(1070)), classes, dot=12)
+    draw_legend(d, pad, S(1090), reg(24), 3, width // 3, S(40))
+
+    stand = datenstand(data_dir, ' ')
+    y = S(1190)
+    if stand:
+        f = reg(22)
+        for line in wrap(d, 'Datenstand: ' + ' · '.join(stand), f, width):
+            d.text((pad, y), line, font=f, fill=INK)
+            y += S(30)
+    y = max(y + S(16), S(1262))
+    f = reg(18)
+    for line in [ln for part in SOURCES.split(' · ') for ln in wrap(d, part, f, width)]:
+        d.text((pad, y), line, font=f, fill=MUTED)
+        y += S(26)
+
+    img = img.resize((IG_W, IG_H), Image.LANCZOS)
+    buf = io.BytesIO()
+    # 4:4:4 keeps coloured text edges clean; Pillow writes no EXIF unless asked
+    img.save(buf, format='JPEG', quality=90, subsampling=0, optimize=True)
+    return buf.getvalue()
+
+
+def write_if_changed(path, content):
+    """Write bytes only when they differ. Returns True when written."""
+    if path.exists() and path.read_bytes() == content:
+        return False
+    path.write_bytes(content)
+    return True
+
+
 def build_og_image(data_dir, fonts=None):
     """Write og.png when its content changed. Returns True when it was written."""
-    path = Path(data_dir) / OG_FILE
-    png = render(data_dir, fonts)
-    if path.exists() and path.read_bytes() == png:
-        return False
-    path.write_bytes(png)
-    return True
+    return write_if_changed(Path(data_dir) / OG_FILE, render(data_dir, fonts))
+
+
+def build_ig_image(data_dir, fonts=None):
+    """Write ig.jpg when its content changed. Returns True when it was written."""
+    return write_if_changed(Path(data_dir) / IG_FILE, render_instagram(data_dir, fonts))
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--data-dir', required=True, type=Path, help='checkout of the data branch')
     a = ap.parse_args()
-    print('Preview image: written' if build_og_image(a.data_dir) else 'Preview image: unchanged')
+    fonts = load_fonts()
+    print('Preview image: written' if build_og_image(a.data_dir, fonts) else 'Preview image: unchanged')
+    print('Instagram image: written' if build_ig_image(a.data_dir, fonts) else 'Instagram image: unchanged')
 
 
 if __name__ == '__main__':
