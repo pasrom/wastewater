@@ -1,13 +1,13 @@
 {
   "visdat": {
-    "28776a2e4c1a22": [
+    "1bcb6b23df62": [
       "function () ",
       "plotlyVisDat"
     ]
   },
-  "cur_data": "28776a2e4c1a22",
+  "cur_data": "1bcb6b23df62",
   "attrs": {
-    "28776a2e4c1a22": {
+    "1bcb6b23df62": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -20,7 +20,7 @@
       ],
       "type": "scatter"
     },
-    "28776a2e4c1a22.1": {
+    "1bcb6b23df62.1": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -85,7 +85,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -140,7 +141,8 @@
         0,
         0,
         0,
-        43.66273011462313
+        43.66273011462313,
+        38.31912122264675
       ],
       "name": "Wulkaprodersdorf",
       "line": {
@@ -149,6 +151,7 @@
       },
       "marker": {
         "color": [
+          "#E63946",
           "#E63946",
           "#E63946",
           "#E63946",
@@ -256,6 +259,7 @@
           5,
           5,
           5,
+          6,
           6
         ],
         "symbol": [
@@ -311,6 +315,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle"
         ],
         "line": {
@@ -367,6 +372,7 @@
             1,
             1,
             1,
+            0,
             0
           ],
           "color": [
@@ -422,6 +428,7 @@
             "#810113",
             "#810113",
             "#810113",
+            "#E63946",
             "#E63946"
           ]
         }
@@ -480,13 +487,14 @@
         "Wulkaprodersdorf (< NG)",
         "Wulkaprodersdorf (< NG)",
         "Wulkaprodersdorf (< NG)",
+        "Wulkaprodersdorf",
         "Wulkaprodersdorf"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.2": {
+    "1bcb6b23df62.2": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -552,7 +560,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -608,7 +617,8 @@
         0,
         0,
         0,
-        0
+        0,
+        4.213527272727273
       ],
       "name": "Millstätter See",
       "line": {
@@ -670,6 +680,7 @@
           "#F4A261",
           "#F4A261",
           "#F4A261",
+          "#F4A261",
           "#F4A261"
         ],
         "size": [
@@ -721,6 +732,7 @@
           5,
           5,
           6,
+          5,
           5,
           5,
           5,
@@ -782,7 +794,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "square"
         ],
         "line": {
           "width": [
@@ -834,6 +847,7 @@
             1,
             1,
             0,
+            1,
             1,
             1,
             1,
@@ -895,7 +909,8 @@
             "#804900",
             "#804900",
             "#804900",
-            "#804900"
+            "#804900",
+            "#B36904"
           ]
         }
       },
@@ -954,13 +969,14 @@
         "Millstätter See (< NG)",
         "Millstätter See (< NG)",
         "Millstätter See (< NG)",
-        "Millstätter See (< NG)"
+        "Millstätter See (< NG)",
+        "Millstätter See (< BG)"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.3": {
+    "1bcb6b23df62.3": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -1026,7 +1042,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -1082,7 +1099,8 @@
         0,
         0,
         0,
-        0
+        0,
+        49.98680689655173
       ],
       "name": "Wörthersee Ost",
       "line": {
@@ -1144,6 +1162,7 @@
           "#F4A261",
           "#F4A261",
           "#F4A261",
+          "#F4A261",
           "#F4A261"
         ],
         "size": [
@@ -1200,7 +1219,8 @@
           5,
           5,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -1256,7 +1276,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -1313,7 +1334,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ],
           "color": [
             "#804900",
@@ -1369,7 +1391,8 @@
             "#804900",
             "#804900",
             "#804900",
-            "#804900"
+            "#804900",
+            "#F4A261"
           ]
         }
       },
@@ -1428,13 +1451,14 @@
         "Wörthersee Ost (< NG)",
         "Wörthersee Ost (< NG)",
         "Wörthersee Ost (< NG)",
-        "Wörthersee Ost (< NG)"
+        "Wörthersee Ost (< NG)",
+        "Wörthersee Ost"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.4": {
+    "1bcb6b23df62.4": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -1500,7 +1524,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -1556,7 +1581,8 @@
         0,
         0,
         22.87652561799145,
-        0
+        0,
+        85.28839601016045
       ],
       "name": "An der Traisen",
       "line": {
@@ -1618,6 +1644,7 @@
           "#D0E300",
           "#D0E300",
           "#D0E300",
+          "#D0E300",
           "#D0E300"
         ],
         "size": [
@@ -1674,7 +1701,8 @@
           5,
           5,
           6,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -1730,7 +1758,8 @@
           "square-x",
           "square-x",
           "circle",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -1787,7 +1816,8 @@
             1,
             1,
             0,
-            1
+            1,
+            0
           ],
           "color": [
             "#626C02",
@@ -1843,7 +1873,8 @@
             "#626C02",
             "#626C02",
             "#D0E300",
-            "#626C02"
+            "#626C02",
+            "#D0E300"
           ]
         }
       },
@@ -1902,13 +1933,14 @@
         "An der Traisen (< NG)",
         "An der Traisen (< NG)",
         "An der Traisen",
-        "An der Traisen (< NG)"
+        "An der Traisen (< NG)",
+        "An der Traisen"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.5": {
+    "1bcb6b23df62.5": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -1972,7 +2004,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -2026,7 +2059,8 @@
         0,
         9.648155849841304,
         0,
-        0
+        0,
+        55.100054722556635
       ],
       "name": "Amstetten",
       "line": {
@@ -2035,6 +2069,7 @@
       },
       "marker": {
         "color": [
+          "#D0E300",
           "#D0E300",
           "#D0E300",
           "#D0E300",
@@ -2140,7 +2175,8 @@
           5,
           6,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -2194,7 +2230,8 @@
           "square-x",
           "circle",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -2249,7 +2286,8 @@
             1,
             0,
             1,
-            1
+            1,
+            0
           ],
           "color": [
             "#626C02",
@@ -2303,7 +2341,8 @@
             "#626C02",
             "#D0E300",
             "#626C02",
-            "#626C02"
+            "#626C02",
+            "#D0E300"
           ]
         }
       },
@@ -2360,13 +2399,14 @@
         "Amstetten (< NG)",
         "Amstetten",
         "Amstetten (< NG)",
-        "Amstetten (< NG)"
+        "Amstetten (< NG)",
+        "Amstetten"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.6": {
+    "1bcb6b23df62.6": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -2431,7 +2471,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -2486,7 +2527,8 @@
         0,
         0,
         0,
-        65.9204
+        65.9204,
+        68.00986666666667
       ],
       "name": "Wr. Neustadt-Süd",
       "line": {
@@ -2495,6 +2537,7 @@
       },
       "marker": {
         "color": [
+          "#D0E300",
           "#D0E300",
           "#D0E300",
           "#D0E300",
@@ -2602,6 +2645,7 @@
           5,
           5,
           5,
+          6,
           6
         ],
         "symbol": [
@@ -2657,6 +2701,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle"
         ],
         "line": {
@@ -2713,6 +2758,7 @@
             1,
             1,
             1,
+            0,
             0
           ],
           "color": [
@@ -2768,6 +2814,7 @@
             "#626C02",
             "#626C02",
             "#626C02",
+            "#D0E300",
             "#D0E300"
           ]
         }
@@ -2826,13 +2873,14 @@
         "Wr. Neustadt-Süd (< NG)",
         "Wr. Neustadt-Süd (< NG)",
         "Wr. Neustadt-Süd (< NG)",
+        "Wr. Neustadt-Süd",
         "Wr. Neustadt-Süd"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.7": {
+    "1bcb6b23df62.7": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -2898,7 +2946,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -2954,7 +3003,8 @@
         0,
         0,
         0,
-        33.472744444444444
+        33.472744444444444,
+        70.49730666666666
       ],
       "name": "Asten",
       "line": {
@@ -3016,6 +3066,7 @@
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
+          "#2A9D8F",
           "#2A9D8F"
         ],
         "size": [
@@ -3072,6 +3123,7 @@
           5,
           5,
           5,
+          6,
           6
         ],
         "symbol": [
@@ -3128,6 +3180,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle"
         ],
         "line": {
@@ -3185,6 +3238,7 @@
             1,
             1,
             1,
+            0,
             0
           ],
           "color": [
@@ -3241,6 +3295,7 @@
             "#044E46",
             "#044E46",
             "#044E46",
+            "#2A9D8F",
             "#2A9D8F"
           ]
         }
@@ -3300,13 +3355,14 @@
         "Asten (< NG)",
         "Asten (< NG)",
         "Asten (< NG)",
+        "Asten",
         "Asten"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.8": {
+    "1bcb6b23df62.8": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -3372,7 +3428,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -3428,7 +3485,8 @@
         0,
         15.751478418766716,
         0,
-        0
+        0,
+        48.98466370573946
       ],
       "name": "Traunsee-Nord",
       "line": {
@@ -3490,6 +3548,7 @@
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
+          "#2A9D8F",
           "#2A9D8F"
         ],
         "size": [
@@ -3546,7 +3605,8 @@
           5,
           6,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -3602,7 +3662,8 @@
           "square-x",
           "circle",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -3659,7 +3720,8 @@
             1,
             0,
             1,
-            1
+            1,
+            0
           ],
           "color": [
             "#044E46",
@@ -3715,7 +3777,8 @@
             "#044E46",
             "#2A9D8F",
             "#044E46",
-            "#044E46"
+            "#044E46",
+            "#2A9D8F"
           ]
         }
       },
@@ -3774,13 +3837,14 @@
         "Traunsee-Nord (< NG)",
         "Traunsee-Nord",
         "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)"
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.9": {
+    "1bcb6b23df62.9": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -3843,7 +3907,8 @@
         "2026-11-02",
         "2026-11-09",
         "2026-11-16",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -3896,7 +3961,8 @@
         0,
         0,
         0,
-        0
+        0,
+        53.685028571428575
       ],
       "name": "Welser Heide",
       "line": {
@@ -3905,6 +3971,7 @@
       },
       "marker": {
         "color": [
+          "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
@@ -4008,7 +4075,8 @@
           5,
           5,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -4061,7 +4129,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -4115,7 +4184,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ],
           "color": [
             "#044E46",
@@ -4168,7 +4238,8 @@
             "#044E46",
             "#044E46",
             "#044E46",
-            "#044E46"
+            "#044E46",
+            "#2A9D8F"
           ]
         }
       },
@@ -4224,13 +4295,14 @@
         "Welser Heide (< NG)",
         "Welser Heide (< NG)",
         "Welser Heide (< NG)",
-        "Welser Heide (< NG)"
+        "Welser Heide (< NG)",
+        "Welser Heide"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.10": {
+    "1bcb6b23df62.10": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -4295,7 +4367,8 @@
         "2026-11-02",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -4350,7 +4423,8 @@
         0,
         0,
         0,
-        0
+        0,
+        8.44668766586473
       ],
       "name": "Salzach-Pongau",
       "line": {
@@ -4359,6 +4433,7 @@
       },
       "marker": {
         "color": [
+          "#00B4D8",
           "#00B4D8",
           "#00B4D8",
           "#00B4D8",
@@ -4466,7 +4541,8 @@
           5,
           5,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -4521,7 +4597,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -4577,7 +4654,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ],
           "color": [
             "#01576A",
@@ -4632,7 +4710,8 @@
             "#01576A",
             "#01576A",
             "#01576A",
-            "#01576A"
+            "#01576A",
+            "#00B4D8"
           ]
         }
       },
@@ -4690,13 +4769,14 @@
         "Salzach-Pongau (< NG)",
         "Salzach-Pongau (< NG)",
         "Salzach-Pongau (< NG)",
-        "Salzach-Pongau (< NG)"
+        "Salzach-Pongau (< NG)",
+        "Salzach-Pongau"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.11": {
+    "1bcb6b23df62.11": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -4762,7 +4842,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -4818,7 +4899,8 @@
         0,
         0,
         27.5303738317757,
-        27.03056386292835
+        27.03056386292835,
+        32.99882866043614
       ],
       "name": "Siggerwiesen",
       "line": {
@@ -4880,6 +4962,7 @@
           "#00B4D8",
           "#00B4D8",
           "#00B4D8",
+          "#00B4D8",
           "#00B4D8"
         ],
         "size": [
@@ -4936,6 +5019,7 @@
           5,
           5,
           6,
+          6,
           6
         ],
         "symbol": [
@@ -4991,6 +5075,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle",
           "circle"
         ],
@@ -5049,6 +5134,7 @@
             1,
             1,
             0,
+            0,
             0
           ],
           "color": [
@@ -5104,6 +5190,7 @@
             "#01576A",
             "#01576A",
             "#01576A",
+            "#00B4D8",
             "#00B4D8",
             "#00B4D8"
           ]
@@ -5164,13 +5251,14 @@
         "Siggerwiesen (< NG)",
         "Siggerwiesen (< NG)",
         "Siggerwiesen",
+        "Siggerwiesen",
         "Siggerwiesen"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.12": {
+    "1bcb6b23df62.12": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -5235,7 +5323,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -5290,7 +5379,8 @@
         0,
         17.673,
         0,
-        38.22428571428571
+        38.22428571428571,
+        4.377428571428571
       ],
       "name": "Kapfenberg/Mürz",
       "line": {
@@ -5351,6 +5441,7 @@
           "#457B9D",
           "#457B9D",
           "#457B9D",
+          "#457B9D",
           "#457B9D"
         ],
         "size": [
@@ -5406,7 +5497,8 @@
           5,
           6,
           5,
-          6
+          6,
+          5
         ],
         "symbol": [
           "square-x",
@@ -5461,7 +5553,8 @@
           "square-x",
           "circle",
           "square-x",
-          "circle"
+          "circle",
+          "square"
         ],
         "line": {
           "width": [
@@ -5517,7 +5610,8 @@
             1,
             0,
             1,
-            0
+            0,
+            1
           ],
           "color": [
             "#1A3E53",
@@ -5572,7 +5666,8 @@
             "#1A3E53",
             "#457B9D",
             "#1A3E53",
-            "#457B9D"
+            "#457B9D",
+            "#32556C"
           ]
         }
       },
@@ -5630,13 +5725,14 @@
         "Kapfenberg/Mürz (< NG)",
         "Kapfenberg/Mürz",
         "Kapfenberg/Mürz (< NG)",
-        "Kapfenberg/Mürz"
+        "Kapfenberg/Mürz",
+        "Kapfenberg/Mürz (< BG)"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.13": {
+    "1bcb6b23df62.13": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -5696,7 +5792,8 @@
         "2026-11-02",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -5746,7 +5843,8 @@
         5.185267506613677,
         0,
         67.25519430317819,
-        38.96553640240146
+        38.96553640240146,
+        20.89396373651595
       ],
       "name": "Graz-Gössendorf",
       "line": {
@@ -5755,6 +5853,7 @@
       },
       "marker": {
         "color": [
+          "#457B9D",
           "#457B9D",
           "#457B9D",
           "#457B9D",
@@ -5852,6 +5951,7 @@
           5,
           5,
           6,
+          6,
           6
         ],
         "symbol": [
@@ -5901,6 +6001,7 @@
           "square-x",
           "square",
           "square-x",
+          "circle",
           "circle",
           "circle"
         ],
@@ -5953,6 +6054,7 @@
             1,
             1,
             0,
+            0,
             0
           ],
           "color": [
@@ -6002,6 +6104,7 @@
             "#1A3E53",
             "#32556C",
             "#1A3E53",
+            "#457B9D",
             "#457B9D",
             "#457B9D"
           ]
@@ -6056,13 +6159,14 @@
         "Graz-Gössendorf (< BG)",
         "Graz-Gössendorf (< NG)",
         "Graz-Gössendorf",
+        "Graz-Gössendorf",
         "Graz-Gössendorf"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.14": {
+    "1bcb6b23df62.14": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -6126,7 +6230,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         33.071474175879565,
@@ -6180,7 +6285,8 @@
         0,
         4.056991162337444,
         0,
-        0
+        0,
+        21.814829127322827
       ],
       "name": "Wildon",
       "line": {
@@ -6189,6 +6295,7 @@
       },
       "marker": {
         "color": [
+          "#457B9D",
           "#457B9D",
           "#457B9D",
           "#457B9D",
@@ -6294,7 +6401,8 @@
           5,
           5,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "circle",
@@ -6348,7 +6456,8 @@
           "square-x",
           "square",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -6403,7 +6512,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ],
           "color": [
             "#457B9D",
@@ -6457,7 +6567,8 @@
             "#1A3E53",
             "#32556C",
             "#1A3E53",
-            "#1A3E53"
+            "#1A3E53",
+            "#457B9D"
           ]
         }
       },
@@ -6514,13 +6625,14 @@
         "Wildon (< NG)",
         "Wildon (< BG)",
         "Wildon (< NG)",
-        "Wildon (< NG)"
+        "Wildon (< NG)",
+        "Wildon"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.15": {
+    "1bcb6b23df62.15": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -6978,7 +7090,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.16": {
+    "1bcb6b23df62.16": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -7444,7 +7556,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.17": {
+    "1bcb6b23df62.17": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -7902,7 +8014,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.18": {
+    "1bcb6b23df62.18": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -7968,7 +8080,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -8024,7 +8137,8 @@
         0,
         0,
         0,
-        0
+        0,
+        5.766340059554506
       ],
       "name": "Meiningen",
       "line": {
@@ -8086,6 +8200,7 @@
           "#F141A8",
           "#F141A8",
           "#F141A8",
+          "#F141A8",
           "#F141A8"
         ],
         "size": [
@@ -8102,6 +8217,7 @@
           5,
           6,
           6,
+          5,
           5,
           5,
           5,
@@ -8198,7 +8314,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "square"
         ],
         "line": {
           "width": [
@@ -8215,6 +8332,7 @@
             1,
             0,
             0,
+            1,
             1,
             1,
             1,
@@ -8311,7 +8429,8 @@
             "#850058",
             "#850058",
             "#850058",
-            "#850058"
+            "#850058",
+            "#B60179"
           ]
         }
       },
@@ -8370,13 +8489,14 @@
         "Meiningen (< NG)",
         "Meiningen (< NG)",
         "Meiningen (< NG)",
-        "Meiningen (< NG)"
+        "Meiningen (< NG)",
+        "Meiningen (< BG)"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.19": {
+    "1bcb6b23df62.19": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -8440,7 +8560,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -8494,7 +8615,8 @@
         0,
         0,
         0,
-        0
+        0,
+        7.95101356153868
       ],
       "name": "Hofsteig",
       "line": {
@@ -8503,6 +8625,7 @@
       },
       "marker": {
         "color": [
+          "#F141A8",
           "#F141A8",
           "#F141A8",
           "#F141A8",
@@ -8608,7 +8731,8 @@
           5,
           5,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -8662,7 +8786,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -8717,7 +8842,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ],
           "color": [
             "#850058",
@@ -8771,7 +8897,8 @@
             "#850058",
             "#850058",
             "#850058",
-            "#850058"
+            "#850058",
+            "#F141A8"
           ]
         }
       },
@@ -8828,13 +8955,14 @@
         "Hofsteig (< NG)",
         "Hofsteig (< NG)",
         "Hofsteig (< NG)",
-        "Hofsteig (< NG)"
+        "Hofsteig (< NG)",
+        "Hofsteig"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.20": {
+    "1bcb6b23df62.20": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -8901,7 +9029,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -8958,7 +9087,8 @@
         14.42200706357215,
         11.67056004036327,
         21.027650857719475,
-        43.50440161453078
+        43.50440161453078,
+        114.11849545913219
       ],
       "name": "Wien",
       "line": {
@@ -8967,6 +9097,7 @@
       },
       "marker": {
         "color": [
+          "#8D6E63",
           "#8D6E63",
           "#8D6E63",
           "#8D6E63",
@@ -9078,6 +9209,7 @@
           6,
           6,
           6,
+          6,
           6
         ],
         "symbol": [
@@ -9132,6 +9264,7 @@
           "square-x",
           "square",
           "square",
+          "circle",
           "circle",
           "circle",
           "circle",
@@ -9193,6 +9326,7 @@
             0,
             0,
             0,
+            0,
             0
           ],
           "color": [
@@ -9247,6 +9381,7 @@
             "#483731",
             "#604D47",
             "#604D47",
+            "#8D6E63",
             "#8D6E63",
             "#8D6E63",
             "#8D6E63",
@@ -9310,13 +9445,14 @@
         "Wien",
         "Wien",
         "Wien",
+        "Wien",
         "Wien"
       ],
       "hoverinfo": "text",
       "opacity": 0.2,
       "inherit": true
     },
-    "28776a2e4c1a22.21": {
+    "1bcb6b23df62.21": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -9383,7 +9519,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -9440,7 +9577,8 @@
         0,
         4.418282081374968,
         21.952088237855463,
-        34.66062976190476
+        34.66062976190476,
+        55.100054722556635
       ],
       "line": {
         "color": "transparent"
@@ -9502,12 +9640,13 @@
         "3. Quartil Österreich",
         "3. Quartil Österreich",
         "3. Quartil Österreich",
+        "3. Quartil Österreich",
         "3. Quartil Österreich"
       ],
       "hoverinfo": "text",
       "inherit": true
     },
-    "28776a2e4c1a22.22": {
+    "1bcb6b23df62.22": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -9574,7 +9713,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -9631,7 +9771,8 @@
         0,
         0,
         0,
-        0
+        0,
+        8.44668766586473
       ],
       "fill": "tonexty",
       "fillcolor": "#b0b0b0b0",
@@ -9695,12 +9836,13 @@
         "1. Quartil Österreich",
         "1. Quartil Österreich",
         "1. Quartil Österreich",
+        "1. Quartil Österreich",
         "1. Quartil Österreich"
       ],
       "hoverinfo": "text",
       "inherit": true
     },
-    "28776a2e4c1a22.23": {
+    "1bcb6b23df62.23": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -9767,7 +9909,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -9824,7 +9967,8 @@
         0,
         0,
         0,
-        0
+        0,
+        8.44668766586473
       ],
       "line": {
         "color": "transparent"
@@ -9886,12 +10030,13 @@
         "1. Quartil Österreich",
         "1. Quartil Österreich",
         "1. Quartil Österreich",
+        "1. Quartil Österreich",
         "1. Quartil Österreich"
       ],
       "hoverinfo": "text",
       "inherit": true
     },
-    "28776a2e4c1a22.24": {
+    "1bcb6b23df62.24": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -9958,7 +10103,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -10015,7 +10161,8 @@
         0,
         0,
         0,
-        0
+        0,
+        38.31912122264675
       ],
       "name": "Österreich",
       "line": {
@@ -10079,13 +10226,14 @@
         "Österreich",
         "Österreich",
         "Österreich",
+        "Österreich",
         "Österreich"
       ],
       "hoverinfo": "text",
       "visible": true,
       "inherit": true
     },
-    "28776a2e4c1a22.25": {
+    "1bcb6b23df62.25": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -10150,7 +10298,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -10205,7 +10354,8 @@
         0,
         0,
         0,
-        43.66273011462313
+        43.66273011462313,
+        38.31912122264675
       ],
       "name": "Wulkaprodersdorf",
       "line": {
@@ -10214,6 +10364,7 @@
       },
       "marker": {
         "color": [
+          "#E63946",
           "#E63946",
           "#E63946",
           "#E63946",
@@ -10321,6 +10472,7 @@
           7,
           7,
           7,
+          6,
           6
         ],
         "symbol": [
@@ -10376,6 +10528,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle"
         ],
         "line": {
@@ -10432,6 +10585,7 @@
             1,
             1,
             1,
+            0,
             0
           ],
           "color": [
@@ -10487,6 +10641,7 @@
             "#810113",
             "#810113",
             "#810113",
+            "#E63946",
             "#E63946"
           ]
         }
@@ -10546,13 +10701,14 @@
         "Wulkaprodersdorf (< NG)",
         "Wulkaprodersdorf (< NG)",
         "Wulkaprodersdorf (< NG)",
+        "Wulkaprodersdorf",
         "Wulkaprodersdorf"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.26": {
+    "1bcb6b23df62.26": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -10573,6 +10729,7 @@
       },
       "marker": {
         "color": [
+          "#E63946",
           "#E63946",
           "#E63946",
           "#E63946",
@@ -10680,11 +10837,13 @@
           7,
           7,
           7,
+          6,
           6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#E63946",
             "#E63946",
             "#E63946",
             "#E63946",
@@ -10747,7 +10906,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.27": {
+    "1bcb6b23df62.27": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -10813,7 +10972,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -10869,7 +11029,8 @@
         0,
         0,
         0,
-        0
+        0,
+        4.213527272727273
       ],
       "name": "Millstätter See",
       "line": {
@@ -10878,6 +11039,7 @@
       },
       "marker": {
         "color": [
+          "#F4A261",
           "#F4A261",
           "#F4A261",
           "#F4A261",
@@ -10987,6 +11149,7 @@
           7,
           7,
           7,
+          7,
           7
         ],
         "symbol": [
@@ -11043,7 +11206,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "square"
         ],
         "line": {
           "width": [
@@ -11095,6 +11259,7 @@
             1,
             1,
             0,
+            1,
             1,
             1,
             1,
@@ -11156,7 +11321,8 @@
             "#804900",
             "#804900",
             "#804900",
-            "#804900"
+            "#804900",
+            "#B36904"
           ]
         }
       },
@@ -11216,13 +11382,14 @@
         "Millstätter See (< NG)",
         "Millstätter See (< NG)",
         "Millstätter See (< NG)",
-        "Millstätter See (< NG)"
+        "Millstätter See (< NG)",
+        "Millstätter See (< BG)"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.28": {
+    "1bcb6b23df62.28": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -11296,6 +11463,7 @@
           "#F4A261",
           "#F4A261",
           "#F4A261",
+          "#F4A261",
           "#F4A261"
         ],
         "size": [
@@ -11347,6 +11515,7 @@
           7,
           7,
           6,
+          7,
           7,
           7,
           7,
@@ -11410,6 +11579,7 @@
             "#F4A261",
             "#F4A261",
             "#F4A261",
+            "#F4A261",
             "#F4A261"
           ],
           "width": 0
@@ -11420,7 +11590,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.29": {
+    "1bcb6b23df62.29": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -11486,7 +11656,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -11542,7 +11713,8 @@
         0,
         0,
         0,
-        0
+        0,
+        49.98680689655173
       ],
       "name": "Wörthersee Ost",
       "line": {
@@ -11551,6 +11723,7 @@
       },
       "marker": {
         "color": [
+          "#F4A261",
           "#F4A261",
           "#F4A261",
           "#F4A261",
@@ -11660,7 +11833,8 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": [
           "square-x",
@@ -11716,7 +11890,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -11773,7 +11948,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ],
           "color": [
             "#804900",
@@ -11829,7 +12005,8 @@
             "#804900",
             "#804900",
             "#804900",
-            "#804900"
+            "#804900",
+            "#F4A261"
           ]
         }
       },
@@ -11889,13 +12066,14 @@
         "Wörthersee Ost (< NG)",
         "Wörthersee Ost (< NG)",
         "Wörthersee Ost (< NG)",
-        "Wörthersee Ost (< NG)"
+        "Wörthersee Ost (< NG)",
+        "Wörthersee Ost"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.30": {
+    "1bcb6b23df62.30": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -11969,6 +12147,7 @@
           "#F4A261",
           "#F4A261",
           "#F4A261",
+          "#F4A261",
           "#F4A261"
         ],
         "size": [
@@ -12025,11 +12204,13 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#F4A261",
             "#F4A261",
             "#F4A261",
             "#F4A261",
@@ -12093,7 +12274,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.31": {
+    "1bcb6b23df62.31": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -12159,7 +12340,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -12215,7 +12397,8 @@
         0,
         0,
         22.87652561799145,
-        0
+        0,
+        85.28839601016045
       ],
       "name": "An der Traisen",
       "line": {
@@ -12224,6 +12407,7 @@
       },
       "marker": {
         "color": [
+          "#D0E300",
           "#D0E300",
           "#D0E300",
           "#D0E300",
@@ -12333,7 +12517,8 @@
           7,
           7,
           6,
-          7
+          7,
+          6
         ],
         "symbol": [
           "square-x",
@@ -12389,7 +12574,8 @@
           "square-x",
           "square-x",
           "circle",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -12446,7 +12632,8 @@
             1,
             1,
             0,
-            1
+            1,
+            0
           ],
           "color": [
             "#626C02",
@@ -12502,7 +12689,8 @@
             "#626C02",
             "#626C02",
             "#D0E300",
-            "#626C02"
+            "#626C02",
+            "#D0E300"
           ]
         }
       },
@@ -12562,13 +12750,14 @@
         "An der Traisen (< NG)",
         "An der Traisen (< NG)",
         "An der Traisen",
-        "An der Traisen (< NG)"
+        "An der Traisen (< NG)",
+        "An der Traisen"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.32": {
+    "1bcb6b23df62.32": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -12642,6 +12831,7 @@
           "#D0E300",
           "#D0E300",
           "#D0E300",
+          "#D0E300",
           "#D0E300"
         ],
         "size": [
@@ -12698,11 +12888,13 @@
           7,
           7,
           6,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#D0E300",
             "#D0E300",
             "#D0E300",
             "#D0E300",
@@ -12766,7 +12958,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.33": {
+    "1bcb6b23df62.33": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -12830,7 +13022,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -12884,7 +13077,8 @@
         0,
         9.648155849841304,
         0,
-        0
+        0,
+        55.100054722556635
       ],
       "name": "Amstetten",
       "line": {
@@ -12893,6 +13087,7 @@
       },
       "marker": {
         "color": [
+          "#D0E300",
           "#D0E300",
           "#D0E300",
           "#D0E300",
@@ -12998,7 +13193,8 @@
           7,
           6,
           7,
-          7
+          7,
+          6
         ],
         "symbol": [
           "square-x",
@@ -13052,7 +13248,8 @@
           "square-x",
           "circle",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -13107,7 +13304,8 @@
             1,
             0,
             1,
-            1
+            1,
+            0
           ],
           "color": [
             "#626C02",
@@ -13161,7 +13359,8 @@
             "#626C02",
             "#D0E300",
             "#626C02",
-            "#626C02"
+            "#626C02",
+            "#D0E300"
           ]
         }
       },
@@ -13219,13 +13418,14 @@
         "Amstetten (< NG)",
         "Amstetten",
         "Amstetten (< NG)",
-        "Amstetten (< NG)"
+        "Amstetten (< NG)",
+        "Amstetten"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.34": {
+    "1bcb6b23df62.34": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -13297,6 +13497,7 @@
           "#D0E300",
           "#D0E300",
           "#D0E300",
+          "#D0E300",
           "#D0E300"
         ],
         "size": [
@@ -13351,11 +13552,13 @@
           7,
           6,
           7,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#D0E300",
             "#D0E300",
             "#D0E300",
             "#D0E300",
@@ -13417,7 +13620,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.35": {
+    "1bcb6b23df62.35": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -13482,7 +13685,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -13537,7 +13741,8 @@
         0,
         0,
         0,
-        65.9204
+        65.9204,
+        68.00986666666667
       ],
       "name": "Wr. Neustadt-Süd",
       "line": {
@@ -13546,6 +13751,7 @@
       },
       "marker": {
         "color": [
+          "#D0E300",
           "#D0E300",
           "#D0E300",
           "#D0E300",
@@ -13653,6 +13859,7 @@
           7,
           7,
           7,
+          6,
           6
         ],
         "symbol": [
@@ -13708,6 +13915,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle"
         ],
         "line": {
@@ -13764,6 +13972,7 @@
             1,
             1,
             1,
+            0,
             0
           ],
           "color": [
@@ -13819,6 +14028,7 @@
             "#626C02",
             "#626C02",
             "#626C02",
+            "#D0E300",
             "#D0E300"
           ]
         }
@@ -13878,13 +14088,14 @@
         "Wr. Neustadt-Süd (< NG)",
         "Wr. Neustadt-Süd (< NG)",
         "Wr. Neustadt-Süd (< NG)",
+        "Wr. Neustadt-Süd",
         "Wr. Neustadt-Süd"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.36": {
+    "1bcb6b23df62.36": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -13957,6 +14168,7 @@
           "#D0E300",
           "#D0E300",
           "#D0E300",
+          "#D0E300",
           "#D0E300"
         ],
         "size": [
@@ -14012,11 +14224,13 @@
           7,
           7,
           7,
+          6,
           6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#D0E300",
             "#D0E300",
             "#D0E300",
             "#D0E300",
@@ -14079,7 +14293,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.37": {
+    "1bcb6b23df62.37": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -14145,7 +14359,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -14201,7 +14416,8 @@
         0,
         0,
         0,
-        33.472744444444444
+        33.472744444444444,
+        70.49730666666666
       ],
       "name": "Asten",
       "line": {
@@ -14210,6 +14426,7 @@
       },
       "marker": {
         "color": [
+          "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
@@ -14319,6 +14536,7 @@
           7,
           7,
           7,
+          6,
           6
         ],
         "symbol": [
@@ -14375,6 +14593,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle"
         ],
         "line": {
@@ -14432,6 +14651,7 @@
             1,
             1,
             1,
+            0,
             0
           ],
           "color": [
@@ -14488,6 +14708,7 @@
             "#044E46",
             "#044E46",
             "#044E46",
+            "#2A9D8F",
             "#2A9D8F"
           ]
         }
@@ -14548,13 +14769,14 @@
         "Asten (< NG)",
         "Asten (< NG)",
         "Asten (< NG)",
+        "Asten",
         "Asten"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.38": {
+    "1bcb6b23df62.38": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -14628,6 +14850,7 @@
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
+          "#2A9D8F",
           "#2A9D8F"
         ],
         "size": [
@@ -14644,6 +14867,1345 @@
           7,
           7,
           7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          6,
+          6
+        ],
+        "symbol": "circle",
+        "line": {
+          "color": [
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F"
+          ],
+          "width": 0
+        }
+      },
+      "showlegend": true,
+      "legendgroup": "lineplotgrp-Asten",
+      "visible": "legendonly",
+      "inherit": true
+    },
+    "1bcb6b23df62.39": {
+      "mode": "lines+markers",
+      "alpha_stroke": 1,
+      "sizes": [
+        10,
+        100
+      ],
+      "spans": [
+        1,
+        20
+      ],
+      "type": "scatter",
+      "x": [
+        "2025-11-17",
+        "2025-11-24",
+        "2025-12-01",
+        "2025-12-08",
+        "2025-12-15",
+        "2025-12-22",
+        "2025-12-29",
+        "2026-01-05",
+        "2026-01-12",
+        "2026-01-19",
+        "2026-01-26",
+        "2026-02-02",
+        "2026-02-09",
+        "2026-02-16",
+        "2026-02-23",
+        "2026-03-02",
+        "2026-03-09",
+        "2026-03-16",
+        "2026-03-23",
+        "2026-03-30",
+        "2026-04-06",
+        "2026-04-13",
+        "2026-04-20",
+        "2026-04-27",
+        "2026-05-04",
+        "2026-05-11",
+        "2026-05-18",
+        "2026-05-25",
+        "2026-06-01",
+        "2026-06-08",
+        "2026-06-15",
+        "2026-06-22",
+        "2026-06-29",
+        "2026-07-06",
+        "2026-07-13",
+        "2026-07-20",
+        "2026-07-27",
+        "2026-08-03",
+        "2026-08-10",
+        "2026-08-17",
+        "2026-08-24",
+        "2026-08-31",
+        "2026-09-07",
+        "2026-09-14",
+        "2026-09-21",
+        "2026-09-28",
+        "2026-10-05",
+        "2026-10-19",
+        "2026-10-26",
+        "2026-11-02",
+        "2026-11-09",
+        "2026-11-16",
+        "2026-11-23",
+        "2026-11-30",
+        "2026-12-07"
+      ],
+      "y": [
+        0,
+        0,
+        0,
+        45.74259563713101,
+        24.07626432409884,
+        43.900571737050036,
+        21.91156479277599,
+        14.279316860108459,
+        57.35160601673496,
+        9.424484087061074,
+        7.77287561651903,
+        6.44492430005153,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        15.751478418766716,
+        0,
+        0,
+        48.98466370573946
+      ],
+      "name": "Traunsee-Nord",
+      "line": {
+        "color": "#2A9D8F",
+        "width": "1,6"
+      },
+      "marker": {
+        "color": [
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F"
+        ],
+        "size": [
+          7,
+          7,
+          7,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          6,
+          7,
+          7,
+          6
+        ],
+        "symbol": [
+          "square-x",
+          "square-x",
+          "square-x",
+          "circle",
+          "circle",
+          "circle",
+          "circle",
+          "circle",
+          "circle",
+          "circle",
+          "circle",
+          "circle",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "circle",
+          "square-x",
+          "square-x",
+          "circle"
+        ],
+        "line": {
+          "width": [
+            1,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            1,
+            0
+          ],
+          "color": [
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#2A9D8F",
+            "#044E46",
+            "#044E46",
+            "#2A9D8F"
+          ]
+        }
+      },
+      "showlegend": false,
+      "legendgroup": "lineplotgrp-Traunsee-Nord",
+      "text": [
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord",
+        "Traunsee-Nord",
+        "Traunsee-Nord",
+        "Traunsee-Nord",
+        "Traunsee-Nord",
+        "Traunsee-Nord",
+        "Traunsee-Nord",
+        "Traunsee-Nord",
+        "Traunsee-Nord",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord"
+      ],
+      "hoverinfo": "text",
+      "visible": "legendonly",
+      "inherit": true
+    },
+    "1bcb6b23df62.40": {
+      "mode": "lines+markers",
+      "alpha_stroke": 1,
+      "sizes": [
+        10,
+        100
+      ],
+      "spans": [
+        1,
+        20
+      ],
+      "type": "scatter",
+      "x": 1,
+      "y": 1,
+      "name": "Traunsee-Nord",
+      "line": {
+        "color": "#2A9D8F",
+        "width": "1,6"
+      },
+      "marker": {
+        "color": [
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F"
+        ],
+        "size": [
+          7,
+          7,
+          7,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          6,
+          7,
+          7,
+          6
+        ],
+        "symbol": "circle",
+        "line": {
+          "color": [
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F"
+          ],
+          "width": 0
+        }
+      },
+      "showlegend": true,
+      "legendgroup": "lineplotgrp-Traunsee-Nord",
+      "visible": "legendonly",
+      "inherit": true
+    },
+    "1bcb6b23df62.41": {
+      "mode": "lines+markers",
+      "alpha_stroke": 1,
+      "sizes": [
+        10,
+        100
+      ],
+      "spans": [
+        1,
+        20
+      ],
+      "type": "scatter",
+      "x": [
+        "2025-11-17",
+        "2025-11-24",
+        "2025-12-08",
+        "2025-12-15",
+        "2025-12-29",
+        "2026-01-05",
+        "2026-01-12",
+        "2026-01-19",
+        "2026-01-26",
+        "2026-02-02",
+        "2026-02-09",
+        "2026-02-16",
+        "2026-02-23",
+        "2026-03-02",
+        "2026-03-09",
+        "2026-03-16",
+        "2026-03-23",
+        "2026-03-30",
+        "2026-04-06",
+        "2026-04-13",
+        "2026-04-20",
+        "2026-04-27",
+        "2026-05-04",
+        "2026-05-11",
+        "2026-05-18",
+        "2026-05-25",
+        "2026-06-01",
+        "2026-06-08",
+        "2026-06-15",
+        "2026-06-22",
+        "2026-06-29",
+        "2026-07-06",
+        "2026-07-13",
+        "2026-07-20",
+        "2026-07-27",
+        "2026-08-03",
+        "2026-08-03",
+        "2026-08-17",
+        "2026-08-24",
+        "2026-08-24",
+        "2026-09-14",
+        "2026-09-21",
+        "2026-09-28",
+        "2026-10-05",
+        "2026-10-12",
+        "2026-10-19",
+        "2026-10-26",
+        "2026-11-02",
+        "2026-11-09",
+        "2026-11-16",
+        "2026-11-30",
+        "2026-12-07"
+      ],
+      "y": [
+        0,
+        0,
+        0,
+        21.554057142857143,
+        17.964466666666667,
+        29.132571428571428,
+        67.0680380952381,
+        22.745714285714286,
+        17.6148,
+        0,
+        13.97,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        53.685028571428575
+      ],
+      "name": "Welser Heide",
+      "line": {
+        "color": "#2A9D8F",
+        "width": "1,6"
+      },
+      "marker": {
+        "color": [
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F"
+        ],
+        "size": [
+          7,
+          7,
+          7,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          7,
+          6,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          7,
+          6
+        ],
+        "symbol": [
+          "square-x",
+          "square-x",
+          "square-x",
+          "circle",
+          "circle",
+          "circle",
+          "circle",
+          "circle",
+          "circle",
+          "square-x",
+          "circle",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "square-x",
+          "circle"
+        ],
+        "line": {
+          "width": [
+            1,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            0
+          ],
+          "color": [
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#2A9D8F",
+            "#044E46",
+            "#2A9D8F",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#044E46",
+            "#2A9D8F"
+          ]
+        }
+      },
+      "showlegend": false,
+      "legendgroup": "lineplotgrp-Welser Heide",
+      "text": [
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide",
+        "Welser Heide",
+        "Welser Heide",
+        "Welser Heide",
+        "Welser Heide",
+        "Welser Heide",
+        "Welser Heide (< NG)",
+        "Welser Heide",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide (< NG)",
+        "Welser Heide"
+      ],
+      "hoverinfo": "text",
+      "visible": "legendonly",
+      "inherit": true
+    },
+    "1bcb6b23df62.42": {
+      "mode": "lines+markers",
+      "alpha_stroke": 1,
+      "sizes": [
+        10,
+        100
+      ],
+      "spans": [
+        1,
+        20
+      ],
+      "type": "scatter",
+      "x": 1,
+      "y": 1,
+      "name": "Welser Heide",
+      "line": {
+        "color": "#2A9D8F",
+        "width": "1,6"
+      },
+      "marker": {
+        "color": [
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F",
+          "#2A9D8F"
+        ],
+        "size": [
+          7,
+          7,
+          7,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          7,
+          6,
           7,
           7,
           7,
@@ -14740,1321 +16302,6 @@
             "#2A9D8F",
             "#2A9D8F",
             "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F"
-          ],
-          "width": 0
-        }
-      },
-      "showlegend": true,
-      "legendgroup": "lineplotgrp-Asten",
-      "visible": "legendonly",
-      "inherit": true
-    },
-    "28776a2e4c1a22.39": {
-      "mode": "lines+markers",
-      "alpha_stroke": 1,
-      "sizes": [
-        10,
-        100
-      ],
-      "spans": [
-        1,
-        20
-      ],
-      "type": "scatter",
-      "x": [
-        "2025-11-17",
-        "2025-11-24",
-        "2025-12-01",
-        "2025-12-08",
-        "2025-12-15",
-        "2025-12-22",
-        "2025-12-29",
-        "2026-01-05",
-        "2026-01-12",
-        "2026-01-19",
-        "2026-01-26",
-        "2026-02-02",
-        "2026-02-09",
-        "2026-02-16",
-        "2026-02-23",
-        "2026-03-02",
-        "2026-03-09",
-        "2026-03-16",
-        "2026-03-23",
-        "2026-03-30",
-        "2026-04-06",
-        "2026-04-13",
-        "2026-04-20",
-        "2026-04-27",
-        "2026-05-04",
-        "2026-05-11",
-        "2026-05-18",
-        "2026-05-25",
-        "2026-06-01",
-        "2026-06-08",
-        "2026-06-15",
-        "2026-06-22",
-        "2026-06-29",
-        "2026-07-06",
-        "2026-07-13",
-        "2026-07-20",
-        "2026-07-27",
-        "2026-08-03",
-        "2026-08-10",
-        "2026-08-17",
-        "2026-08-24",
-        "2026-08-31",
-        "2026-09-07",
-        "2026-09-14",
-        "2026-09-21",
-        "2026-09-28",
-        "2026-10-05",
-        "2026-10-19",
-        "2026-10-26",
-        "2026-11-02",
-        "2026-11-09",
-        "2026-11-16",
-        "2026-11-23",
-        "2026-11-30"
-      ],
-      "y": [
-        0,
-        0,
-        0,
-        45.74259563713101,
-        24.07626432409884,
-        43.900571737050036,
-        21.91156479277599,
-        14.279316860108459,
-        57.35160601673496,
-        9.424484087061074,
-        7.77287561651903,
-        6.44492430005153,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        15.751478418766716,
-        0,
-        0
-      ],
-      "name": "Traunsee-Nord",
-      "line": {
-        "color": "#2A9D8F",
-        "width": "1,6"
-      },
-      "marker": {
-        "color": [
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F"
-        ],
-        "size": [
-          7,
-          7,
-          7,
-          6,
-          6,
-          6,
-          6,
-          6,
-          6,
-          6,
-          6,
-          6,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          6,
-          7,
-          7
-        ],
-        "symbol": [
-          "square-x",
-          "square-x",
-          "square-x",
-          "circle",
-          "circle",
-          "circle",
-          "circle",
-          "circle",
-          "circle",
-          "circle",
-          "circle",
-          "circle",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "circle",
-          "square-x",
-          "square-x"
-        ],
-        "line": {
-          "width": [
-            1,
-            1,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            0,
-            1,
-            1
-          ],
-          "color": [
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#2A9D8F",
-            "#044E46",
-            "#044E46"
-          ]
-        }
-      },
-      "showlegend": false,
-      "legendgroup": "lineplotgrp-Traunsee-Nord",
-      "text": [
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord",
-        "Traunsee-Nord",
-        "Traunsee-Nord",
-        "Traunsee-Nord",
-        "Traunsee-Nord",
-        "Traunsee-Nord",
-        "Traunsee-Nord",
-        "Traunsee-Nord",
-        "Traunsee-Nord",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord",
-        "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)"
-      ],
-      "hoverinfo": "text",
-      "visible": "legendonly",
-      "inherit": true
-    },
-    "28776a2e4c1a22.40": {
-      "mode": "lines+markers",
-      "alpha_stroke": 1,
-      "sizes": [
-        10,
-        100
-      ],
-      "spans": [
-        1,
-        20
-      ],
-      "type": "scatter",
-      "x": 1,
-      "y": 1,
-      "name": "Traunsee-Nord",
-      "line": {
-        "color": "#2A9D8F",
-        "width": "1,6"
-      },
-      "marker": {
-        "color": [
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F"
-        ],
-        "size": [
-          7,
-          7,
-          7,
-          6,
-          6,
-          6,
-          6,
-          6,
-          6,
-          6,
-          6,
-          6,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          6,
-          7,
-          7
-        ],
-        "symbol": "circle",
-        "line": {
-          "color": [
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F"
-          ],
-          "width": 0
-        }
-      },
-      "showlegend": true,
-      "legendgroup": "lineplotgrp-Traunsee-Nord",
-      "visible": "legendonly",
-      "inherit": true
-    },
-    "28776a2e4c1a22.41": {
-      "mode": "lines+markers",
-      "alpha_stroke": 1,
-      "sizes": [
-        10,
-        100
-      ],
-      "spans": [
-        1,
-        20
-      ],
-      "type": "scatter",
-      "x": [
-        "2025-11-17",
-        "2025-11-24",
-        "2025-12-08",
-        "2025-12-15",
-        "2025-12-29",
-        "2026-01-05",
-        "2026-01-12",
-        "2026-01-19",
-        "2026-01-26",
-        "2026-02-02",
-        "2026-02-09",
-        "2026-02-16",
-        "2026-02-23",
-        "2026-03-02",
-        "2026-03-09",
-        "2026-03-16",
-        "2026-03-23",
-        "2026-03-30",
-        "2026-04-06",
-        "2026-04-13",
-        "2026-04-20",
-        "2026-04-27",
-        "2026-05-04",
-        "2026-05-11",
-        "2026-05-18",
-        "2026-05-25",
-        "2026-06-01",
-        "2026-06-08",
-        "2026-06-15",
-        "2026-06-22",
-        "2026-06-29",
-        "2026-07-06",
-        "2026-07-13",
-        "2026-07-20",
-        "2026-07-27",
-        "2026-08-03",
-        "2026-08-03",
-        "2026-08-17",
-        "2026-08-24",
-        "2026-08-24",
-        "2026-09-14",
-        "2026-09-21",
-        "2026-09-28",
-        "2026-10-05",
-        "2026-10-12",
-        "2026-10-19",
-        "2026-10-26",
-        "2026-11-02",
-        "2026-11-09",
-        "2026-11-16",
-        "2026-11-30"
-      ],
-      "y": [
-        0,
-        0,
-        0,
-        21.554057142857143,
-        17.964466666666667,
-        29.132571428571428,
-        67.0680380952381,
-        22.745714285714286,
-        17.6148,
-        0,
-        13.97,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0
-      ],
-      "name": "Welser Heide",
-      "line": {
-        "color": "#2A9D8F",
-        "width": "1,6"
-      },
-      "marker": {
-        "color": [
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F"
-        ],
-        "size": [
-          7,
-          7,
-          7,
-          6,
-          6,
-          6,
-          6,
-          6,
-          6,
-          7,
-          6,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7
-        ],
-        "symbol": [
-          "square-x",
-          "square-x",
-          "square-x",
-          "circle",
-          "circle",
-          "circle",
-          "circle",
-          "circle",
-          "circle",
-          "square-x",
-          "circle",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x",
-          "square-x"
-        ],
-        "line": {
-          "width": [
-            1,
-            1,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1
-          ],
-          "color": [
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#044E46",
-            "#2A9D8F",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46",
-            "#044E46"
-          ]
-        }
-      },
-      "showlegend": false,
-      "legendgroup": "lineplotgrp-Welser Heide",
-      "text": [
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide",
-        "Welser Heide",
-        "Welser Heide",
-        "Welser Heide",
-        "Welser Heide",
-        "Welser Heide",
-        "Welser Heide (< NG)",
-        "Welser Heide",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)",
-        "Welser Heide (< NG)"
-      ],
-      "hoverinfo": "text",
-      "visible": "legendonly",
-      "inherit": true
-    },
-    "28776a2e4c1a22.42": {
-      "mode": "lines+markers",
-      "alpha_stroke": 1,
-      "sizes": [
-        10,
-        100
-      ],
-      "spans": [
-        1,
-        20
-      ],
-      "type": "scatter",
-      "x": 1,
-      "y": 1,
-      "name": "Welser Heide",
-      "line": {
-        "color": "#2A9D8F",
-        "width": "1,6"
-      },
-      "marker": {
-        "color": [
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F",
-          "#2A9D8F"
-        ],
-        "size": [
-          7,
-          7,
-          7,
-          6,
-          6,
-          6,
-          6,
-          6,
-          6,
-          7,
-          6,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7,
-          7
-        ],
-        "symbol": "circle",
-        "line": {
-          "color": [
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
-            "#2A9D8F",
             "#2A9D8F"
           ],
           "width": 0
@@ -16065,7 +16312,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.43": {
+    "1bcb6b23df62.43": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -16130,7 +16377,8 @@
         "2026-11-02",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -16185,7 +16433,8 @@
         0,
         0,
         0,
-        0
+        0,
+        8.44668766586473
       ],
       "name": "Salzach-Pongau",
       "line": {
@@ -16194,6 +16443,7 @@
       },
       "marker": {
         "color": [
+          "#00B4D8",
           "#00B4D8",
           "#00B4D8",
           "#00B4D8",
@@ -16301,7 +16551,8 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": [
           "square-x",
@@ -16356,7 +16607,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -16412,7 +16664,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ],
           "color": [
             "#01576A",
@@ -16467,7 +16720,8 @@
             "#01576A",
             "#01576A",
             "#01576A",
-            "#01576A"
+            "#01576A",
+            "#00B4D8"
           ]
         }
       },
@@ -16526,13 +16780,14 @@
         "Salzach-Pongau (< NG)",
         "Salzach-Pongau (< NG)",
         "Salzach-Pongau (< NG)",
-        "Salzach-Pongau (< NG)"
+        "Salzach-Pongau (< NG)",
+        "Salzach-Pongau"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.44": {
+    "1bcb6b23df62.44": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -16553,6 +16808,7 @@
       },
       "marker": {
         "color": [
+          "#00B4D8",
           "#00B4D8",
           "#00B4D8",
           "#00B4D8",
@@ -16660,11 +16916,13 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#00B4D8",
             "#00B4D8",
             "#00B4D8",
             "#00B4D8",
@@ -16727,7 +16985,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.45": {
+    "1bcb6b23df62.45": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -16793,7 +17051,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -16849,7 +17108,8 @@
         0,
         0,
         27.5303738317757,
-        27.03056386292835
+        27.03056386292835,
+        32.99882866043614
       ],
       "name": "Siggerwiesen",
       "line": {
@@ -16858,6 +17118,7 @@
       },
       "marker": {
         "color": [
+          "#00B4D8",
           "#00B4D8",
           "#00B4D8",
           "#00B4D8",
@@ -16967,6 +17228,7 @@
           7,
           7,
           6,
+          6,
           6
         ],
         "symbol": [
@@ -17022,6 +17284,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle",
           "circle"
         ],
@@ -17080,6 +17343,7 @@
             1,
             1,
             0,
+            0,
             0
           ],
           "color": [
@@ -17135,6 +17399,7 @@
             "#01576A",
             "#01576A",
             "#01576A",
+            "#00B4D8",
             "#00B4D8",
             "#00B4D8"
           ]
@@ -17196,13 +17461,14 @@
         "Siggerwiesen (< NG)",
         "Siggerwiesen (< NG)",
         "Siggerwiesen",
+        "Siggerwiesen",
         "Siggerwiesen"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.46": {
+    "1bcb6b23df62.46": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -17223,6 +17489,7 @@
       },
       "marker": {
         "color": [
+          "#00B4D8",
           "#00B4D8",
           "#00B4D8",
           "#00B4D8",
@@ -17332,11 +17599,13 @@
           7,
           7,
           6,
+          6,
           6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#00B4D8",
             "#00B4D8",
             "#00B4D8",
             "#00B4D8",
@@ -17400,7 +17669,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.47": {
+    "1bcb6b23df62.47": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -17465,7 +17734,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -17520,7 +17790,8 @@
         0,
         17.673,
         0,
-        38.22428571428571
+        38.22428571428571,
+        4.377428571428571
       ],
       "name": "Kapfenberg/Mürz",
       "line": {
@@ -17529,6 +17800,7 @@
       },
       "marker": {
         "color": [
+          "#457B9D",
           "#457B9D",
           "#457B9D",
           "#457B9D",
@@ -17636,7 +17908,8 @@
           7,
           6,
           7,
-          6
+          6,
+          7
         ],
         "symbol": [
           "square-x",
@@ -17691,7 +17964,8 @@
           "square-x",
           "circle",
           "square-x",
-          "circle"
+          "circle",
+          "square"
         ],
         "line": {
           "width": [
@@ -17747,7 +18021,8 @@
             1,
             0,
             1,
-            0
+            0,
+            1
           ],
           "color": [
             "#1A3E53",
@@ -17802,7 +18077,8 @@
             "#1A3E53",
             "#457B9D",
             "#1A3E53",
-            "#457B9D"
+            "#457B9D",
+            "#32556C"
           ]
         }
       },
@@ -17861,13 +18137,14 @@
         "Kapfenberg/Mürz (< NG)",
         "Kapfenberg/Mürz",
         "Kapfenberg/Mürz (< NG)",
-        "Kapfenberg/Mürz"
+        "Kapfenberg/Mürz",
+        "Kapfenberg/Mürz (< BG)"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.48": {
+    "1bcb6b23df62.48": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -17940,6 +18217,7 @@
           "#457B9D",
           "#457B9D",
           "#457B9D",
+          "#457B9D",
           "#457B9D"
         ],
         "size": [
@@ -17995,11 +18273,13 @@
           7,
           6,
           7,
-          6
+          6,
+          7
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#457B9D",
             "#457B9D",
             "#457B9D",
             "#457B9D",
@@ -18062,7 +18342,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.49": {
+    "1bcb6b23df62.49": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -18122,7 +18402,8 @@
         "2026-11-02",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -18172,7 +18453,8 @@
         5.185267506613677,
         0,
         67.25519430317819,
-        38.96553640240146
+        38.96553640240146,
+        20.89396373651595
       ],
       "name": "Graz-Gössendorf",
       "line": {
@@ -18181,6 +18463,7 @@
       },
       "marker": {
         "color": [
+          "#457B9D",
           "#457B9D",
           "#457B9D",
           "#457B9D",
@@ -18278,6 +18561,7 @@
           7,
           7,
           6,
+          6,
           6
         ],
         "symbol": [
@@ -18327,6 +18611,7 @@
           "square-x",
           "square",
           "square-x",
+          "circle",
           "circle",
           "circle"
         ],
@@ -18379,6 +18664,7 @@
             1,
             1,
             0,
+            0,
             0
           ],
           "color": [
@@ -18428,6 +18714,7 @@
             "#1A3E53",
             "#32556C",
             "#1A3E53",
+            "#457B9D",
             "#457B9D",
             "#457B9D"
           ]
@@ -18483,13 +18770,14 @@
         "Graz-Gössendorf (< BG)",
         "Graz-Gössendorf (< NG)",
         "Graz-Gössendorf",
+        "Graz-Gössendorf",
         "Graz-Gössendorf"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.50": {
+    "1bcb6b23df62.50": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -18557,6 +18845,7 @@
           "#457B9D",
           "#457B9D",
           "#457B9D",
+          "#457B9D",
           "#457B9D"
         ],
         "size": [
@@ -18607,11 +18896,13 @@
           7,
           7,
           6,
+          6,
           6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#457B9D",
             "#457B9D",
             "#457B9D",
             "#457B9D",
@@ -18669,7 +18960,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.51": {
+    "1bcb6b23df62.51": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -18733,7 +19024,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         33.071474175879565,
@@ -18787,7 +19079,8 @@
         0,
         4.056991162337444,
         0,
-        0
+        0,
+        21.814829127322827
       ],
       "name": "Wildon",
       "line": {
@@ -18796,6 +19089,7 @@
       },
       "marker": {
         "color": [
+          "#457B9D",
           "#457B9D",
           "#457B9D",
           "#457B9D",
@@ -18901,7 +19195,8 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": [
           "circle",
@@ -18955,7 +19250,8 @@
           "square-x",
           "square",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -19010,7 +19306,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ],
           "color": [
             "#457B9D",
@@ -19064,7 +19361,8 @@
             "#1A3E53",
             "#32556C",
             "#1A3E53",
-            "#1A3E53"
+            "#1A3E53",
+            "#457B9D"
           ]
         }
       },
@@ -19122,13 +19420,14 @@
         "Wildon (< NG)",
         "Wildon (< BG)",
         "Wildon (< NG)",
-        "Wildon (< NG)"
+        "Wildon (< NG)",
+        "Wildon"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.52": {
+    "1bcb6b23df62.52": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -19200,6 +19499,7 @@
           "#457B9D",
           "#457B9D",
           "#457B9D",
+          "#457B9D",
           "#457B9D"
         ],
         "size": [
@@ -19254,11 +19554,13 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#457B9D",
             "#457B9D",
             "#457B9D",
             "#457B9D",
@@ -19320,7 +19622,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.53": {
+    "1bcb6b23df62.53": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -19779,7 +20081,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.54": {
+    "1bcb6b23df62.54": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -19971,7 +20273,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.55": {
+    "1bcb6b23df62.55": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -20438,7 +20740,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.56": {
+    "1bcb6b23df62.56": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -20633,7 +20935,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.57": {
+    "1bcb6b23df62.57": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21092,7 +21394,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.58": {
+    "1bcb6b23df62.58": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21284,7 +21586,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.59": {
+    "1bcb6b23df62.59": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21350,7 +21652,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -21406,7 +21709,8 @@
         0,
         0,
         0,
-        0
+        0,
+        5.766340059554506
       ],
       "name": "Meiningen",
       "line": {
@@ -21415,6 +21719,7 @@
       },
       "marker": {
         "color": [
+          "#F141A8",
           "#F141A8",
           "#F141A8",
           "#F141A8",
@@ -21484,6 +21789,7 @@
           7,
           6,
           6,
+          7,
           7,
           7,
           7,
@@ -21580,7 +21886,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "square"
         ],
         "line": {
           "width": [
@@ -21597,6 +21904,7 @@
             1,
             0,
             0,
+            1,
             1,
             1,
             1,
@@ -21693,7 +22001,8 @@
             "#850058",
             "#850058",
             "#850058",
-            "#850058"
+            "#850058",
+            "#B60179"
           ]
         }
       },
@@ -21753,13 +22062,14 @@
         "Meiningen (< NG)",
         "Meiningen (< NG)",
         "Meiningen (< NG)",
-        "Meiningen (< NG)"
+        "Meiningen (< NG)",
+        "Meiningen (< BG)"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.60": {
+    "1bcb6b23df62.60": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21833,6 +22143,7 @@
           "#F141A8",
           "#F141A8",
           "#F141A8",
+          "#F141A8",
           "#F141A8"
         ],
         "size": [
@@ -21849,6 +22160,7 @@
           7,
           6,
           6,
+          7,
           7,
           7,
           7,
@@ -21947,6 +22259,7 @@
             "#F141A8",
             "#F141A8",
             "#F141A8",
+            "#F141A8",
             "#F141A8"
           ],
           "width": 0
@@ -21957,7 +22270,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.61": {
+    "1bcb6b23df62.61": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -22021,7 +22334,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -22075,7 +22389,8 @@
         0,
         0,
         0,
-        0
+        0,
+        7.95101356153868
       ],
       "name": "Hofsteig",
       "line": {
@@ -22084,6 +22399,7 @@
       },
       "marker": {
         "color": [
+          "#F141A8",
           "#F141A8",
           "#F141A8",
           "#F141A8",
@@ -22189,7 +22505,8 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": [
           "square-x",
@@ -22243,7 +22560,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "width": [
@@ -22298,7 +22616,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ],
           "color": [
             "#850058",
@@ -22352,7 +22671,8 @@
             "#850058",
             "#850058",
             "#850058",
-            "#850058"
+            "#850058",
+            "#F141A8"
           ]
         }
       },
@@ -22410,13 +22730,14 @@
         "Hofsteig (< NG)",
         "Hofsteig (< NG)",
         "Hofsteig (< NG)",
-        "Hofsteig (< NG)"
+        "Hofsteig (< NG)",
+        "Hofsteig"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.62": {
+    "1bcb6b23df62.62": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -22488,6 +22809,7 @@
           "#F141A8",
           "#F141A8",
           "#F141A8",
+          "#F141A8",
           "#F141A8"
         ],
         "size": [
@@ -22542,11 +22864,13 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#F141A8",
             "#F141A8",
             "#F141A8",
             "#F141A8",
@@ -22608,7 +22932,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.63": {
+    "1bcb6b23df62.63": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -22675,7 +22999,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -22732,7 +23057,8 @@
         14.42200706357215,
         11.67056004036327,
         21.027650857719475,
-        43.50440161453078
+        43.50440161453078,
+        114.11849545913219
       ],
       "name": "Wien",
       "line": {
@@ -22741,6 +23067,7 @@
       },
       "marker": {
         "color": [
+          "#8D6E63",
           "#8D6E63",
           "#8D6E63",
           "#8D6E63",
@@ -22852,6 +23179,7 @@
           6,
           6,
           6,
+          6,
           6
         ],
         "symbol": [
@@ -22906,6 +23234,7 @@
           "square-x",
           "square",
           "square",
+          "circle",
           "circle",
           "circle",
           "circle",
@@ -22967,6 +23296,7 @@
             0,
             0,
             0,
+            0,
             0
           ],
           "color": [
@@ -23021,6 +23351,7 @@
             "#483731",
             "#604D47",
             "#604D47",
+            "#8D6E63",
             "#8D6E63",
             "#8D6E63",
             "#8D6E63",
@@ -23085,13 +23416,14 @@
         "Wien",
         "Wien",
         "Wien",
+        "Wien",
         "Wien"
       ],
       "hoverinfo": "text",
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.64": {
+    "1bcb6b23df62.64": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -23112,6 +23444,7 @@
       },
       "marker": {
         "color": [
+          "#8D6E63",
           "#8D6E63",
           "#8D6E63",
           "#8D6E63",
@@ -23223,11 +23556,13 @@
           6,
           6,
           6,
+          6,
           6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#8D6E63",
             "#8D6E63",
             "#8D6E63",
             "#8D6E63",
@@ -23292,7 +23627,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "28776a2e4c1a22.65": {
+    "1bcb6b23df62.65": {
       "alpha_stroke": 1,
       "sizes": [
         10,
@@ -23358,7 +23693,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -23415,7 +23751,8 @@
         2.2222222222222223,
         12,
         12.631578947368421,
-        16
+        16,
+        40
       ],
       "base": 240,
       "name": "Positive",
@@ -23478,7 +23815,8 @@
         "Influenza in 6% Proben nachgewiesen (1/18) - 09.11.2026",
         "Influenza in 30% Proben nachgewiesen (6/20) - 16.11.2026",
         "Influenza in 32% Proben nachgewiesen (6/19) - 23.11.2026",
-        "Influenza in 40% Proben nachgewiesen (8/20) - 30.11.2026"
+        "Influenza in 40% Proben nachgewiesen (8/20) - 30.11.2026",
+        "Influenza in 100% Proben nachgewiesen (17/17) - 07.12.2026"
       ],
       "textposition": "none",
       "showlegend": false,
@@ -23486,7 +23824,7 @@
       "width": 345600000,
       "inherit": true
     },
-    "28776a2e4c1a22.66": {
+    "1bcb6b23df62.66": {
       "alpha_stroke": 1,
       "sizes": [
         10,
@@ -23552,7 +23890,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         40,
@@ -23609,7 +23948,8 @@
         37.77777777777778,
         28,
         27.36842105263158,
-        24
+        24,
+        0
       ],
       "base": [
         240,
@@ -23666,7 +24006,8 @@
         242.22222222222223,
         252,
         252.6315789473684,
-        256
+        256,
+        280
       ],
       "name": "Negative",
       "marker": {
@@ -23728,7 +24069,8 @@
         "Influenza in 94% Proben NICHT nachgewiesen (17/18) - 09.11.2026",
         "Influenza in 70% Proben NICHT nachgewiesen (14/20) - 16.11.2026",
         "Influenza in 68% Proben NICHT nachgewiesen (13/19) - 23.11.2026",
-        "Influenza in 60% Proben NICHT nachgewiesen (12/20) - 30.11.2026"
+        "Influenza in 60% Proben NICHT nachgewiesen (12/20) - 30.11.2026",
+        "Influenza in 0% Proben NICHT nachgewiesen (0/17) - 07.12.2026"
       ],
       "textposition": "none",
       "showlegend": false,
@@ -23753,7 +24095,7 @@
       "title": "",
       "range": [
         "2025-11-16",
-        "2026-12-03"
+        "2026-12-10"
       ],
       "rangeselector": {
         "buttons": [
@@ -23958,7 +24300,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -24013,7 +24356,8 @@
         0,
         0,
         0,
-        43.66273011462313
+        43.66273011462313,
+        38.31912122264675
       ],
       "name": "Wulkaprodersdorf",
       "line": {
@@ -24022,6 +24366,7 @@
       },
       "marker": {
         "color": [
+          "#E63946",
           "#E63946",
           "#E63946",
           "#E63946",
@@ -24129,6 +24474,7 @@
           5,
           5,
           5,
+          6,
           6
         ],
         "symbol": [
@@ -24184,6 +24530,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle"
         ],
         "line": {
@@ -24240,6 +24587,7 @@
             "#810113",
             "#810113",
             "#810113",
+            "#E63946",
             "#E63946"
           ],
           "width": [
@@ -24295,6 +24643,7 @@
             1,
             1,
             1,
+            0,
             0
           ]
         }
@@ -24353,9 +24702,11 @@
         "Wulkaprodersdorf (< NG)",
         "Wulkaprodersdorf (< NG)",
         "Wulkaprodersdorf (< NG)",
+        "Wulkaprodersdorf",
         "Wulkaprodersdorf"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -24478,7 +24829,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -24534,7 +24886,8 @@
         0,
         0,
         0,
-        0
+        0,
+        4.213527272727273
       ],
       "name": "Millstätter See",
       "line": {
@@ -24596,6 +24949,7 @@
           "#F4A261",
           "#F4A261",
           "#F4A261",
+          "#F4A261",
           "#F4A261"
         ],
         "size": [
@@ -24647,6 +25001,7 @@
           5,
           5,
           6,
+          5,
           5,
           5,
           5,
@@ -24708,7 +25063,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "square"
         ],
         "line": {
           "color": [
@@ -24765,7 +25121,8 @@
             "#804900",
             "#804900",
             "#804900",
-            "#804900"
+            "#804900",
+            "#B36904"
           ],
           "width": [
             1,
@@ -24816,6 +25173,7 @@
             1,
             1,
             0,
+            1,
             1,
             1,
             1,
@@ -24880,9 +25238,11 @@
         "Millstätter See (< NG)",
         "Millstätter See (< NG)",
         "Millstätter See (< NG)",
-        "Millstätter See (< NG)"
+        "Millstätter See (< NG)",
+        "Millstätter See (< BG)"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -25006,7 +25366,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -25062,7 +25423,8 @@
         0,
         0,
         0,
-        0
+        0,
+        49.98680689655173
       ],
       "name": "Wörthersee Ost",
       "line": {
@@ -25124,6 +25486,7 @@
           "#F4A261",
           "#F4A261",
           "#F4A261",
+          "#F4A261",
           "#F4A261"
         ],
         "size": [
@@ -25180,7 +25543,8 @@
           5,
           5,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -25236,7 +25600,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -25293,7 +25658,8 @@
             "#804900",
             "#804900",
             "#804900",
-            "#804900"
+            "#804900",
+            "#F4A261"
           ],
           "width": [
             1,
@@ -25349,7 +25715,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -25408,9 +25775,11 @@
         "Wörthersee Ost (< NG)",
         "Wörthersee Ost (< NG)",
         "Wörthersee Ost (< NG)",
-        "Wörthersee Ost (< NG)"
+        "Wörthersee Ost (< NG)",
+        "Wörthersee Ost"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -25534,7 +25903,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -25590,7 +25960,8 @@
         0,
         0,
         22.87652561799145,
-        0
+        0,
+        85.28839601016045
       ],
       "name": "An der Traisen",
       "line": {
@@ -25652,6 +26023,7 @@
           "#D0E300",
           "#D0E300",
           "#D0E300",
+          "#D0E300",
           "#D0E300"
         ],
         "size": [
@@ -25708,7 +26080,8 @@
           5,
           5,
           6,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -25764,7 +26137,8 @@
           "square-x",
           "square-x",
           "circle",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -25821,7 +26195,8 @@
             "#626C02",
             "#626C02",
             "#D0E300",
-            "#626C02"
+            "#626C02",
+            "#D0E300"
           ],
           "width": [
             1,
@@ -25877,7 +26252,8 @@
             1,
             1,
             0,
-            1
+            1,
+            0
           ]
         }
       },
@@ -25936,9 +26312,11 @@
         "An der Traisen (< NG)",
         "An der Traisen (< NG)",
         "An der Traisen",
-        "An der Traisen (< NG)"
+        "An der Traisen (< NG)",
+        "An der Traisen"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -26060,7 +26438,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -26114,7 +26493,8 @@
         0,
         9.648155849841304,
         0,
-        0
+        0,
+        55.100054722556635
       ],
       "name": "Amstetten",
       "line": {
@@ -26123,6 +26503,7 @@
       },
       "marker": {
         "color": [
+          "#D0E300",
           "#D0E300",
           "#D0E300",
           "#D0E300",
@@ -26228,7 +26609,8 @@
           5,
           6,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -26282,7 +26664,8 @@
           "square-x",
           "circle",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -26337,7 +26720,8 @@
             "#626C02",
             "#D0E300",
             "#626C02",
-            "#626C02"
+            "#626C02",
+            "#D0E300"
           ],
           "width": [
             1,
@@ -26391,7 +26775,8 @@
             1,
             0,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -26448,9 +26833,11 @@
         "Amstetten (< NG)",
         "Amstetten",
         "Amstetten (< NG)",
-        "Amstetten (< NG)"
+        "Amstetten (< NG)",
+        "Amstetten"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -26571,7 +26958,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -26626,7 +27014,8 @@
         0,
         0,
         0,
-        65.9204
+        65.9204,
+        68.00986666666667
       ],
       "name": "Wr. Neustadt-Süd",
       "line": {
@@ -26635,6 +27024,7 @@
       },
       "marker": {
         "color": [
+          "#D0E300",
           "#D0E300",
           "#D0E300",
           "#D0E300",
@@ -26742,6 +27132,7 @@
           5,
           5,
           5,
+          6,
           6
         ],
         "symbol": [
@@ -26797,6 +27188,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle"
         ],
         "line": {
@@ -26853,6 +27245,7 @@
             "#626C02",
             "#626C02",
             "#626C02",
+            "#D0E300",
             "#D0E300"
           ],
           "width": [
@@ -26908,6 +27301,7 @@
             1,
             1,
             1,
+            0,
             0
           ]
         }
@@ -26966,9 +27360,11 @@
         "Wr. Neustadt-Süd (< NG)",
         "Wr. Neustadt-Süd (< NG)",
         "Wr. Neustadt-Süd (< NG)",
+        "Wr. Neustadt-Süd",
         "Wr. Neustadt-Süd"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -27091,7 +27487,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -27147,7 +27544,8 @@
         0,
         0,
         0,
-        33.472744444444444
+        33.472744444444444,
+        70.49730666666666
       ],
       "name": "Asten",
       "line": {
@@ -27209,6 +27607,7 @@
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
+          "#2A9D8F",
           "#2A9D8F"
         ],
         "size": [
@@ -27265,6 +27664,7 @@
           5,
           5,
           5,
+          6,
           6
         ],
         "symbol": [
@@ -27321,6 +27721,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle"
         ],
         "line": {
@@ -27378,6 +27779,7 @@
             "#044E46",
             "#044E46",
             "#044E46",
+            "#2A9D8F",
             "#2A9D8F"
           ],
           "width": [
@@ -27434,6 +27836,7 @@
             1,
             1,
             1,
+            0,
             0
           ]
         }
@@ -27493,9 +27896,11 @@
         "Asten (< NG)",
         "Asten (< NG)",
         "Asten (< NG)",
+        "Asten",
         "Asten"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -27619,7 +28024,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -27675,7 +28081,8 @@
         0,
         15.751478418766716,
         0,
-        0
+        0,
+        48.98466370573946
       ],
       "name": "Traunsee-Nord",
       "line": {
@@ -27737,6 +28144,7 @@
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
+          "#2A9D8F",
           "#2A9D8F"
         ],
         "size": [
@@ -27793,7 +28201,8 @@
           5,
           6,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -27849,7 +28258,8 @@
           "square-x",
           "circle",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -27906,7 +28316,8 @@
             "#044E46",
             "#2A9D8F",
             "#044E46",
-            "#044E46"
+            "#044E46",
+            "#2A9D8F"
           ],
           "width": [
             1,
@@ -27962,7 +28373,8 @@
             1,
             0,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -28021,9 +28433,11 @@
         "Traunsee-Nord (< NG)",
         "Traunsee-Nord",
         "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)"
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -28144,7 +28558,8 @@
         "2026-11-02",
         "2026-11-09",
         "2026-11-16",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -28197,7 +28612,8 @@
         0,
         0,
         0,
-        0
+        0,
+        53.685028571428575
       ],
       "name": "Welser Heide",
       "line": {
@@ -28206,6 +28622,7 @@
       },
       "marker": {
         "color": [
+          "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
@@ -28309,7 +28726,8 @@
           5,
           5,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -28362,7 +28780,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -28416,7 +28835,8 @@
             "#044E46",
             "#044E46",
             "#044E46",
-            "#044E46"
+            "#044E46",
+            "#2A9D8F"
           ],
           "width": [
             1,
@@ -28469,7 +28889,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -28525,9 +28946,11 @@
         "Welser Heide (< NG)",
         "Welser Heide (< NG)",
         "Welser Heide (< NG)",
-        "Welser Heide (< NG)"
+        "Welser Heide (< NG)",
+        "Welser Heide"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -28647,7 +29070,8 @@
         "2026-11-02",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -28702,7 +29126,8 @@
         0,
         0,
         0,
-        0
+        0,
+        8.44668766586473
       ],
       "name": "Salzach-Pongau",
       "line": {
@@ -28711,6 +29136,7 @@
       },
       "marker": {
         "color": [
+          "#00B4D8",
           "#00B4D8",
           "#00B4D8",
           "#00B4D8",
@@ -28818,7 +29244,8 @@
           5,
           5,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -28873,7 +29300,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -28929,7 +29357,8 @@
             "#01576A",
             "#01576A",
             "#01576A",
-            "#01576A"
+            "#01576A",
+            "#00B4D8"
           ],
           "width": [
             1,
@@ -28984,7 +29413,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -29042,9 +29472,11 @@
         "Salzach-Pongau (< NG)",
         "Salzach-Pongau (< NG)",
         "Salzach-Pongau (< NG)",
-        "Salzach-Pongau (< NG)"
+        "Salzach-Pongau (< NG)",
+        "Salzach-Pongau"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -29167,7 +29599,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -29223,7 +29656,8 @@
         0,
         0,
         27.5303738317757,
-        27.03056386292835
+        27.03056386292835,
+        32.99882866043614
       ],
       "name": "Siggerwiesen",
       "line": {
@@ -29285,6 +29719,7 @@
           "#00B4D8",
           "#00B4D8",
           "#00B4D8",
+          "#00B4D8",
           "#00B4D8"
         ],
         "size": [
@@ -29341,6 +29776,7 @@
           5,
           5,
           6,
+          6,
           6
         ],
         "symbol": [
@@ -29396,6 +29832,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle",
           "circle"
         ],
@@ -29454,6 +29891,7 @@
             "#01576A",
             "#01576A",
             "#00B4D8",
+            "#00B4D8",
             "#00B4D8"
           ],
           "width": [
@@ -29509,6 +29947,7 @@
             1,
             1,
             1,
+            0,
             0,
             0
           ]
@@ -29569,9 +30008,11 @@
         "Siggerwiesen (< NG)",
         "Siggerwiesen (< NG)",
         "Siggerwiesen",
+        "Siggerwiesen",
         "Siggerwiesen"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -29694,7 +30135,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -29749,7 +30191,8 @@
         0,
         17.673,
         0,
-        38.22428571428571
+        38.22428571428571,
+        4.377428571428571
       ],
       "name": "Kapfenberg/Mürz",
       "line": {
@@ -29758,6 +30201,7 @@
       },
       "marker": {
         "color": [
+          "#457B9D",
           "#457B9D",
           "#457B9D",
           "#457B9D",
@@ -29865,7 +30309,8 @@
           5,
           6,
           5,
-          6
+          6,
+          5
         ],
         "symbol": [
           "square-x",
@@ -29920,7 +30365,8 @@
           "square-x",
           "circle",
           "square-x",
-          "circle"
+          "circle",
+          "square"
         ],
         "line": {
           "color": [
@@ -29976,7 +30422,8 @@
             "#1A3E53",
             "#457B9D",
             "#1A3E53",
-            "#457B9D"
+            "#457B9D",
+            "#32556C"
           ],
           "width": [
             1,
@@ -30031,7 +30478,8 @@
             1,
             0,
             1,
-            0
+            0,
+            1
           ]
         }
       },
@@ -30089,9 +30537,11 @@
         "Kapfenberg/Mürz (< NG)",
         "Kapfenberg/Mürz",
         "Kapfenberg/Mürz (< NG)",
-        "Kapfenberg/Mürz"
+        "Kapfenberg/Mürz",
+        "Kapfenberg/Mürz (< BG)"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -30208,7 +30658,8 @@
         "2026-11-02",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -30258,7 +30709,8 @@
         5.185267506613677,
         0,
         67.25519430317819,
-        38.96553640240146
+        38.96553640240146,
+        20.89396373651595
       ],
       "name": "Graz-Gössendorf",
       "line": {
@@ -30267,6 +30719,7 @@
       },
       "marker": {
         "color": [
+          "#457B9D",
           "#457B9D",
           "#457B9D",
           "#457B9D",
@@ -30364,6 +30817,7 @@
           5,
           5,
           6,
+          6,
           6
         ],
         "symbol": [
@@ -30413,6 +30867,7 @@
           "square-x",
           "square",
           "square-x",
+          "circle",
           "circle",
           "circle"
         ],
@@ -30465,6 +30920,7 @@
             "#32556C",
             "#1A3E53",
             "#457B9D",
+            "#457B9D",
             "#457B9D"
           ],
           "width": [
@@ -30514,6 +30970,7 @@
             1,
             1,
             1,
+            0,
             0,
             0
           ]
@@ -30568,9 +31025,11 @@
         "Graz-Gössendorf (< BG)",
         "Graz-Gössendorf (< NG)",
         "Graz-Gössendorf",
+        "Graz-Gössendorf",
         "Graz-Gössendorf"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -30686,7 +31145,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         33.071474175879565,
@@ -30740,7 +31200,8 @@
         0,
         4.056991162337444,
         0,
-        0
+        0,
+        21.814829127322827
       ],
       "name": "Wildon",
       "line": {
@@ -30749,6 +31210,7 @@
       },
       "marker": {
         "color": [
+          "#457B9D",
           "#457B9D",
           "#457B9D",
           "#457B9D",
@@ -30854,7 +31316,8 @@
           5,
           5,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "circle",
@@ -30908,7 +31371,8 @@
           "square-x",
           "square",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -30963,7 +31427,8 @@
             "#1A3E53",
             "#32556C",
             "#1A3E53",
-            "#1A3E53"
+            "#1A3E53",
+            "#457B9D"
           ],
           "width": [
             0,
@@ -31017,7 +31482,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -31074,9 +31540,11 @@
         "Wildon (< NG)",
         "Wildon (< BG)",
         "Wildon (< NG)",
-        "Wildon (< NG)"
+        "Wildon (< NG)",
+        "Wildon"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -32737,7 +33205,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -32793,7 +33262,8 @@
         0,
         0,
         0,
-        0
+        0,
+        5.766340059554506
       ],
       "name": "Meiningen",
       "line": {
@@ -32802,6 +33272,7 @@
       },
       "marker": {
         "color": [
+          "#F141A8",
           "#F141A8",
           "#F141A8",
           "#F141A8",
@@ -32911,6 +33382,7 @@
           5,
           5,
           5,
+          5,
           5
         ],
         "symbol": [
@@ -32967,7 +33439,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "square"
         ],
         "line": {
           "color": [
@@ -33024,7 +33497,8 @@
             "#850058",
             "#850058",
             "#850058",
-            "#850058"
+            "#850058",
+            "#B60179"
           ],
           "width": [
             1,
@@ -33040,6 +33514,7 @@
             1,
             0,
             0,
+            1,
             1,
             1,
             1,
@@ -33139,9 +33614,11 @@
         "Meiningen (< NG)",
         "Meiningen (< NG)",
         "Meiningen (< NG)",
-        "Meiningen (< NG)"
+        "Meiningen (< NG)",
+        "Meiningen (< BG)"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -33263,7 +33740,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -33317,7 +33795,8 @@
         0,
         0,
         0,
-        0
+        0,
+        7.95101356153868
       ],
       "name": "Hofsteig",
       "line": {
@@ -33326,6 +33805,7 @@
       },
       "marker": {
         "color": [
+          "#F141A8",
           "#F141A8",
           "#F141A8",
           "#F141A8",
@@ -33431,7 +33911,8 @@
           5,
           5,
           5,
-          5
+          5,
+          6
         ],
         "symbol": [
           "square-x",
@@ -33485,7 +33966,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -33540,7 +34022,8 @@
             "#850058",
             "#850058",
             "#850058",
-            "#850058"
+            "#850058",
+            "#F141A8"
           ],
           "width": [
             1,
@@ -33594,7 +34077,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -33651,9 +34135,11 @@
         "Hofsteig (< NG)",
         "Hofsteig (< NG)",
         "Hofsteig (< NG)",
-        "Hofsteig (< NG)"
+        "Hofsteig (< NG)",
+        "Hofsteig"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -33776,7 +34262,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -33833,7 +34320,8 @@
         14.42200706357215,
         11.67056004036327,
         21.027650857719475,
-        43.50440161453078
+        43.50440161453078,
+        114.11849545913219
       ],
       "name": "Wien",
       "line": {
@@ -33842,6 +34330,7 @@
       },
       "marker": {
         "color": [
+          "#8D6E63",
           "#8D6E63",
           "#8D6E63",
           "#8D6E63",
@@ -33953,6 +34442,7 @@
           6,
           6,
           6,
+          6,
           6
         ],
         "symbol": [
@@ -34007,6 +34497,7 @@
           "square-x",
           "square",
           "square",
+          "circle",
           "circle",
           "circle",
           "circle",
@@ -34068,6 +34559,7 @@
             "#8D6E63",
             "#8D6E63",
             "#8D6E63",
+            "#8D6E63",
             "#8D6E63"
           ],
           "width": [
@@ -34122,6 +34614,7 @@
             1,
             1,
             1,
+            0,
             0,
             0,
             0,
@@ -34185,9 +34678,11 @@
         "Wien",
         "Wien",
         "Wien",
+        "Wien",
         "Wien"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -34313,7 +34808,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -34370,7 +34866,8 @@
         0,
         4.418282081374968,
         21.952088237855463,
-        34.66062976190476
+        34.66062976190476,
+        55.100054722556635
       ],
       "line": {
         "color": "transparent"
@@ -34432,9 +34929,11 @@
         "3. Quartil Österreich",
         "3. Quartil Österreich",
         "3. Quartil Österreich",
+        "3. Quartil Österreich",
         "3. Quartil Österreich"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -34566,7 +35065,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -34623,7 +35123,8 @@
         0,
         0,
         0,
-        0
+        0,
+        8.44668766586473
       ],
       "fill": "tonexty",
       "line": {
@@ -34686,9 +35187,11 @@
         "1. Quartil Österreich",
         "1. Quartil Österreich",
         "1. Quartil Österreich",
+        "1. Quartil Österreich",
         "1. Quartil Österreich"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -34819,7 +35322,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -34876,7 +35380,8 @@
         0,
         0,
         0,
-        0
+        0,
+        8.44668766586473
       ],
       "line": {
         "color": "transparent"
@@ -34938,9 +35443,11 @@
         "1. Quartil Österreich",
         "1. Quartil Österreich",
         "1. Quartil Österreich",
+        "1. Quartil Österreich",
         "1. Quartil Österreich"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -35071,7 +35578,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -35128,7 +35636,8 @@
         0,
         0,
         0,
-        0
+        0,
+        38.31912122264675
       ],
       "name": "Österreich",
       "line": {
@@ -35192,9 +35701,11 @@
         "Österreich",
         "Österreich",
         "Österreich",
+        "Österreich",
         "Österreich"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -35324,7 +35835,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -35379,7 +35891,8 @@
         0,
         0,
         0,
-        43.66273011462313
+        43.66273011462313,
+        38.31912122264675
       ],
       "name": "Wulkaprodersdorf",
       "line": {
@@ -35388,6 +35901,7 @@
       },
       "marker": {
         "color": [
+          "#E63946",
           "#E63946",
           "#E63946",
           "#E63946",
@@ -35495,6 +36009,7 @@
           7,
           7,
           7,
+          6,
           6
         ],
         "symbol": [
@@ -35550,6 +36065,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle"
         ],
         "line": {
@@ -35606,6 +36122,7 @@
             "#810113",
             "#810113",
             "#810113",
+            "#E63946",
             "#E63946"
           ],
           "width": [
@@ -35661,6 +36178,7 @@
             1,
             1,
             1,
+            0,
             0
           ]
         }
@@ -35720,9 +36238,11 @@
         "Wulkaprodersdorf (< NG)",
         "Wulkaprodersdorf (< NG)",
         "Wulkaprodersdorf (< NG)",
+        "Wulkaprodersdorf",
         "Wulkaprodersdorf"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -35856,6 +36376,7 @@
           "#E63946",
           "#E63946",
           "#E63946",
+          "#E63946",
           "#E63946"
         ],
         "size": [
@@ -35911,11 +36432,13 @@
           7,
           7,
           7,
+          6,
           6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#E63946",
             "#E63946",
             "#E63946",
             "#E63946",
@@ -36043,7 +36566,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -36099,7 +36623,8 @@
         0,
         0,
         0,
-        0
+        0,
+        4.213527272727273
       ],
       "name": "Millstätter See",
       "line": {
@@ -36108,6 +36633,7 @@
       },
       "marker": {
         "color": [
+          "#F4A261",
           "#F4A261",
           "#F4A261",
           "#F4A261",
@@ -36217,6 +36743,7 @@
           7,
           7,
           7,
+          7,
           7
         ],
         "symbol": [
@@ -36273,7 +36800,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "square"
         ],
         "line": {
           "color": [
@@ -36330,7 +36858,8 @@
             "#804900",
             "#804900",
             "#804900",
-            "#804900"
+            "#804900",
+            "#B36904"
           ],
           "width": [
             1,
@@ -36381,6 +36910,7 @@
             1,
             1,
             0,
+            1,
             1,
             1,
             1,
@@ -36446,9 +36976,11 @@
         "Millstätter See (< NG)",
         "Millstätter See (< NG)",
         "Millstätter See (< NG)",
-        "Millstätter See (< NG)"
+        "Millstätter See (< NG)",
+        "Millstätter See (< BG)"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -36584,6 +37116,7 @@
           "#F4A261",
           "#F4A261",
           "#F4A261",
+          "#F4A261",
           "#F4A261"
         ],
         "size": [
@@ -36640,11 +37173,13 @@
           7,
           7,
           7,
+          7,
           7
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#F4A261",
             "#F4A261",
             "#F4A261",
             "#F4A261",
@@ -36773,7 +37308,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -36829,7 +37365,8 @@
         0,
         0,
         0,
-        0
+        0,
+        49.98680689655173
       ],
       "name": "Wörthersee Ost",
       "line": {
@@ -36838,6 +37375,7 @@
       },
       "marker": {
         "color": [
+          "#F4A261",
           "#F4A261",
           "#F4A261",
           "#F4A261",
@@ -36947,7 +37485,8 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": [
           "square-x",
@@ -37003,7 +37542,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -37060,7 +37600,8 @@
             "#804900",
             "#804900",
             "#804900",
-            "#804900"
+            "#804900",
+            "#F4A261"
           ],
           "width": [
             1,
@@ -37116,7 +37657,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -37176,9 +37718,11 @@
         "Wörthersee Ost (< NG)",
         "Wörthersee Ost (< NG)",
         "Wörthersee Ost (< NG)",
-        "Wörthersee Ost (< NG)"
+        "Wörthersee Ost (< NG)",
+        "Wörthersee Ost"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -37314,6 +37858,7 @@
           "#F4A261",
           "#F4A261",
           "#F4A261",
+          "#F4A261",
           "#F4A261"
         ],
         "size": [
@@ -37370,11 +37915,13 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#F4A261",
             "#F4A261",
             "#F4A261",
             "#F4A261",
@@ -37503,7 +38050,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -37559,7 +38107,8 @@
         0,
         0,
         22.87652561799145,
-        0
+        0,
+        85.28839601016045
       ],
       "name": "An der Traisen",
       "line": {
@@ -37568,6 +38117,7 @@
       },
       "marker": {
         "color": [
+          "#D0E300",
           "#D0E300",
           "#D0E300",
           "#D0E300",
@@ -37677,7 +38227,8 @@
           7,
           7,
           6,
-          7
+          7,
+          6
         ],
         "symbol": [
           "square-x",
@@ -37733,7 +38284,8 @@
           "square-x",
           "square-x",
           "circle",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -37790,7 +38342,8 @@
             "#626C02",
             "#626C02",
             "#D0E300",
-            "#626C02"
+            "#626C02",
+            "#D0E300"
           ],
           "width": [
             1,
@@ -37846,7 +38399,8 @@
             1,
             1,
             0,
-            1
+            1,
+            0
           ]
         }
       },
@@ -37906,9 +38460,11 @@
         "An der Traisen (< NG)",
         "An der Traisen (< NG)",
         "An der Traisen",
-        "An der Traisen (< NG)"
+        "An der Traisen (< NG)",
+        "An der Traisen"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -38044,6 +38600,7 @@
           "#D0E300",
           "#D0E300",
           "#D0E300",
+          "#D0E300",
           "#D0E300"
         ],
         "size": [
@@ -38100,11 +38657,13 @@
           7,
           7,
           6,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#D0E300",
             "#D0E300",
             "#D0E300",
             "#D0E300",
@@ -38231,7 +38790,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -38285,7 +38845,8 @@
         0,
         9.648155849841304,
         0,
-        0
+        0,
+        55.100054722556635
       ],
       "name": "Amstetten",
       "line": {
@@ -38294,6 +38855,7 @@
       },
       "marker": {
         "color": [
+          "#D0E300",
           "#D0E300",
           "#D0E300",
           "#D0E300",
@@ -38399,7 +38961,8 @@
           7,
           6,
           7,
-          7
+          7,
+          6
         ],
         "symbol": [
           "square-x",
@@ -38453,7 +39016,8 @@
           "square-x",
           "circle",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -38508,7 +39072,8 @@
             "#626C02",
             "#D0E300",
             "#626C02",
-            "#626C02"
+            "#626C02",
+            "#D0E300"
           ],
           "width": [
             1,
@@ -38562,7 +39127,8 @@
             1,
             0,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -38620,9 +39186,11 @@
         "Amstetten (< NG)",
         "Amstetten",
         "Amstetten (< NG)",
-        "Amstetten (< NG)"
+        "Amstetten (< NG)",
+        "Amstetten"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -38754,6 +39322,7 @@
           "#D0E300",
           "#D0E300",
           "#D0E300",
+          "#D0E300",
           "#D0E300"
         ],
         "size": [
@@ -38808,11 +39377,13 @@
           7,
           6,
           7,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#D0E300",
             "#D0E300",
             "#D0E300",
             "#D0E300",
@@ -38938,7 +39509,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -38993,7 +39565,8 @@
         0,
         0,
         0,
-        65.9204
+        65.9204,
+        68.00986666666667
       ],
       "name": "Wr. Neustadt-Süd",
       "line": {
@@ -39002,6 +39575,7 @@
       },
       "marker": {
         "color": [
+          "#D0E300",
           "#D0E300",
           "#D0E300",
           "#D0E300",
@@ -39109,6 +39683,7 @@
           7,
           7,
           7,
+          6,
           6
         ],
         "symbol": [
@@ -39164,6 +39739,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle"
         ],
         "line": {
@@ -39220,6 +39796,7 @@
             "#626C02",
             "#626C02",
             "#626C02",
+            "#D0E300",
             "#D0E300"
           ],
           "width": [
@@ -39275,6 +39852,7 @@
             1,
             1,
             1,
+            0,
             0
           ]
         }
@@ -39334,9 +39912,11 @@
         "Wr. Neustadt-Süd (< NG)",
         "Wr. Neustadt-Süd (< NG)",
         "Wr. Neustadt-Süd (< NG)",
+        "Wr. Neustadt-Süd",
         "Wr. Neustadt-Süd"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -39470,6 +40050,7 @@
           "#D0E300",
           "#D0E300",
           "#D0E300",
+          "#D0E300",
           "#D0E300"
         ],
         "size": [
@@ -39525,11 +40106,13 @@
           7,
           7,
           7,
+          6,
           6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#D0E300",
             "#D0E300",
             "#D0E300",
             "#D0E300",
@@ -39657,7 +40240,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -39713,7 +40297,8 @@
         0,
         0,
         0,
-        33.472744444444444
+        33.472744444444444,
+        70.49730666666666
       ],
       "name": "Asten",
       "line": {
@@ -39722,6 +40307,7 @@
       },
       "marker": {
         "color": [
+          "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
@@ -39831,6 +40417,7 @@
           7,
           7,
           7,
+          6,
           6
         ],
         "symbol": [
@@ -39887,6 +40474,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle"
         ],
         "line": {
@@ -39944,6 +40532,7 @@
             "#044E46",
             "#044E46",
             "#044E46",
+            "#2A9D8F",
             "#2A9D8F"
           ],
           "width": [
@@ -40000,6 +40589,7 @@
             1,
             1,
             1,
+            0,
             0
           ]
         }
@@ -40060,6 +40650,7 @@
         "Asten (< NG)",
         "Asten (< NG)",
         "Asten (< NG)",
+        "Asten",
         "Asten"
       ],
       "hoverinfo": [
@@ -40116,6 +40707,7 @@
         "text",
         "text",
         "text",
+        "text",
         "text"
       ],
       "visible": "legendonly",
@@ -40145,6 +40737,7 @@
       },
       "marker": {
         "color": [
+          "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
@@ -40254,11 +40847,13 @@
           7,
           7,
           7,
+          6,
           6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#2A9D8F",
             "#2A9D8F",
             "#2A9D8F",
             "#2A9D8F",
@@ -40387,7 +40982,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -40443,7 +41039,8 @@
         0,
         15.751478418766716,
         0,
-        0
+        0,
+        48.98466370573946
       ],
       "name": "Traunsee-Nord",
       "line": {
@@ -40452,6 +41049,7 @@
       },
       "marker": {
         "color": [
+          "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
@@ -40561,7 +41159,8 @@
           7,
           6,
           7,
-          7
+          7,
+          6
         ],
         "symbol": [
           "square-x",
@@ -40617,7 +41216,8 @@
           "square-x",
           "circle",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -40674,7 +41274,8 @@
             "#044E46",
             "#2A9D8F",
             "#044E46",
-            "#044E46"
+            "#044E46",
+            "#2A9D8F"
           ],
           "width": [
             1,
@@ -40730,7 +41331,8 @@
             1,
             0,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -40790,9 +41392,11 @@
         "Traunsee-Nord (< NG)",
         "Traunsee-Nord",
         "Traunsee-Nord (< NG)",
-        "Traunsee-Nord (< NG)"
+        "Traunsee-Nord (< NG)",
+        "Traunsee-Nord"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -40928,6 +41532,7 @@
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
+          "#2A9D8F",
           "#2A9D8F"
         ],
         "size": [
@@ -40984,11 +41589,13 @@
           7,
           6,
           7,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#2A9D8F",
             "#2A9D8F",
             "#2A9D8F",
             "#2A9D8F",
@@ -41114,7 +41721,8 @@
         "2026-11-02",
         "2026-11-09",
         "2026-11-16",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -41167,7 +41775,8 @@
         0,
         0,
         0,
-        0
+        0,
+        53.685028571428575
       ],
       "name": "Welser Heide",
       "line": {
@@ -41176,6 +41785,7 @@
       },
       "marker": {
         "color": [
+          "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
@@ -41279,7 +41889,8 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": [
           "square-x",
@@ -41332,7 +41943,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -41386,7 +41998,8 @@
             "#044E46",
             "#044E46",
             "#044E46",
-            "#044E46"
+            "#044E46",
+            "#2A9D8F"
           ],
           "width": [
             1,
@@ -41439,7 +42052,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -41496,9 +42110,11 @@
         "Welser Heide (< NG)",
         "Welser Heide (< NG)",
         "Welser Heide (< NG)",
-        "Welser Heide (< NG)"
+        "Welser Heide (< NG)",
+        "Welser Heide"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -41628,6 +42244,7 @@
           "#2A9D8F",
           "#2A9D8F",
           "#2A9D8F",
+          "#2A9D8F",
           "#2A9D8F"
         ],
         "size": [
@@ -41681,11 +42298,13 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#2A9D8F",
             "#2A9D8F",
             "#2A9D8F",
             "#2A9D8F",
@@ -41810,7 +42429,8 @@
         "2026-11-02",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -41865,7 +42485,8 @@
         0,
         0,
         0,
-        0
+        0,
+        8.44668766586473
       ],
       "name": "Salzach-Pongau",
       "line": {
@@ -41874,6 +42495,7 @@
       },
       "marker": {
         "color": [
+          "#00B4D8",
           "#00B4D8",
           "#00B4D8",
           "#00B4D8",
@@ -41981,7 +42603,8 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": [
           "square-x",
@@ -42036,7 +42659,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -42092,7 +42716,8 @@
             "#01576A",
             "#01576A",
             "#01576A",
-            "#01576A"
+            "#01576A",
+            "#00B4D8"
           ],
           "width": [
             1,
@@ -42147,7 +42772,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -42206,9 +42832,11 @@
         "Salzach-Pongau (< NG)",
         "Salzach-Pongau (< NG)",
         "Salzach-Pongau (< NG)",
-        "Salzach-Pongau (< NG)"
+        "Salzach-Pongau (< NG)",
+        "Salzach-Pongau"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -42342,6 +42970,7 @@
           "#00B4D8",
           "#00B4D8",
           "#00B4D8",
+          "#00B4D8",
           "#00B4D8"
         ],
         "size": [
@@ -42397,11 +43026,13 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#00B4D8",
             "#00B4D8",
             "#00B4D8",
             "#00B4D8",
@@ -42529,7 +43160,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -42585,7 +43217,8 @@
         0,
         0,
         27.5303738317757,
-        27.03056386292835
+        27.03056386292835,
+        32.99882866043614
       ],
       "name": "Siggerwiesen",
       "line": {
@@ -42647,6 +43280,7 @@
           "#00B4D8",
           "#00B4D8",
           "#00B4D8",
+          "#00B4D8",
           "#00B4D8"
         ],
         "size": [
@@ -42703,6 +43337,7 @@
           7,
           7,
           6,
+          6,
           6
         ],
         "symbol": [
@@ -42758,6 +43393,7 @@
           "square-x",
           "square-x",
           "square-x",
+          "circle",
           "circle",
           "circle"
         ],
@@ -42816,6 +43452,7 @@
             "#01576A",
             "#01576A",
             "#00B4D8",
+            "#00B4D8",
             "#00B4D8"
           ],
           "width": [
@@ -42871,6 +43508,7 @@
             1,
             1,
             1,
+            0,
             0,
             0
           ]
@@ -42932,9 +43570,11 @@
         "Siggerwiesen (< NG)",
         "Siggerwiesen (< NG)",
         "Siggerwiesen",
+        "Siggerwiesen",
         "Siggerwiesen"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -43070,6 +43710,7 @@
           "#00B4D8",
           "#00B4D8",
           "#00B4D8",
+          "#00B4D8",
           "#00B4D8"
         ],
         "size": [
@@ -43126,11 +43767,13 @@
           7,
           7,
           6,
+          6,
           6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#00B4D8",
             "#00B4D8",
             "#00B4D8",
             "#00B4D8",
@@ -43258,7 +43901,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -43313,7 +43957,8 @@
         0,
         17.673,
         0,
-        38.22428571428571
+        38.22428571428571,
+        4.377428571428571
       ],
       "name": "Kapfenberg/Mürz",
       "line": {
@@ -43322,6 +43967,7 @@
       },
       "marker": {
         "color": [
+          "#457B9D",
           "#457B9D",
           "#457B9D",
           "#457B9D",
@@ -43429,7 +44075,8 @@
           7,
           6,
           7,
-          6
+          6,
+          7
         ],
         "symbol": [
           "square-x",
@@ -43484,7 +44131,8 @@
           "square-x",
           "circle",
           "square-x",
-          "circle"
+          "circle",
+          "square"
         ],
         "line": {
           "color": [
@@ -43540,7 +44188,8 @@
             "#1A3E53",
             "#457B9D",
             "#1A3E53",
-            "#457B9D"
+            "#457B9D",
+            "#32556C"
           ],
           "width": [
             1,
@@ -43595,7 +44244,8 @@
             1,
             0,
             1,
-            0
+            0,
+            1
           ]
         }
       },
@@ -43654,9 +44304,11 @@
         "Kapfenberg/Mürz (< NG)",
         "Kapfenberg/Mürz",
         "Kapfenberg/Mürz (< NG)",
-        "Kapfenberg/Mürz"
+        "Kapfenberg/Mürz",
+        "Kapfenberg/Mürz (< BG)"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -43790,6 +44442,7 @@
           "#457B9D",
           "#457B9D",
           "#457B9D",
+          "#457B9D",
           "#457B9D"
         ],
         "size": [
@@ -43845,11 +44498,13 @@
           7,
           6,
           7,
-          6
+          6,
+          7
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#457B9D",
             "#457B9D",
             "#457B9D",
             "#457B9D",
@@ -43971,7 +44626,8 @@
         "2026-11-02",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -44021,7 +44677,8 @@
         5.185267506613677,
         0,
         67.25519430317819,
-        38.96553640240146
+        38.96553640240146,
+        20.89396373651595
       ],
       "name": "Graz-Gössendorf",
       "line": {
@@ -44030,6 +44687,7 @@
       },
       "marker": {
         "color": [
+          "#457B9D",
           "#457B9D",
           "#457B9D",
           "#457B9D",
@@ -44127,6 +44785,7 @@
           7,
           7,
           6,
+          6,
           6
         ],
         "symbol": [
@@ -44176,6 +44835,7 @@
           "square-x",
           "square",
           "square-x",
+          "circle",
           "circle",
           "circle"
         ],
@@ -44228,6 +44888,7 @@
             "#32556C",
             "#1A3E53",
             "#457B9D",
+            "#457B9D",
             "#457B9D"
           ],
           "width": [
@@ -44277,6 +44938,7 @@
             1,
             1,
             1,
+            0,
             0,
             0
           ]
@@ -44332,9 +44994,11 @@
         "Graz-Gössendorf (< BG)",
         "Graz-Gössendorf (< NG)",
         "Graz-Gössendorf",
+        "Graz-Gössendorf",
         "Graz-Gössendorf"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -44458,6 +45122,7 @@
           "#457B9D",
           "#457B9D",
           "#457B9D",
+          "#457B9D",
           "#457B9D"
         ],
         "size": [
@@ -44508,11 +45173,13 @@
           7,
           7,
           6,
+          6,
           6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#457B9D",
             "#457B9D",
             "#457B9D",
             "#457B9D",
@@ -44633,7 +45300,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         33.071474175879565,
@@ -44687,7 +45355,8 @@
         0,
         4.056991162337444,
         0,
-        0
+        0,
+        21.814829127322827
       ],
       "name": "Wildon",
       "line": {
@@ -44696,6 +45365,7 @@
       },
       "marker": {
         "color": [
+          "#457B9D",
           "#457B9D",
           "#457B9D",
           "#457B9D",
@@ -44801,7 +45471,8 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": [
           "circle",
@@ -44855,7 +45526,8 @@
           "square-x",
           "square",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -44910,7 +45582,8 @@
             "#1A3E53",
             "#32556C",
             "#1A3E53",
-            "#1A3E53"
+            "#1A3E53",
+            "#457B9D"
           ],
           "width": [
             0,
@@ -44964,7 +45637,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -45022,9 +45696,11 @@
         "Wildon (< NG)",
         "Wildon (< BG)",
         "Wildon (< NG)",
-        "Wildon (< NG)"
+        "Wildon (< NG)",
+        "Wildon"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -45156,6 +45832,7 @@
           "#457B9D",
           "#457B9D",
           "#457B9D",
+          "#457B9D",
           "#457B9D"
         ],
         "size": [
@@ -45210,11 +45887,13 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#457B9D",
             "#457B9D",
             "#457B9D",
             "#457B9D",
@@ -47471,7 +48150,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -47527,7 +48207,8 @@
         0,
         0,
         0,
-        0
+        0,
+        5.766340059554506
       ],
       "name": "Meiningen",
       "line": {
@@ -47536,6 +48217,7 @@
       },
       "marker": {
         "color": [
+          "#F141A8",
           "#F141A8",
           "#F141A8",
           "#F141A8",
@@ -47645,6 +48327,7 @@
           7,
           7,
           7,
+          7,
           7
         ],
         "symbol": [
@@ -47701,7 +48384,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "square"
         ],
         "line": {
           "color": [
@@ -47758,7 +48442,8 @@
             "#850058",
             "#850058",
             "#850058",
-            "#850058"
+            "#850058",
+            "#B60179"
           ],
           "width": [
             1,
@@ -47774,6 +48459,7 @@
             1,
             0,
             0,
+            1,
             1,
             1,
             1,
@@ -47874,9 +48560,11 @@
         "Meiningen (< NG)",
         "Meiningen (< NG)",
         "Meiningen (< NG)",
-        "Meiningen (< NG)"
+        "Meiningen (< NG)",
+        "Meiningen (< BG)"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -48012,6 +48700,7 @@
           "#F141A8",
           "#F141A8",
           "#F141A8",
+          "#F141A8",
           "#F141A8"
         ],
         "size": [
@@ -48068,11 +48757,13 @@
           7,
           7,
           7,
+          7,
           7
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#F141A8",
             "#F141A8",
             "#F141A8",
             "#F141A8",
@@ -48199,7 +48890,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -48253,7 +48945,8 @@
         0,
         0,
         0,
-        0
+        0,
+        7.95101356153868
       ],
       "name": "Hofsteig",
       "line": {
@@ -48262,6 +48955,7 @@
       },
       "marker": {
         "color": [
+          "#F141A8",
           "#F141A8",
           "#F141A8",
           "#F141A8",
@@ -48367,7 +49061,8 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": [
           "square-x",
@@ -48421,7 +49116,8 @@
           "square-x",
           "square-x",
           "square-x",
-          "square-x"
+          "square-x",
+          "circle"
         ],
         "line": {
           "color": [
@@ -48476,7 +49172,8 @@
             "#850058",
             "#850058",
             "#850058",
-            "#850058"
+            "#850058",
+            "#F141A8"
           ],
           "width": [
             1,
@@ -48530,7 +49227,8 @@
             1,
             1,
             1,
-            1
+            1,
+            0
           ]
         }
       },
@@ -48588,9 +49286,11 @@
         "Hofsteig (< NG)",
         "Hofsteig (< NG)",
         "Hofsteig (< NG)",
-        "Hofsteig (< NG)"
+        "Hofsteig (< NG)",
+        "Hofsteig"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -48722,6 +49422,7 @@
           "#F141A8",
           "#F141A8",
           "#F141A8",
+          "#F141A8",
           "#F141A8"
         ],
         "size": [
@@ -48776,11 +49477,13 @@
           7,
           7,
           7,
-          7
+          7,
+          6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#F141A8",
             "#F141A8",
             "#F141A8",
             "#F141A8",
@@ -48908,7 +49611,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -48965,7 +49669,8 @@
         14.42200706357215,
         11.67056004036327,
         21.027650857719475,
-        43.50440161453078
+        43.50440161453078,
+        114.11849545913219
       ],
       "name": "Wien",
       "line": {
@@ -48974,6 +49679,7 @@
       },
       "marker": {
         "color": [
+          "#8D6E63",
           "#8D6E63",
           "#8D6E63",
           "#8D6E63",
@@ -49085,6 +49791,7 @@
           6,
           6,
           6,
+          6,
           6
         ],
         "symbol": [
@@ -49139,6 +49846,7 @@
           "square-x",
           "square",
           "square",
+          "circle",
           "circle",
           "circle",
           "circle",
@@ -49200,6 +49908,7 @@
             "#8D6E63",
             "#8D6E63",
             "#8D6E63",
+            "#8D6E63",
             "#8D6E63"
           ],
           "width": [
@@ -49254,6 +49963,7 @@
             1,
             1,
             1,
+            0,
             0,
             0,
             0,
@@ -49318,9 +50028,11 @@
         "Wien",
         "Wien",
         "Wien",
+        "Wien",
         "Wien"
       ],
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -49458,6 +50170,7 @@
           "#8D6E63",
           "#8D6E63",
           "#8D6E63",
+          "#8D6E63",
           "#8D6E63"
         ],
         "size": [
@@ -49515,11 +50228,13 @@
           6,
           6,
           6,
+          6,
           6
         ],
         "symbol": "circle",
         "line": {
           "color": [
+            "#8D6E63",
             "#8D6E63",
             "#8D6E63",
             "#8D6E63",
@@ -49649,7 +50364,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         0,
@@ -49706,9 +50422,11 @@
         2.2222222222222223,
         12,
         12.631578947368421,
-        16
+        16,
+        40
       ],
       "base": [
+        240,
         240,
         240,
         240,
@@ -49827,6 +50545,7 @@
         "text",
         "text",
         "text",
+        "text",
         "text"
       ],
       "text": [
@@ -49884,9 +50603,11 @@
         "Influenza in 6% Proben nachgewiesen (1/18) - 09.11.2026",
         "Influenza in 30% Proben nachgewiesen (6/20) - 16.11.2026",
         "Influenza in 32% Proben nachgewiesen (6/19) - 23.11.2026",
-        "Influenza in 40% Proben nachgewiesen (8/20) - 30.11.2026"
+        "Influenza in 40% Proben nachgewiesen (8/20) - 30.11.2026",
+        "Influenza in 100% Proben nachgewiesen (17/17) - 07.12.2026"
       ],
       "textposition": [
+        "none",
         "none",
         "none",
         "none",
@@ -49999,9 +50720,11 @@
         2,
         2,
         2,
+        2,
         2
       ],
       "width": [
+        345600000,
         345600000,
         345600000,
         345600000,
@@ -50125,7 +50848,8 @@
         "2026-11-09",
         "2026-11-16",
         "2026-11-23",
-        "2026-11-30"
+        "2026-11-30",
+        "2026-12-07"
       ],
       "y": [
         40,
@@ -50182,7 +50906,8 @@
         37.77777777777778,
         28,
         27.36842105263158,
-        24
+        24,
+        0
       ],
       "base": [
         240,
@@ -50239,7 +50964,8 @@
         242.22222222222223,
         252,
         252.6315789473684,
-        256
+        256,
+        280
       ],
       "name": "Negative",
       "marker": {
@@ -50249,6 +50975,7 @@
         }
       },
       "hoverinfo": [
+        "text",
         "text",
         "text",
         "text",
@@ -50360,9 +51087,11 @@
         "Influenza in 94% Proben NICHT nachgewiesen (17/18) - 09.11.2026",
         "Influenza in 70% Proben NICHT nachgewiesen (14/20) - 16.11.2026",
         "Influenza in 68% Proben NICHT nachgewiesen (13/19) - 23.11.2026",
-        "Influenza in 60% Proben NICHT nachgewiesen (12/20) - 30.11.2026"
+        "Influenza in 60% Proben NICHT nachgewiesen (12/20) - 30.11.2026",
+        "Influenza in 0% Proben NICHT nachgewiesen (0/17) - 07.12.2026"
       ],
       "textposition": [
+        "none",
         "none",
         "none",
         "none",
@@ -50475,9 +51204,11 @@
         -2,
         -2,
         -2,
+        -2,
         -2
       ],
       "width": [
+        345600000,
         345600000,
         345600000,
         345600000,

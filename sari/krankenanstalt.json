@@ -13,8 +13,8 @@
     "SONSTIGE",
     "AUFNAHMEN"
   ],
-  "row_count": 3348,
-  "latest_week": "2026-11-23",
+  "row_count": 3366,
+  "latest_week": "2026-11-30",
   "data": [
     {
       "KW": "19. KW 2023",
@@ -29459,9 +29459,9 @@
       "COVID": 68,
       "INFLUENZA": 114,
       "RSV": 9,
-      "PNEUMOKOKKEN": 3,
+      "PNEUMOKOKKEN": 4,
       "SONSTIGE": 194,
-      "AUFNAHMEN": 351,
+      "AUFNAHMEN": 352,
       "date": "2025-12-15"
     },
     {
@@ -33924,8 +33924,8 @@
       "INFLUENZA": 0,
       "RSV": 2,
       "PNEUMOKOKKEN": 4,
-      "SONSTIGE": 202,
-      "AUFNAHMEN": 212,
+      "SONSTIGE": 203,
+      "AUFNAHMEN": 213,
       "date": "2026-05-04"
     },
     {
@@ -34116,8 +34116,8 @@
       "INFLUENZA": 1,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 37,
-      "AUFNAHMEN": 39,
+      "SONSTIGE": 39,
+      "AUFNAHMEN": 41,
       "date": "2026-05-11"
     },
     {
@@ -34140,8 +34140,8 @@
       "INFLUENZA": 3,
       "RSV": 0,
       "PNEUMOKOKKEN": 3,
-      "SONSTIGE": 183,
-      "AUFNAHMEN": 188,
+      "SONSTIGE": 182,
+      "AUFNAHMEN": 187,
       "date": "2026-05-11"
     },
     {
@@ -34332,8 +34332,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 37,
-      "AUFNAHMEN": 37,
+      "SONSTIGE": 36,
+      "AUFNAHMEN": 36,
       "date": "2026-05-18"
     },
     {
@@ -34788,8 +34788,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 4,
-      "SONSTIGE": 128,
-      "AUFNAHMEN": 132,
+      "SONSTIGE": 129,
+      "AUFNAHMEN": 133,
       "date": "2026-06-01"
     },
     {
@@ -35004,8 +35004,8 @@
       "INFLUENZA": 1,
       "RSV": 1,
       "PNEUMOKOKKEN": 5,
-      "SONSTIGE": 153,
-      "AUFNAHMEN": 159,
+      "SONSTIGE": 152,
+      "AUFNAHMEN": 158,
       "date": "2026-06-08"
     },
     {
@@ -35484,8 +35484,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 62,
-      "AUFNAHMEN": 64,
+      "SONSTIGE": 63,
+      "AUFNAHMEN": 65,
       "date": "2026-06-29"
     },
     {
@@ -36512,12 +36512,12 @@
       "KW": "31. KW 2026",
       "BUNDESLAND": "W",
       "STATION": "N",
-      "COVID": 5,
+      "COVID": 6,
       "INFLUENZA": 1,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
       "SONSTIGE": 136,
-      "AUFNAHMEN": 142,
+      "AUFNAHMEN": 143,
       "date": "2026-07-27"
     },
     {
@@ -37380,8 +37380,8 @@
       "INFLUENZA": 2,
       "RSV": 0,
       "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 133,
-      "AUFNAHMEN": 138,
+      "SONSTIGE": 134,
+      "AUFNAHMEN": 139,
       "date": "2026-08-24"
     },
     {
@@ -37596,8 +37596,8 @@
       "INFLUENZA": 2,
       "RSV": 0,
       "PNEUMOKOKKEN": 4,
-      "SONSTIGE": 141,
-      "AUFNAHMEN": 152,
+      "SONSTIGE": 142,
+      "AUFNAHMEN": 153,
       "date": "2026-08-31"
     },
     {
@@ -37812,8 +37812,8 @@
       "INFLUENZA": 3,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 132,
-      "AUFNAHMEN": 139,
+      "SONSTIGE": 134,
+      "AUFNAHMEN": 141,
       "date": "2026-09-07"
     },
     {
@@ -38028,8 +38028,8 @@
       "INFLUENZA": 6,
       "RSV": 0,
       "PNEUMOKOKKEN": 3,
-      "SONSTIGE": 171,
-      "AUFNAHMEN": 180,
+      "SONSTIGE": 172,
+      "AUFNAHMEN": 181,
       "date": "2026-09-14"
     },
     {
@@ -38088,8 +38088,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 4,
-      "AUFNAHMEN": 4,
+      "SONSTIGE": 5,
+      "AUFNAHMEN": 5,
       "date": "2026-09-21"
     },
     {
@@ -38100,8 +38100,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 117,
-      "AUFNAHMEN": 121,
+      "SONSTIGE": 118,
+      "AUFNAHMEN": 122,
       "date": "2026-09-21"
     },
     {
@@ -38124,8 +38124,8 @@
       "INFLUENZA": 3,
       "RSV": 0,
       "PNEUMOKOKKEN": 7,
-      "SONSTIGE": 142,
-      "AUFNAHMEN": 156,
+      "SONSTIGE": 144,
+      "AUFNAHMEN": 158,
       "date": "2026-09-21"
     },
     {
@@ -38184,8 +38184,8 @@
       "INFLUENZA": 1,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 7,
-      "AUFNAHMEN": 8,
+      "SONSTIGE": 8,
+      "AUFNAHMEN": 9,
       "date": "2026-09-21"
     },
     {
@@ -38316,8 +38316,8 @@
       "INFLUENZA": 2,
       "RSV": 0,
       "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 152,
-      "AUFNAHMEN": 158,
+      "SONSTIGE": 153,
+      "AUFNAHMEN": 159,
       "date": "2026-09-28"
     },
     {
@@ -38448,20 +38448,20 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 19,
-      "AUFNAHMEN": 20,
+      "SONSTIGE": 18,
+      "AUFNAHMEN": 19,
       "date": "2026-09-28"
     },
     {
       "KW": "40. KW 2026",
       "BUNDESLAND": "W",
       "STATION": "N",
-      "COVID": 20,
+      "COVID": 21,
       "INFLUENZA": 13,
       "RSV": 0,
       "PNEUMOKOKKEN": 3,
-      "SONSTIGE": 174,
-      "AUFNAHMEN": 201,
+      "SONSTIGE": 176,
+      "AUFNAHMEN": 203,
       "date": "2026-09-28"
     },
     {
@@ -38544,8 +38544,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 6,
-      "AUFNAHMEN": 8,
+      "SONSTIGE": 8,
+      "AUFNAHMEN": 10,
       "date": "2026-10-05"
     },
     {
@@ -38556,8 +38556,8 @@
       "INFLUENZA": 2,
       "RSV": 0,
       "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 136,
-      "AUFNAHMEN": 142,
+      "SONSTIGE": 137,
+      "AUFNAHMEN": 143,
       "date": "2026-10-05"
     },
     {
@@ -38568,8 +38568,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 3,
-      "AUFNAHMEN": 3,
+      "SONSTIGE": 4,
+      "AUFNAHMEN": 4,
       "date": "2026-10-05"
     },
     {
@@ -38592,8 +38592,8 @@
       "INFLUENZA": 1,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 9,
-      "AUFNAHMEN": 10,
+      "SONSTIGE": 10,
+      "AUFNAHMEN": 11,
       "date": "2026-10-05"
     },
     {
@@ -38628,8 +38628,8 @@
       "INFLUENZA": 1,
       "RSV": 1,
       "PNEUMOKOKKEN": 3,
-      "SONSTIGE": 98,
-      "AUFNAHMEN": 108,
+      "SONSTIGE": 99,
+      "AUFNAHMEN": 109,
       "date": "2026-10-05"
     },
     {
@@ -38652,8 +38652,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 44,
-      "AUFNAHMEN": 46,
+      "SONSTIGE": 45,
+      "AUFNAHMEN": 47,
       "date": "2026-10-05"
     },
     {
@@ -38676,8 +38676,8 @@
       "INFLUENZA": 9,
       "RSV": 0,
       "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 189,
-      "AUFNAHMEN": 219,
+      "SONSTIGE": 191,
+      "AUFNAHMEN": 221,
       "date": "2026-10-05"
     },
     {
@@ -38712,8 +38712,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 6,
-      "AUFNAHMEN": 7,
+      "SONSTIGE": 7,
+      "AUFNAHMEN": 8,
       "date": "2026-10-12"
     },
     {
@@ -38724,8 +38724,8 @@
       "INFLUENZA": 3,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 89,
-      "AUFNAHMEN": 94,
+      "SONSTIGE": 90,
+      "AUFNAHMEN": 95,
       "date": "2026-10-12"
     },
     {
@@ -38748,8 +38748,8 @@
       "INFLUENZA": 1,
       "RSV": 0,
       "PNEUMOKOKKEN": 3,
-      "SONSTIGE": 143,
-      "AUFNAHMEN": 153,
+      "SONSTIGE": 145,
+      "AUFNAHMEN": 155,
       "date": "2026-10-12"
     },
     {
@@ -38844,8 +38844,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 79,
-      "AUFNAHMEN": 83,
+      "SONSTIGE": 81,
+      "AUFNAHMEN": 85,
       "date": "2026-10-12"
     },
     {
@@ -38868,8 +38868,8 @@
       "INFLUENZA": 1,
       "RSV": 1,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 40,
-      "AUFNAHMEN": 42,
+      "SONSTIGE": 41,
+      "AUFNAHMEN": 43,
       "date": "2026-10-12"
     },
     {
@@ -38889,11 +38889,11 @@
       "BUNDESLAND": "W",
       "STATION": "N",
       "COVID": 24,
-      "INFLUENZA": 6,
+      "INFLUENZA": 7,
       "RSV": 2,
       "PNEUMOKOKKEN": 4,
       "SONSTIGE": 168,
-      "AUFNAHMEN": 195,
+      "AUFNAHMEN": 196,
       "date": "2026-10-12"
     },
     {
@@ -38964,8 +38964,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 5,
-      "SONSTIGE": 124,
-      "AUFNAHMEN": 138,
+      "SONSTIGE": 129,
+      "AUFNAHMEN": 143,
       "date": "2026-10-19"
     },
     {
@@ -38973,11 +38973,11 @@
       "BUNDESLAND": "OÖ",
       "STATION": "I",
       "COVID": 0,
-      "INFLUENZA": 1,
+      "INFLUENZA": 2,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
       "SONSTIGE": 6,
-      "AUFNAHMEN": 7,
+      "AUFNAHMEN": 8,
       "date": "2026-10-19"
     },
     {
@@ -39036,8 +39036,8 @@
       "INFLUENZA": 1,
       "RSV": 0,
       "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 121,
-      "AUFNAHMEN": 132,
+      "SONSTIGE": 122,
+      "AUFNAHMEN": 133,
       "date": "2026-10-19"
     },
     {
@@ -39084,8 +39084,8 @@
       "INFLUENZA": 1,
       "RSV": 0,
       "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 39,
-      "AUFNAHMEN": 45,
+      "SONSTIGE": 40,
+      "AUFNAHMEN": 46,
       "date": "2026-10-19"
     },
     {
@@ -39104,12 +39104,12 @@
       "KW": "43. KW 2026",
       "BUNDESLAND": "W",
       "STATION": "N",
-      "COVID": 24,
+      "COVID": 25,
       "INFLUENZA": 3,
       "RSV": 0,
       "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 173,
-      "AUFNAHMEN": 195,
+      "SONSTIGE": 174,
+      "AUFNAHMEN": 197,
       "date": "2026-10-19"
     },
     {
@@ -39144,20 +39144,20 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 0,
-      "AUFNAHMEN": 0,
+      "SONSTIGE": 1,
+      "AUFNAHMEN": 1,
       "date": "2026-10-26"
     },
     {
       "KW": "44. KW 2026",
       "BUNDESLAND": "KTN",
       "STATION": "N",
-      "COVID": 4,
+      "COVID": 5,
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
       "SONSTIGE": 74,
-      "AUFNAHMEN": 78,
+      "AUFNAHMEN": 79,
       "date": "2026-10-26"
     },
     {
@@ -39204,8 +39204,8 @@
       "INFLUENZA": 5,
       "RSV": 0,
       "PNEUMOKOKKEN": 6,
-      "SONSTIGE": 144,
-      "AUFNAHMEN": 160,
+      "SONSTIGE": 149,
+      "AUFNAHMEN": 165,
       "date": "2026-10-26"
     },
     {
@@ -39228,8 +39228,8 @@
       "INFLUENZA": 1,
       "RSV": 0,
       "PNEUMOKOKKEN": 3,
-      "SONSTIGE": 42,
-      "AUFNAHMEN": 49,
+      "SONSTIGE": 43,
+      "AUFNAHMEN": 50,
       "date": "2026-10-26"
     },
     {
@@ -39248,12 +39248,12 @@
       "KW": "44. KW 2026",
       "BUNDESLAND": "ST",
       "STATION": "N",
-      "COVID": 15,
+      "COVID": 16,
       "INFLUENZA": 4,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
       "SONSTIGE": 126,
-      "AUFNAHMEN": 142,
+      "AUFNAHMEN": 143,
       "date": "2026-10-26"
     },
     {
@@ -39272,12 +39272,12 @@
       "KW": "44. KW 2026",
       "BUNDESLAND": "T",
       "STATION": "N",
-      "COVID": 4,
-      "INFLUENZA": 5,
+      "COVID": 5,
+      "INFLUENZA": 7,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 94,
-      "AUFNAHMEN": 102,
+      "SONSTIGE": 95,
+      "AUFNAHMEN": 106,
       "date": "2026-10-26"
     },
     {
@@ -39300,8 +39300,8 @@
       "INFLUENZA": 1,
       "RSV": 1,
       "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 38,
-      "AUFNAHMEN": 45,
+      "SONSTIGE": 39,
+      "AUFNAHMEN": 46,
       "date": "2026-10-26"
     },
     {
@@ -39320,12 +39320,12 @@
       "KW": "44. KW 2026",
       "BUNDESLAND": "W",
       "STATION": "N",
-      "COVID": 24,
-      "INFLUENZA": 3,
+      "COVID": 26,
+      "INFLUENZA": 4,
       "RSV": 0,
       "PNEUMOKOKKEN": 5,
-      "SONSTIGE": 172,
-      "AUFNAHMEN": 200,
+      "SONSTIGE": 174,
+      "AUFNAHMEN": 205,
       "date": "2026-10-26"
     },
     {
@@ -39336,8 +39336,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 2,
-      "AUFNAHMEN": 2,
+      "SONSTIGE": 3,
+      "AUFNAHMEN": 3,
       "date": "2026-11-02"
     },
     {
@@ -39368,12 +39368,12 @@
       "KW": "45. KW 2026",
       "BUNDESLAND": "KTN",
       "STATION": "N",
-      "COVID": 4,
+      "COVID": 5,
       "INFLUENZA": 3,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 72,
-      "AUFNAHMEN": 79,
+      "SONSTIGE": 74,
+      "AUFNAHMEN": 82,
       "date": "2026-11-02"
     },
     {
@@ -39384,8 +39384,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 5,
-      "AUFNAHMEN": 5,
+      "SONSTIGE": 6,
+      "AUFNAHMEN": 6,
       "date": "2026-11-02"
     },
     {
@@ -39396,8 +39396,8 @@
       "INFLUENZA": 3,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 116,
-      "AUFNAHMEN": 125,
+      "SONSTIGE": 128,
+      "AUFNAHMEN": 137,
       "date": "2026-11-02"
     },
     {
@@ -39408,20 +39408,20 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 12,
-      "AUFNAHMEN": 13,
+      "SONSTIGE": 16,
+      "AUFNAHMEN": 17,
       "date": "2026-11-02"
     },
     {
       "KW": "45. KW 2026",
       "BUNDESLAND": "OÖ",
       "STATION": "N",
-      "COVID": 14,
+      "COVID": 15,
       "INFLUENZA": 8,
       "RSV": 0,
-      "PNEUMOKOKKEN": 1,
+      "PNEUMOKOKKEN": 2,
       "SONSTIGE": 140,
-      "AUFNAHMEN": 162,
+      "AUFNAHMEN": 163,
       "date": "2026-11-02"
     },
     {
@@ -39440,12 +39440,12 @@
       "KW": "45. KW 2026",
       "BUNDESLAND": "SBG",
       "STATION": "N",
-      "COVID": 4,
+      "COVID": 5,
       "INFLUENZA": 1,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
       "SONSTIGE": 41,
-      "AUFNAHMEN": 47,
+      "AUFNAHMEN": 48,
       "date": "2026-11-02"
     },
     {
@@ -39468,8 +39468,8 @@
       "INFLUENZA": 3,
       "RSV": 0,
       "PNEUMOKOKKEN": 3,
-      "SONSTIGE": 141,
-      "AUFNAHMEN": 156,
+      "SONSTIGE": 143,
+      "AUFNAHMEN": 158,
       "date": "2026-11-02"
     },
     {
@@ -39492,8 +39492,8 @@
       "INFLUENZA": 6,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 74,
-      "AUFNAHMEN": 90,
+      "SONSTIGE": 75,
+      "AUFNAHMEN": 91,
       "date": "2026-11-02"
     },
     {
@@ -39504,8 +39504,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 3,
-      "AUFNAHMEN": 4,
+      "SONSTIGE": 4,
+      "AUFNAHMEN": 5,
       "date": "2026-11-02"
     },
     {
@@ -39516,8 +39516,8 @@
       "INFLUENZA": 0,
       "RSV": 1,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 35,
-      "AUFNAHMEN": 40,
+      "SONSTIGE": 36,
+      "AUFNAHMEN": 41,
       "date": "2026-11-02"
     },
     {
@@ -39536,12 +39536,12 @@
       "KW": "45. KW 2026",
       "BUNDESLAND": "W",
       "STATION": "N",
-      "COVID": 34,
+      "COVID": 35,
       "INFLUENZA": 10,
       "RSV": 0,
-      "PNEUMOKOKKEN": 3,
-      "SONSTIGE": 158,
-      "AUFNAHMEN": 198,
+      "PNEUMOKOKKEN": 4,
+      "SONSTIGE": 167,
+      "AUFNAHMEN": 208,
       "date": "2026-11-02"
     },
     {
@@ -39563,9 +39563,9 @@
       "COVID": 3,
       "INFLUENZA": 1,
       "RSV": 0,
-      "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 34,
-      "AUFNAHMEN": 36,
+      "PNEUMOKOKKEN": 1,
+      "SONSTIGE": 36,
+      "AUFNAHMEN": 39,
       "date": "2026-11-09"
     },
     {
@@ -39584,12 +39584,12 @@
       "KW": "46. KW 2026",
       "BUNDESLAND": "KTN",
       "STATION": "N",
-      "COVID": 3,
-      "INFLUENZA": 2,
+      "COVID": 4,
+      "INFLUENZA": 3,
       "RSV": 0,
       "PNEUMOKOKKEN": 3,
-      "SONSTIGE": 54,
-      "AUFNAHMEN": 61,
+      "SONSTIGE": 56,
+      "AUFNAHMEN": 65,
       "date": "2026-11-09"
     },
     {
@@ -39600,20 +39600,20 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 3,
-      "AUFNAHMEN": 3,
+      "SONSTIGE": 4,
+      "AUFNAHMEN": 4,
       "date": "2026-11-09"
     },
     {
       "KW": "46. KW 2026",
       "BUNDESLAND": "NÖ",
       "STATION": "N",
-      "COVID": 17,
-      "INFLUENZA": 6,
+      "COVID": 21,
+      "INFLUENZA": 7,
       "RSV": 1,
       "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 119,
-      "AUFNAHMEN": 141,
+      "SONSTIGE": 128,
+      "AUFNAHMEN": 153,
       "date": "2026-11-09"
     },
     {
@@ -39632,12 +39632,12 @@
       "KW": "46. KW 2026",
       "BUNDESLAND": "OÖ",
       "STATION": "N",
-      "COVID": 10,
-      "INFLUENZA": 6,
+      "COVID": 13,
+      "INFLUENZA": 7,
       "RSV": 0,
-      "PNEUMOKOKKEN": 3,
-      "SONSTIGE": 107,
-      "AUFNAHMEN": 123,
+      "PNEUMOKOKKEN": 4,
+      "SONSTIGE": 121,
+      "AUFNAHMEN": 142,
       "date": "2026-11-09"
     },
     {
@@ -39683,9 +39683,9 @@
       "COVID": 9,
       "INFLUENZA": 2,
       "RSV": 0,
-      "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 138,
-      "AUFNAHMEN": 149,
+      "PNEUMOKOKKEN": 2,
+      "SONSTIGE": 145,
+      "AUFNAHMEN": 157,
       "date": "2026-11-09"
     },
     {
@@ -39696,8 +39696,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 1,
-      "AUFNAHMEN": 1,
+      "SONSTIGE": 4,
+      "AUFNAHMEN": 4,
       "date": "2026-11-09"
     },
     {
@@ -39708,8 +39708,8 @@
       "INFLUENZA": 5,
       "RSV": 1,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 82,
-      "AUFNAHMEN": 96,
+      "SONSTIGE": 89,
+      "AUFNAHMEN": 103,
       "date": "2026-11-09"
     },
     {
@@ -39732,8 +39732,8 @@
       "INFLUENZA": 1,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 30,
-      "AUFNAHMEN": 35,
+      "SONSTIGE": 33,
+      "AUFNAHMEN": 38,
       "date": "2026-11-09"
     },
     {
@@ -39744,20 +39744,20 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 6,
-      "AUFNAHMEN": 7,
+      "SONSTIGE": 7,
+      "AUFNAHMEN": 8,
       "date": "2026-11-09"
     },
     {
       "KW": "46. KW 2026",
       "BUNDESLAND": "W",
       "STATION": "N",
-      "COVID": 28,
+      "COVID": 31,
       "INFLUENZA": 18,
       "RSV": 0,
       "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 172,
-      "AUFNAHMEN": 214,
+      "SONSTIGE": 184,
+      "AUFNAHMEN": 228,
       "date": "2026-11-09"
     },
     {
@@ -39768,8 +39768,8 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 2,
-      "AUFNAHMEN": 2,
+      "SONSTIGE": 3,
+      "AUFNAHMEN": 3,
       "date": "2026-11-16"
     },
     {
@@ -39780,8 +39780,8 @@
       "INFLUENZA": 2,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 23,
-      "AUFNAHMEN": 28,
+      "SONSTIGE": 27,
+      "AUFNAHMEN": 32,
       "date": "2026-11-16"
     },
     {
@@ -39800,12 +39800,12 @@
       "KW": "47. KW 2026",
       "BUNDESLAND": "KTN",
       "STATION": "N",
-      "COVID": 5,
-      "INFLUENZA": 4,
+      "COVID": 8,
+      "INFLUENZA": 6,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 48,
-      "AUFNAHMEN": 55,
+      "SONSTIGE": 61,
+      "AUFNAHMEN": 73,
       "date": "2026-11-16"
     },
     {
@@ -39816,20 +39816,20 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 8,
-      "AUFNAHMEN": 9,
+      "SONSTIGE": 7,
+      "AUFNAHMEN": 8,
       "date": "2026-11-16"
     },
     {
       "KW": "47. KW 2026",
       "BUNDESLAND": "NÖ",
       "STATION": "N",
-      "COVID": 15,
-      "INFLUENZA": 7,
+      "COVID": 19,
+      "INFLUENZA": 8,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 99,
-      "AUFNAHMEN": 121,
+      "SONSTIGE": 108,
+      "AUFNAHMEN": 134,
       "date": "2026-11-16"
     },
     {
@@ -39840,20 +39840,20 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 1,
-      "AUFNAHMEN": 2,
+      "SONSTIGE": 3,
+      "AUFNAHMEN": 4,
       "date": "2026-11-16"
     },
     {
       "KW": "47. KW 2026",
       "BUNDESLAND": "OÖ",
       "STATION": "N",
-      "COVID": 15,
-      "INFLUENZA": 5,
+      "COVID": 19,
+      "INFLUENZA": 8,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 96,
-      "AUFNAHMEN": 114,
+      "SONSTIGE": 124,
+      "AUFNAHMEN": 149,
       "date": "2026-11-16"
     },
     {
@@ -39873,11 +39873,11 @@
       "BUNDESLAND": "SBG",
       "STATION": "N",
       "COVID": 7,
-      "INFLUENZA": 3,
+      "INFLUENZA": 4,
       "RSV": 0,
-      "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 32,
-      "AUFNAHMEN": 42,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 33,
+      "AUFNAHMEN": 43,
       "date": "2026-11-16"
     },
     {
@@ -39888,44 +39888,44 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 3,
+      "SONSTIGE": 5,
+      "AUFNAHMEN": 5,
+      "date": "2026-11-16"
+    },
+    {
+      "KW": "47. KW 2026",
+      "BUNDESLAND": "ST",
+      "STATION": "N",
+      "COVID": 11,
+      "INFLUENZA": 5,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 1,
+      "SONSTIGE": 125,
+      "AUFNAHMEN": 141,
+      "date": "2026-11-16"
+    },
+    {
+      "KW": "47. KW 2026",
+      "BUNDESLAND": "T",
+      "STATION": "I",
+      "COVID": 1,
+      "INFLUENZA": 0,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 2,
       "AUFNAHMEN": 3,
       "date": "2026-11-16"
     },
     {
       "KW": "47. KW 2026",
-      "BUNDESLAND": "ST",
-      "STATION": "N",
-      "COVID": 10,
-      "INFLUENZA": 5,
-      "RSV": 0,
-      "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 113,
-      "AUFNAHMEN": 128,
-      "date": "2026-11-16"
-    },
-    {
-      "KW": "47. KW 2026",
-      "BUNDESLAND": "T",
-      "STATION": "I",
-      "COVID": 0,
-      "INFLUENZA": 0,
-      "RSV": 0,
-      "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 0,
-      "AUFNAHMEN": 0,
-      "date": "2026-11-16"
-    },
-    {
-      "KW": "47. KW 2026",
       "BUNDESLAND": "T",
       "STATION": "N",
-      "COVID": 5,
+      "COVID": 9,
       "INFLUENZA": 4,
       "RSV": 1,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 63,
-      "AUFNAHMEN": 73,
+      "SONSTIGE": 75,
+      "AUFNAHMEN": 89,
       "date": "2026-11-16"
     },
     {
@@ -39948,32 +39948,32 @@
       "INFLUENZA": 1,
       "RSV": 0,
       "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 28,
-      "AUFNAHMEN": 35,
+      "SONSTIGE": 30,
+      "AUFNAHMEN": 37,
       "date": "2026-11-16"
     },
     {
       "KW": "47. KW 2026",
       "BUNDESLAND": "W",
       "STATION": "I",
-      "COVID": 0,
+      "COVID": 1,
       "INFLUENZA": 2,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 6,
-      "AUFNAHMEN": 8,
+      "SONSTIGE": 11,
+      "AUFNAHMEN": 13,
       "date": "2026-11-16"
     },
     {
       "KW": "47. KW 2026",
       "BUNDESLAND": "W",
       "STATION": "N",
-      "COVID": 18,
-      "INFLUENZA": 19,
+      "COVID": 24,
+      "INFLUENZA": 21,
       "RSV": 0,
-      "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 146,
-      "AUFNAHMEN": 181,
+      "PNEUMOKOKKEN": 3,
+      "SONSTIGE": 167,
+      "AUFNAHMEN": 208,
       "date": "2026-11-16"
     },
     {
@@ -39992,12 +39992,12 @@
       "KW": "48. KW 2026",
       "BUNDESLAND": "BGL",
       "STATION": "N",
-      "COVID": 2,
-      "INFLUENZA": 3,
+      "COVID": 3,
+      "INFLUENZA": 4,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 15,
-      "AUFNAHMEN": 20,
+      "SONSTIGE": 22,
+      "AUFNAHMEN": 29,
       "date": "2026-11-23"
     },
     {
@@ -40016,12 +40016,12 @@
       "KW": "48. KW 2026",
       "BUNDESLAND": "KTN",
       "STATION": "N",
-      "COVID": 2,
-      "INFLUENZA": 0,
+      "COVID": 13,
+      "INFLUENZA": 1,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 32,
-      "AUFNAHMEN": 34,
+      "SONSTIGE": 76,
+      "AUFNAHMEN": 90,
       "date": "2026-11-23"
     },
     {
@@ -40029,23 +40029,23 @@
       "BUNDESLAND": "NÖ",
       "STATION": "I",
       "COVID": 1,
-      "INFLUENZA": 2,
+      "INFLUENZA": 3,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 1,
-      "AUFNAHMEN": 4,
+      "SONSTIGE": 8,
+      "AUFNAHMEN": 12,
       "date": "2026-11-23"
     },
     {
       "KW": "48. KW 2026",
       "BUNDESLAND": "NÖ",
       "STATION": "N",
-      "COVID": 17,
-      "INFLUENZA": 4,
+      "COVID": 27,
+      "INFLUENZA": 11,
       "RSV": 0,
-      "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 59,
-      "AUFNAHMEN": 80,
+      "PNEUMOKOKKEN": 1,
+      "SONSTIGE": 94,
+      "AUFNAHMEN": 130,
       "date": "2026-11-23"
     },
     {
@@ -40056,24 +40056,240 @@
       "INFLUENZA": 0,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 2,
-      "AUFNAHMEN": 2,
+      "SONSTIGE": 7,
+      "AUFNAHMEN": 7,
       "date": "2026-11-23"
     },
     {
       "KW": "48. KW 2026",
       "BUNDESLAND": "OÖ",
       "STATION": "N",
-      "COVID": 17,
-      "INFLUENZA": 3,
-      "RSV": 0,
-      "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 50,
-      "AUFNAHMEN": 69,
+      "COVID": 32,
+      "INFLUENZA": 8,
+      "RSV": 1,
+      "PNEUMOKOKKEN": 1,
+      "SONSTIGE": 89,
+      "AUFNAHMEN": 128,
       "date": "2026-11-23"
     },
     {
       "KW": "48. KW 2026",
+      "BUNDESLAND": "SBG",
+      "STATION": "I",
+      "COVID": 0,
+      "INFLUENZA": 1,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 1,
+      "SONSTIGE": 3,
+      "AUFNAHMEN": 4,
+      "date": "2026-11-23"
+    },
+    {
+      "KW": "48. KW 2026",
+      "BUNDESLAND": "SBG",
+      "STATION": "N",
+      "COVID": 6,
+      "INFLUENZA": 5,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 34,
+      "AUFNAHMEN": 44,
+      "date": "2026-11-23"
+    },
+    {
+      "KW": "48. KW 2026",
+      "BUNDESLAND": "ST",
+      "STATION": "I",
+      "COVID": 0,
+      "INFLUENZA": 0,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 2,
+      "SONSTIGE": 6,
+      "AUFNAHMEN": 8,
+      "date": "2026-11-23"
+    },
+    {
+      "KW": "48. KW 2026",
+      "BUNDESLAND": "ST",
+      "STATION": "N",
+      "COVID": 23,
+      "INFLUENZA": 9,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 1,
+      "SONSTIGE": 125,
+      "AUFNAHMEN": 158,
+      "date": "2026-11-23"
+    },
+    {
+      "KW": "48. KW 2026",
+      "BUNDESLAND": "T",
+      "STATION": "I",
+      "COVID": 0,
+      "INFLUENZA": 0,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 1,
+      "SONSTIGE": 3,
+      "AUFNAHMEN": 4,
+      "date": "2026-11-23"
+    },
+    {
+      "KW": "48. KW 2026",
+      "BUNDESLAND": "T",
+      "STATION": "N",
+      "COVID": 19,
+      "INFLUENZA": 4,
+      "RSV": 1,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 68,
+      "AUFNAHMEN": 90,
+      "date": "2026-11-23"
+    },
+    {
+      "KW": "48. KW 2026",
+      "BUNDESLAND": "V",
+      "STATION": "I",
+      "COVID": 0,
+      "INFLUENZA": 0,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 1,
+      "AUFNAHMEN": 1,
+      "date": "2026-11-23"
+    },
+    {
+      "KW": "48. KW 2026",
+      "BUNDESLAND": "V",
+      "STATION": "N",
+      "COVID": 5,
+      "INFLUENZA": 3,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 1,
+      "SONSTIGE": 29,
+      "AUFNAHMEN": 38,
+      "date": "2026-11-23"
+    },
+    {
+      "KW": "48. KW 2026",
+      "BUNDESLAND": "W",
+      "STATION": "I",
+      "COVID": 2,
+      "INFLUENZA": 1,
+      "RSV": 1,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 8,
+      "AUFNAHMEN": 11,
+      "date": "2026-11-23"
+    },
+    {
+      "KW": "48. KW 2026",
+      "BUNDESLAND": "W",
+      "STATION": "N",
+      "COVID": 32,
+      "INFLUENZA": 31,
+      "RSV": 2,
+      "PNEUMOKOKKEN": 4,
+      "SONSTIGE": 135,
+      "AUFNAHMEN": 195,
+      "date": "2026-11-23"
+    },
+    {
+      "KW": "49. KW 2026",
+      "BUNDESLAND": "BGL",
+      "STATION": "I",
+      "COVID": 0,
+      "INFLUENZA": 0,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 1,
+      "AUFNAHMEN": 1,
+      "date": "2026-11-30"
+    },
+    {
+      "KW": "49. KW 2026",
+      "BUNDESLAND": "BGL",
+      "STATION": "N",
+      "COVID": 1,
+      "INFLUENZA": 3,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 13,
+      "AUFNAHMEN": 17,
+      "date": "2026-11-30"
+    },
+    {
+      "KW": "49. KW 2026",
+      "BUNDESLAND": "KTN",
+      "STATION": "I",
+      "COVID": 0,
+      "INFLUENZA": 0,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 0,
+      "AUFNAHMEN": 0,
+      "date": "2026-11-30"
+    },
+    {
+      "KW": "49. KW 2026",
+      "BUNDESLAND": "KTN",
+      "STATION": "N",
+      "COVID": 10,
+      "INFLUENZA": 2,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 31,
+      "AUFNAHMEN": 42,
+      "date": "2026-11-30"
+    },
+    {
+      "KW": "49. KW 2026",
+      "BUNDESLAND": "NÖ",
+      "STATION": "I",
+      "COVID": 0,
+      "INFLUENZA": 0,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 4,
+      "AUFNAHMEN": 4,
+      "date": "2026-11-30"
+    },
+    {
+      "KW": "49. KW 2026",
+      "BUNDESLAND": "NÖ",
+      "STATION": "N",
+      "COVID": 14,
+      "INFLUENZA": 10,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 72,
+      "AUFNAHMEN": 96,
+      "date": "2026-11-30"
+    },
+    {
+      "KW": "49. KW 2026",
+      "BUNDESLAND": "OÖ",
+      "STATION": "I",
+      "COVID": 1,
+      "INFLUENZA": 0,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 6,
+      "AUFNAHMEN": 7,
+      "date": "2026-11-30"
+    },
+    {
+      "KW": "49. KW 2026",
+      "BUNDESLAND": "OÖ",
+      "STATION": "N",
+      "COVID": 15,
+      "INFLUENZA": 12,
+      "RSV": 1,
+      "PNEUMOKOKKEN": 1,
+      "SONSTIGE": 60,
+      "AUFNAHMEN": 88,
+      "date": "2026-11-30"
+    },
+    {
+      "KW": "49. KW 2026",
       "BUNDESLAND": "SBG",
       "STATION": "I",
       "COVID": 0,
@@ -40082,115 +40298,115 @@
       "PNEUMOKOKKEN": 0,
       "SONSTIGE": 0,
       "AUFNAHMEN": 0,
-      "date": "2026-11-23"
+      "date": "2026-11-30"
     },
     {
-      "KW": "48. KW 2026",
+      "KW": "49. KW 2026",
       "BUNDESLAND": "SBG",
       "STATION": "N",
-      "COVID": 3,
-      "INFLUENZA": 3,
+      "COVID": 10,
+      "INFLUENZA": 4,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 24,
-      "AUFNAHMEN": 30,
-      "date": "2026-11-23"
+      "SONSTIGE": 29,
+      "AUFNAHMEN": 42,
+      "date": "2026-11-30"
     },
     {
-      "KW": "48. KW 2026",
+      "KW": "49. KW 2026",
       "BUNDESLAND": "ST",
       "STATION": "I",
       "COVID": 0,
-      "INFLUENZA": 0,
+      "INFLUENZA": 1,
       "RSV": 0,
-      "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 2,
-      "AUFNAHMEN": 4,
-      "date": "2026-11-23"
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 8,
+      "AUFNAHMEN": 9,
+      "date": "2026-11-30"
     },
     {
-      "KW": "48. KW 2026",
+      "KW": "49. KW 2026",
       "BUNDESLAND": "ST",
       "STATION": "N",
-      "COVID": 16,
-      "INFLUENZA": 5,
+      "COVID": 19,
+      "INFLUENZA": 7,
       "RSV": 0,
-      "PNEUMOKOKKEN": 1,
-      "SONSTIGE": 85,
-      "AUFNAHMEN": 107,
-      "date": "2026-11-23"
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 98,
+      "AUFNAHMEN": 123,
+      "date": "2026-11-30"
     },
     {
-      "KW": "48. KW 2026",
+      "KW": "49. KW 2026",
       "BUNDESLAND": "T",
       "STATION": "I",
       "COVID": 0,
       "INFLUENZA": 0,
       "RSV": 0,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 2,
+      "AUFNAHMEN": 2,
+      "date": "2026-11-30"
+    },
+    {
+      "KW": "49. KW 2026",
+      "BUNDESLAND": "T",
+      "STATION": "N",
+      "COVID": 13,
+      "INFLUENZA": 4,
+      "RSV": 0,
       "PNEUMOKOKKEN": 1,
+      "SONSTIGE": 41,
+      "AUFNAHMEN": 59,
+      "date": "2026-11-30"
+    },
+    {
+      "KW": "49. KW 2026",
+      "BUNDESLAND": "V",
+      "STATION": "I",
+      "COVID": 1,
+      "INFLUENZA": 0,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 0,
       "SONSTIGE": 1,
       "AUFNAHMEN": 2,
-      "date": "2026-11-23"
+      "date": "2026-11-30"
     },
     {
-      "KW": "48. KW 2026",
-      "BUNDESLAND": "T",
+      "KW": "49. KW 2026",
+      "BUNDESLAND": "V",
       "STATION": "N",
-      "COVID": 5,
+      "COVID": 3,
       "INFLUENZA": 2,
       "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 25,
-      "AUFNAHMEN": 32,
-      "date": "2026-11-23"
+      "SONSTIGE": 15,
+      "AUFNAHMEN": 19,
+      "date": "2026-11-30"
     },
     {
-      "KW": "48. KW 2026",
-      "BUNDESLAND": "V",
-      "STATION": "I",
-      "COVID": 0,
-      "INFLUENZA": 0,
-      "RSV": 0,
-      "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 2,
-      "AUFNAHMEN": 2,
-      "date": "2026-11-23"
-    },
-    {
-      "KW": "48. KW 2026",
-      "BUNDESLAND": "V",
-      "STATION": "N",
-      "COVID": 2,
-      "INFLUENZA": 2,
-      "RSV": 0,
-      "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 17,
-      "AUFNAHMEN": 21,
-      "date": "2026-11-23"
-    },
-    {
-      "KW": "48. KW 2026",
+      "KW": "49. KW 2026",
       "BUNDESLAND": "W",
       "STATION": "I",
       "COVID": 1,
-      "INFLUENZA": 1,
-      "RSV": 1,
+      "INFLUENZA": 2,
+      "RSV": 0,
       "PNEUMOKOKKEN": 0,
-      "SONSTIGE": 4,
-      "AUFNAHMEN": 6,
-      "date": "2026-11-23"
+      "SONSTIGE": 6,
+      "AUFNAHMEN": 8,
+      "date": "2026-11-30"
     },
     {
-      "KW": "48. KW 2026",
+      "KW": "49. KW 2026",
       "BUNDESLAND": "W",
       "STATION": "N",
-      "COVID": 12,
-      "INFLUENZA": 12,
-      "RSV": 1,
-      "PNEUMOKOKKEN": 2,
-      "SONSTIGE": 65,
-      "AUFNAHMEN": 91,
-      "date": "2026-11-23"
+      "COVID": 38,
+      "INFLUENZA": 46,
+      "RSV": 0,
+      "PNEUMOKOKKEN": 0,
+      "SONSTIGE": 73,
+      "AUFNAHMEN": 155,
+      "date": "2026-11-30"
     }
   ]
 }
