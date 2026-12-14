@@ -214,7 +214,7 @@ class Lengths(unittest.TestCase):
         c = ps.compose_texts(TODAY, WEEKS)
         self.assertEqual(c['candidate'], {'bluesky': 1, 'x': 1, 'instagram': 1})
         self.assertEqual(ps.bluesky_length(c['text']['bluesky']), 240)
-        self.assertEqual(ps.x_length(c['text']['x']), 250)
+        self.assertEqual(ps.x_length(c['text']['x']), 272)  # 250 plus the hashtag line
 
     def test_worst_case_drops_lines_never_cuts(self):
         self.assertEqual(len(WORST), 211)
@@ -492,10 +492,11 @@ class Ladder(unittest.TestCase):
                 self.assertEqual(self.pick(summary, sent, sari), expected)
 
     def test_x_rungs(self):
-        # The link weighs 23 instead of 13: X takes a lower rung wherever the Bluesky one weighs over 270
+        # The link weighs 23 instead of 13: X takes a lower rung wherever the Bluesky one weighs over 270.
+        # The rung is chosen without hashtags; where they fit, the weight is the rung's plus 22
         cases = [  # summary, sentinel, sari, (rung, weight)
-            (SHORT, SENT, SARI, (2, 246)), (SHORT, SENT_WORST, SARI_WORST, (2, 258)),
-            (TODAY, SENT, SARI, (3, 228)), (TODAY, SENT_WORST, SARI_WORST, (3, 231)),
+            (SHORT, SENT, SARI, (2, 268)), (SHORT, SENT_WORST, SARI_WORST, (2, 280)),
+            (TODAY, SENT, SARI, (3, 250)), (TODAY, SENT_WORST, SARI_WORST, (3, 253)),
             (TWO, SENT, SARI, (3, 271)), (TWO, SENT_WORST, SARI_WORST, (3, 274)),
             (WORST, SENT, SARI, (6, 269)), (WORST, SENT_WORST, SARI_WORST, (6, 269)),
         ]
@@ -503,7 +504,8 @@ class Ladder(unittest.TestCase):
             with self.subTest(summary=len(summary), worst=sent is SENT_WORST):
                 self.assertEqual(self.pick_x(summary, sent, sari), expected)
         self.assertEqual(ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['x'],
-                         f'{TODAY}\n\n{SENT_SHORT}\n\nQuellen: AGES, MedUni Wien, DVSV\nhttps://virenradar.at')
+                         f'{TODAY}\n\n{SENT_SHORT}\n\nQuellen: AGES, MedUni Wien, DVSV\n'
+                         f'{ps.X_HASHTAGS}\nhttps://virenradar.at')
 
     def test_x_is_bluesky_plus_ten(self):
         for summary in (SHORT, TODAY, TWO, WORST):
@@ -560,6 +562,60 @@ class Ladder(unittest.TestCase):
         self.assertEqual(ps.compose_texts(TODAY, WEEKS, SENT, SARI)['alt'], ps.compose_texts(TODAY, WEEKS)['alt'])
 
 
+class XHashtags(unittest.TestCase):
+    """X_HASHTAGS: once per X post, in text.x if it fits, else in the last reply, else nowhere."""
+    FIXTURES = [(summary, sent, sari) for summary in (SHORT, TODAY, TWO, WORST)
+                for sent, sari in ((SENT, SARI), (SENT_WORST, SARI_WORST), (None, SARI), (SENT, None), (None, None))]
+
+    def test_head_when_they_fit(self):
+        self.assertEqual(len(ps.X_HASHTAGS), 21)
+        c = ps.compose_texts(TODAY, WEEKS, SENT, SARI)
+        self.assertEqual(c['text']['x'], f'{TODAY}\n\n{SENT_SHORT}\n\nQuellen: AGES, MedUni Wien, DVSV\n'
+                                         '#SARSCoV2 #Österreich\nhttps://virenradar.at')
+        self.assertEqual(c['x_thread'], [f'{SARI_SHORT}\n\nQuelle: DVSV'])
+        # The head's exact boundary: 258 + 22 = 280
+        c = ps.compose_texts(SHORT, WEEKS, SENT_WORST, SARI_WORST)
+        self.assertEqual(ps.x_length(c['text']['x']), ps.X_LIMIT)
+        self.assertIn('\n' + ps.X_HASHTAGS + '\n', c['text']['x'])
+
+    def test_reply_when_head_too_full(self):
+        c = ps.compose_texts(TWO, WEEKS, SENT, SARI)  # rung 3 weighs 271: no room for 22 more
+        self.assertNotIn('#', c['text']['x'])
+        self.assertEqual(c['x_thread'], [f'{SARI_SHORT}\n\nQuelle: DVSV\n\n{ps.X_HASHTAGS}'])
+
+    def test_absent_when_neither_fits(self):
+        c = ps.compose_texts(WORST, WEEKS)  # 269 weighted, no sentence, so no thread
+        self.assertEqual(c['x_thread'], [])
+        self.assertNotIn('#', c['text']['x'])
+        x = 'a' * 250 + '\n' + ps.LINK_X  # 274
+        self.assertEqual(ps.x_hashtags(x, ['b' * 258]), (x, ['b' * 258]))  # 258 + 23 > 280
+        self.assertEqual(ps.x_hashtags(x, ['c', 'b' * 257]), (x, ['c', 'b' * 257 + '\n\n' + ps.X_HASHTAGS]))
+        self.assertEqual(ps.x_hashtags(None, ['b']), (None, ['b']))
+
+    def test_at_most_once_link_last_and_all_fit(self):
+        for summary, sent, sari in self.FIXTURES:
+            c = ps.compose_texts(summary, WEEKS, sent, sari)
+            texts = [c['text']['x']] + c['x_thread']
+            with self.subTest(summary=len(summary), sent=bool(sent), sari=bool(sari)):
+                self.assertLessEqual(sum(t.count(ps.X_HASHTAGS) for t in texts), 1)
+                self.assertIn(sum(t.count('#') for t in texts), (0, 2))
+                self.assertTrue(c['text']['x'].endswith('\n' + ps.LINK_X))
+                self.assertTrue(all(ps.fits_x(t) for t in texts))
+
+    def test_rung_and_thread_as_without_hashtags(self):
+        stand = 'Datenstand: ' + ' · '.join(f'{k} {ps.kw(d)}' for k, d in WEEKS.items())
+        for summary, sent, sari in self.FIXTURES:
+            c = ps.compose_texts(summary, WEEKS, sent, sari)
+            n, plain = ps.pick(ps.candidates(summary, stand, sent, sari, ps.LINK_X), ps.fits_x)
+            with self.subTest(summary=len(summary), sent=bool(sent), sari=bool(sari)):
+                self.assertEqual(c['candidate']['x'], n)
+                self.assertEqual(c['text']['x'].replace(ps.X_HASHTAGS + '\n', ''), plain)
+                self.assertEqual([t.replace('\n\n' + ps.X_HASHTAGS, '') for t in c['x_thread']],
+                                 ps.x_thread(plain, sent, sari))
+                # x_thread ignores the hashtag line in the head
+                self.assertEqual(ps.x_thread(c['text']['x'], sent, sari), ps.x_thread(plain, sent, sari))
+
+
 class XThread(unittest.TestCase):
     """x_thread: the sentences text.x lost, as one reply with its own credit."""
 
@@ -567,11 +623,12 @@ class XThread(unittest.TestCase):
         return ps.compose_texts(summary, WEEKS, sent, sari)['x_thread']
 
     def test_follow_up_per_fixture(self):
+        # Where text.x has no room for the hashtags, the reply carries them (+23)
         cases = [  # summary, sentinel, sari, weights
             (TODAY, SENT, SARI, [72]), (TODAY, SENT_WORST, SARI_WORST, [81]),
-            (TWO, SENT, SARI, [72]), (TWO, SENT_WORST, SARI_WORST, [81]),
-            (WORST, SENT, SARI, [191]), (WORST, SENT_WORST, SARI_WORST, [234]),
-            (WORST, SENT, None, [125]), (WORST, None, SARI, [72]),
+            (TWO, SENT, SARI, [95]), (TWO, SENT_WORST, SARI_WORST, [104]),
+            (WORST, SENT, SARI, [214]), (WORST, SENT_WORST, SARI_WORST, [257]),
+            (WORST, SENT, None, [148]), (WORST, None, SARI, [95]),
             (SHORT, SENT, SARI, []), (SHORT, SENT_WORST, SARI_WORST, []),
             (TWO, SENT, None, []),
         ]
@@ -579,7 +636,8 @@ class XThread(unittest.TestCase):
             with self.subTest(summary=len(summary), sent=sent and sent is SENT_WORST, sari=bool(sari)):
                 self.assertEqual([ps.x_length(t) for t in self.thread(summary, sent, sari)], weights)
         self.assertEqual(self.thread(TODAY), [f'{SARI_SHORT}\n\nQuelle: DVSV'])
-        self.assertEqual(self.thread(WORST), [f'{SENT_TAIL}\n{SARI_SHORT}\n\nQuellen: MedUni Wien, DVSV'])
+        self.assertEqual(self.thread(WORST),
+                         [f'{SENT_TAIL}\n{SARI_SHORT}\n\nQuellen: MedUni Wien, DVSV\n\n{ps.X_HASHTAGS}'])
 
     def test_every_sentence_exactly_once(self):
         for summary in (SHORT, TODAY, TWO, WORST):
@@ -613,8 +671,8 @@ class XThread(unittest.TestCase):
         self.assertEqual(ps.x_thread(x, SENT_WORST, SARI_WORST), [])
 
     def test_one_source_only(self):
-        self.assertEqual(self.thread(WORST, SENT, None), [f'{SENT_TAIL}\n\nQuelle: MedUni Wien'])
-        self.assertEqual(self.thread(WORST, None, SARI), [f'{SARI_SHORT}\n\nQuelle: DVSV'])
+        self.assertEqual(self.thread(WORST, SENT, None), [f'{SENT_TAIL}\n\nQuelle: MedUni Wien\n\n{ps.X_HASHTAGS}'])
+        self.assertEqual(self.thread(WORST, None, SARI), [f'{SARI_SHORT}\n\nQuelle: DVSV\n\n{ps.X_HASHTAGS}'])
         self.assertEqual(self.thread(WORST, None, None), [])
 
     def test_no_text_x_no_thread(self):

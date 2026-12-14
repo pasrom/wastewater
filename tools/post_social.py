@@ -56,6 +56,7 @@ LINK_BLUESKY = 'virenradar.at'          # shown text; the link facet carries SIT
 LINK_X = 'https://virenradar.at'        # X counts any URL as 23
 CREDITS = ('Quellen: AGES, MedUni Wien, Dachverband der SV-Träger',
            'Quellen: AGES, MedUni Wien, DVSV')
+X_HASHTAGS = '#SARSCoV2 #Österreich'  # once per X post: head if it fits, else last reply, else none
 THREAD_CREDITS = {'sentinel': 'MedUni Wien', 'sari': 'DVSV'}  # credit per sentence in an X reply
 BLUESKY_LIMIT = 300                     # graphemes (app.bsky.feed.post)
 BLUESKY_BYTES = 3000
@@ -215,12 +216,29 @@ def x_thread(x, sentinel=None, sari=None):
     return []
 
 
+def x_hashtags(x, thread):
+    """text.x and x_thread with X_HASHTAGS added once: on its own line before
+    the link in x when that still fits, else as the last reply's last paragraph
+    when that fits, else nowhere. The rung and the thread are chosen before, so
+    the hashtags never push a sentence into the thread."""
+    if not x or '\n' not in x:
+        return x, thread
+    body, link = x.rsplit('\n', 1)
+    tagged = f'{body}\n{X_HASHTAGS}\n{link}'
+    if fits_x(tagged):
+        return tagged, thread
+    if thread and fits_x(reply := f'{thread[-1]}\n\n{X_HASHTAGS}'):
+        return x, thread[:-1] + [reply]
+    return x, thread
+
+
 def compose_texts(summary, weeks, sentinel=None, sari=None):
     """Post texts and alt text for a Wochensatz, the newest week per source and
     the glance card's Sentinel and SARI facts (build_feed; None leaves a sentence out)."""
     stand = 'Datenstand: ' + ' · '.join(f'{k} {kw(d)}' for k, d in weeks.items())
     n_b, bluesky = pick(candidates(summary, stand, sentinel, sari), fits_bluesky)
     n_x, x = pick(candidates(summary, stand, sentinel, sari, LINK_X), fits_x)
+    x, thread = x_hashtags(x, x_thread(x, sentinel, sari))
     alt = (f'Grafik von virenradar.at. {summary} Karte von Österreich: SARS-CoV-2-Trend im '
            'Abwasser je Kläranlage als farbige Punkte (sinkt, stabil, steigt, steigt stark, niedrig, '
            f'keine Daten). {stand}. Quellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband '
@@ -236,7 +254,7 @@ def compose_texts(summary, weeks, sentinel=None, sari=None):
     picked = dict(zip(TEXTS, ((n_b, bluesky), (n_x, x), (n_i, instagram))))
     return {'text': {k: t for k, (_, t) in picked.items() if t},
             'candidate': {k: n for k, (n, _) in picked.items()}, 'alt': alt,
-            'x_thread': x_thread(x, sentinel, sari)}
+            'x_thread': thread}
 
 
 def link_facet(text):

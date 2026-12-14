@@ -118,8 +118,12 @@ characters leaves `text.x` out, with a warning. `x_thread` (X only, left out whe
 reply texts for a thread under `text.x`: the Sentinel and SARI sentences `text.x` lost against the
 top rung, whole and in the ladder's wording (Sentinel with its "am häufigsten" tail), with their own
 credit (`Quelle: DVSV`, `Quelle: MedUni Wien` or `Quellen: MedUni Wien, DVSV`) and no link, each at
-most 280 weighted (measured max 234; one reply holds both); a tail dropped alone makes no reply;
-`text.x` is unchanged by it; Bluesky and Instagram have no thread. `text.x` and `x_thread` are
+most 280 weighted (measured max 234, 257 with the hashtags; one reply holds both); a tail dropped
+alone makes no reply; `text.x` is unchanged by it; Bluesky and Instagram have no thread. The
+hashtags `X_HASHTAGS` (`#SARSCoV2 #Österreich`, 22 weighted in `text.x`, 23 in a reply) are added once, after
+the rung and the thread are chosen so they never push a sentence into the thread: on their own line
+before the link in `text.x` when that still fits 280, else as the last paragraph of the last reply
+when that fits, else nowhere. `text.x` and `x_thread` are
 written for a posting job outside this repository; nothing here posts to X. The
 Datenstand line never stands next to a sentence (its SARI week is a provisional one). The Instagram
 caption carries both long sentences and no Datenstand. Nothing is ever cut. The same step posts to
