@@ -212,23 +212,54 @@ STORY_FLOW = ['recentStories'] + IG_FLOW[1:]
 class Lengths(unittest.TestCase):
     def test_today_uses_full_text(self):
         c = ps.compose_texts(TODAY, WEEKS)
-        self.assertEqual(c['candidate'], {'bluesky': 1, 'instagram': 1})
+        self.assertEqual(c['candidate'], {'bluesky': 1, 'x': 1, 'instagram': 1})
         self.assertEqual(ps.bluesky_length(c['text']['bluesky']), 240)
+        self.assertEqual(ps.x_length(c['text']['x']), 250)
 
     def test_worst_case_drops_lines_never_cuts(self):
         self.assertEqual(len(WORST), 211)
         c = ps.compose_texts(WORST, WEEKS)
-        self.assertEqual(c['candidate'], {'bluesky': 2, 'instagram': 1})
+        self.assertEqual(c['candidate'], {'bluesky': 2, 'x': 3, 'instagram': 1})
         self.assertEqual(ps.bluesky_length(c['text']['bluesky']), 280)
+        self.assertEqual(ps.x_length(c['text']['x']), 269)
         for t in c['text'].values():
             self.assertTrue(t.startswith(WORST))
 
     def test_nothing_fits(self):
         c = ps.compose_texts('x' * 400, WEEKS)
         self.assertEqual(set(c['text']), {'instagram'})
-        self.assertEqual(c['candidate'], {'bluesky': None, 'instagram': 1})
+        self.assertEqual(c['candidate'], {'bluesky': None, 'x': None, 'instagram': 1})
         c = ps.compose_texts('x' * 2200, WEEKS)
         self.assertEqual(c['text'], {})
+
+    def test_x_length(self):
+        self.assertEqual(ps.x_length('a' * 257 + ' https://virenradar.at'), 281)
+        for ch in ('ä', 'a\u0308', '·', '%', '\n', NBSP, '–'):  # 'a\u0308': NFD ä
+            self.assertEqual(ps.x_length(ch), 1, repr(ch))
+        for ch in ('\u2212', '…', '€'):
+            self.assertEqual(ps.x_length(ch), 2, repr(ch))
+        self.assertEqual(ps.x_length('https://virenradar.at'), 23)
+        self.assertEqual(ps.x_length('ab https://virenradar.at\nhttp://example.org/x'), 46 + 4)
+
+    def test_x_text_has_one_link_only(self):
+        for sent, sari in ((None, None), (SENT, SARI)):
+            x = ps.compose_texts(TODAY, WEEKS, sent, sari)['text']['x']
+            self.assertEqual(x.count('virenradar.at'), 1)
+            self.assertTrue(x.endswith('\n' + ps.LINK_X))
+
+    def test_x_limit_boundary(self):
+        # The last rung (Wochensatz, short credit, link) weighs the Wochensatz plus 58
+        last = ps.candidates('', '', link=ps.LINK_X)[-1]
+        self.assertEqual(ps.x_length(last), 58)
+        fits = 'a' * (ps.X_LIMIT - 58)
+        self.assertEqual(len(fits), 222)
+        c = ps.compose_texts(fits, WEEKS, SENT, SARI)
+        self.assertEqual(ps.x_length(c['text']['x']), ps.X_LIMIT)
+        self.assertEqual(c['candidate']['x'], 6)
+        c = ps.compose_texts(fits + 'a', WEEKS, SENT, SARI)
+        self.assertIsNone(c['candidate']['x'])
+        self.assertNotIn('x', c['text'])
+        self.assertIn('bluesky', c['text'])
 
     def test_instagram_caption(self):
         for summary in (TODAY, WORST):
@@ -436,6 +467,10 @@ class Ladder(unittest.TestCase):
         c = ps.compose_texts(summary, WEEKS, sent, sari)
         return c['candidate']['bluesky'], ps.bluesky_length(c['text']['bluesky'])
 
+    def pick_x(self, summary, sent=SENT, sari=SARI):
+        c = ps.compose_texts(summary, WEEKS, sent, sari)
+        return c['candidate']['x'], ps.x_length(c['text']['x'])
+
     def test_today(self):
         self.assertEqual(self.pick(TODAY), (2, 277))
         self.assertEqual(ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['bluesky'],
@@ -456,19 +491,43 @@ class Ladder(unittest.TestCase):
             with self.subTest(summary=len(summary), worst=sent is SENT_WORST):
                 self.assertEqual(self.pick(summary, sent, sari), expected)
 
+    def test_x_rungs(self):
+        # The link weighs 23 instead of 13: X takes a lower rung wherever the Bluesky one weighs over 270
+        cases = [  # summary, sentinel, sari, (rung, weight)
+            (SHORT, SENT, SARI, (2, 246)), (SHORT, SENT_WORST, SARI_WORST, (2, 258)),
+            (TODAY, SENT, SARI, (3, 228)), (TODAY, SENT_WORST, SARI_WORST, (3, 231)),
+            (TWO, SENT, SARI, (3, 271)), (TWO, SENT_WORST, SARI_WORST, (3, 274)),
+            (WORST, SENT, SARI, (6, 269)), (WORST, SENT_WORST, SARI_WORST, (6, 269)),
+        ]
+        for summary, sent, sari, expected in cases:
+            with self.subTest(summary=len(summary), worst=sent is SENT_WORST):
+                self.assertEqual(self.pick_x(summary, sent, sari), expected)
+        self.assertEqual(ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['x'],
+                         f'{TODAY}\n\n{SENT_SHORT}\n\nQuellen: AGES, MedUni Wien, DVSV\nhttps://virenradar.at')
+
+    def test_x_is_bluesky_plus_ten(self):
+        for summary in (SHORT, TODAY, TWO, WORST):
+            for sent, sari in ((SENT, SARI), (SENT_WORST, SARI_WORST), (None, SARI), (SENT, None), (None, None)):
+                bluesky = ps.candidates(summary, self.STAND, sent, sari)
+                x = ps.candidates(summary, self.STAND, sent, sari, ps.LINK_X)
+                with self.subTest(summary=len(summary), sent=bool(sent), sari=bool(sari)):
+                    self.assertEqual(len(x), len(bluesky))
+                    self.assertEqual([ps.x_length(t) for t in x], [ps.bluesky_length(t) + 10 for t in bluesky])
+
     def test_whole_sentences_and_no_datenstand_next_to_one(self):
         for summary in (SHORT, TODAY, TWO, WORST):
             for sent, sari in ((SENT, SARI), (SENT_WORST, SARI_WORST), (None, SARI), (SENT, None)):
                 whole = [bf.sentinel_sentence(sent), bf.sentinel_sentence(sent, tail=False)] if sent else []
                 whole += [bf.sari_sentence(sari)] if sari else []
-                for text in ps.candidates(summary, self.STAND, sent, sari):
-                    with self.subTest(summary=len(summary), text=text):
-                        self.assertTrue(text.startswith(summary + '\n\n'))
-                        lines = text.split('\n')
-                        said = [line for line in lines if line.startswith(('Sentinel', 'SARI'))]
-                        self.assertTrue(all(line in whole for line in said))
-                        self.assertFalse(said and 'Datenstand' in text)
-                        self.assertTrue(text.endswith('\nvirenradar.at'))
+                for link in (ps.LINK_BLUESKY, ps.LINK_X):
+                    for text in ps.candidates(summary, self.STAND, sent, sari, link):
+                        with self.subTest(summary=len(summary), text=text):
+                            self.assertTrue(text.startswith(summary + '\n\n'))
+                            lines = text.split('\n')
+                            said = [line for line in lines if line.startswith(('Sentinel', 'SARI'))]
+                            self.assertTrue(all(line in whole for line in said))
+                            self.assertFalse(said and 'Datenstand' in text)
+                            self.assertTrue(text.endswith('\n' + link))
 
     def test_without_facts_unchanged(self):
         texts = ps.candidates(TODAY, self.STAND)
@@ -677,6 +736,16 @@ class Flow(FlowBase):
         self.run_step(env={})
         s = self.social()
         self.assertEqual((s['id'], s['post_id'], s['post_updated']), (ENTRY_ID, POST_ID, UPDATED))
+        self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
+        self.assertNotIn('posted', s)
+
+    def test_x_too_long_warns_and_writes_the_rest(self):
+        with mock.patch.object(ps, 'week_summary', return_value='a' * 223):
+            out = self.run_step(env={})
+        self.assertIn('::warning title=Post text too long::x: no candidate fits the limit', out)
+        self.assertNotIn('too long::bluesky', out)
+        self.assertNotIn('too long::instagram', out)
+        s = self.social()
         self.assertEqual(set(s['text']), {'bluesky', 'instagram'})
         self.assertNotIn('posted', s)
 
@@ -737,7 +806,7 @@ class Flow(FlowBase):
         self.assertIn('::warning title=Bluesky post failed::RuntimeError', out)
         self.assertNotIn('boom', out)
         s = self.social()
-        self.assertEqual(set(s['text']), {'bluesky', 'instagram'})
+        self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
         self.assertEqual(s['posted']['bluesky'], {'id': POST_ID, 'status': 'failed'})
 
     def test_sentinel_or_sari_only_entry_does_not_repost(self):
@@ -1037,7 +1106,7 @@ class InstagramFlow(FlowBase):
                 self.ig_step(FakeGraph(kill_at=step), post_current=True)
             s = self.social()
             self.assertEqual(s['posted'], pushed)
-            self.assertEqual(set(s['text']), {'bluesky', 'instagram'})
+            self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
         self.assertFalse((self.dir / 'social.json.tmp').exists())
 
     def test_each_platform_leaves_the_other_alone(self):
@@ -1344,7 +1413,7 @@ class LiveStateAll(FlowBase):
         self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
         s = self.social()
         self.assertEqual(s['posted'], LIVE_SOCIAL_ALL['posted'])
-        self.assertEqual(set(s['text']), {'bluesky', 'instagram'})
+        self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
         self.assertIn(SENT_SHORT, s['text']['bluesky'])
         self.assertIn(SARI_LONG, s['text']['instagram'])
         first = (self.dir / 'social.json').read_bytes()

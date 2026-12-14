@@ -91,7 +91,8 @@ viruses with a count and their own week).
 `social.json` is written after the data push by `tools/post_social.py` (standard library only):
 the newest feed entry id, the post id (`post_id`, one per Abwasser week, and `post_updated`, the
 time of the oldest feed entry with that week), the post text per platform (`text.bluesky` at most
-300 graphemes), the alt text,
+300 graphemes, `text.x` at most 280 weighted characters: twitter-text v3 after NFC, the link
+`https://virenradar.at` counted as 23), the alt text,
 og.png's size and SHA-256 (`image`), ig.jpg's (`image_instagram`), ig_story.jpg's
 (`image_instagram_story`), the Instagram caption
 (`text.instagram`, at most 2200 characters and 5 hashtags; "Link im Profil", since caption links
@@ -100,17 +101,21 @@ starts with `week_summary` from build_feed, as in the feed and the image, follow
 a SARI sentence with the glance card's numbers (`sentinel_facts`/`sentinel_sentence`,
 `sari_facts`/`sari_sentence` in build_feed): the share of the Einsendungen per virus in the newest
 Sentinel week ("0 %" where the card says "keine Nachweise"; no overall share, since a sample can
-carry several viruses), plus (always on Instagram, on Bluesky when it fits) the most frequent of the
-nine heatmap rows under a readable name (two tied rows are both named; with three or more tied, or
+carry several viruses), plus (always on Instagram, on Bluesky and X when it fits) the most frequent
+of the nine heatmap rows under a readable name (two tied rows are both named; with three or more tied, or
 no detection at all, the tail is left out); and the SARI admissions per virus in the newest final
 week ("SARI-Aufnahmen KW 47: …"; no total, a case can carry several diagnoses). A sentence is left
 out when its week lags the Abwasser week by more than `MAX_LAG_WEEKS` (Sentinel 3, SARI 5), when
 SARI has fewer than three weeks (never a provisional week), when its file is missing, or, with a
 warning, when the file is readable but its content is malformed (a count that is not a finite
 non-negative number, a missing key); a file that is not JSON at all fails earlier in the job, as
-before. Bluesky ladder, first that fits 300 graphemes: both sentences with the "am häufigsten" tail,
-both without it, Sentinel only, each with the short credit (`Quellen: AGES, MedUni Wien, DVSV`);
-then as before without sentences: Datenstand and long credit, long credit, short credit. The
+before. One ladder for Bluesky and X, first that fits the platform's limit: both sentences with
+the "am häufigsten" tail, both without it, Sentinel only, each with the short credit (`Quellen: AGES, MedUni Wien, DVSV`);
+then as before without sentences: Datenstand and long credit, long credit, short credit. On X
+every rung weighs 10 more (the link counts 23, `virenradar.at` on Bluesky 13), so X is tighter: the
+longest Wochensatz (211) leaves it only the short credit at 269, and a Wochensatz above 222
+characters leaves `text.x` out, with a warning. `text.x` is written for a posting job outside this
+repository; nothing here posts to X. The
 Datenstand line never stands next to a sentence (its SARI week is a provisional one). The Instagram
 caption carries both long sentences and no Datenstand. Nothing is ever cut. The same step posts to
 Bluesky (createSession, uploadBlob, createRecord with an image embed and a link facet in UTF-8 byte

@@ -22,6 +22,8 @@ revoked token shows as its own warning. `--platform` runs one platform only:
 the workflow posts each in its own step and pushes social.json after each, so
 a later platform can never touch the state of an earlier one.
 
+`text.x` is kept for a job outside this repository; nothing here posts to X.
+
 Usage: python3 tools/post_social.py --data-dir <checkout of the data branch> [--data-rev <sha>]
        [--dry-run] [--post-current]
 """
@@ -49,11 +51,18 @@ SOCIAL_FILE = 'social.json'
 OG_FILE = 'og.png'
 SITE_URL = 'https://virenradar.at/'
 LINK_BLUESKY = 'virenradar.at'          # shown text; the link facet carries SITE_URL
+LINK_X = 'https://virenradar.at'        # X counts any URL as 23
 CREDITS = ('Quellen: AGES, MedUni Wien, Dachverband der SV-Träger',
            'Quellen: AGES, MedUni Wien, DVSV')
 BLUESKY_LIMIT = 300                     # graphemes (app.bsky.feed.post)
 BLUESKY_BYTES = 3000
-ALT_LIMIT = 1000                        # kept short for screen readers; only printed and tested
+X_LIMIT = 280                           # weighted characters
+X_URL_LENGTH = 23
+# twitter-text v3: code points in these ranges weigh 1, all others 2
+X_LIGHT_RANGES = ((0, 4351), (8192, 8205), (8208, 8223), (8242, 8247))
+# Looser than twitter-text: assumes no bare domain in the text and the link as its last token
+URL_RE = re.compile(r'https?://\S+')
+ALT_LIMIT = 1000                        # X's alt text limit; Bluesky allows more
 MAX_IMAGE_BYTES = 1_000_000             # Bluesky's documented blob limit for images
 PNG_MAGIC = b'\x89PNG\r\n\x1a\n'
 MAX_AGE = dt.timedelta(hours=72)
@@ -61,7 +70,7 @@ TIMEOUT = 30
 PDS = 'https://bsky.social'
 ABWASSER_RE = re.compile(r'Abwasser-(\d{4}-W\d{2})')
 POST_ID_PREFIX = 'tag:virenradar.at,2026:post/Abwasser-'
-TEXTS = ('bluesky', 'instagram')        # post texts in social.json
+TEXTS = ('bluesky', 'x', 'instagram')   # post texts in social.json
 # Platforms posted to, in this order; the story is a platform of its own (posted.instagram_story)
 PLATFORMS = {'bluesky': 'Bluesky', 'instagram': 'Instagram', 'instagram_story': 'Instagram story'}
 TOKEN_INVALID_RE = re.compile(r'-190(-|$)')  # Graph OAuthException code 190: token invalid, expired or revoked
@@ -104,8 +113,21 @@ def bluesky_length(text):
     return len(unicodedata.normalize('NFC', text))
 
 
+def x_length(text):
+    """X's weighted length: NFC, every URL 23, light ranges 1, everything else 2."""
+    text = unicodedata.normalize('NFC', text)
+    urls = len(URL_RE.findall(text))
+    rest = URL_RE.sub('', text)
+    return urls * X_URL_LENGTH + sum(
+        1 if any(lo <= ord(c) <= hi for lo, hi in X_LIGHT_RANGES) else 2 for c in rest)
+
+
 def fits_bluesky(text):
     return bluesky_length(text) <= BLUESKY_LIMIT and len(text.encode('utf-8')) <= BLUESKY_BYTES
+
+
+def fits_x(text):
+    return x_length(text) <= X_LIMIT
 
 
 def fits_instagram(text):
@@ -138,12 +160,13 @@ def same_post(remote, text):
 
 # ---------- composition ----------
 
-def candidates(summary, stand, sentinel=None, sari=None):
-    """Bluesky texts from longest to shortest. The Wochensatz comes first and no
-    sentence is ever cut: first the Sentinel sentence loses its 'am häufigsten'
-    tail, then the SARI sentence goes (its week is the oldest), then the
-    Sentinel one; the Datenstand line only stands where no sentence does, since
-    its SARI week would differ from the sentence's final week."""
+def candidates(summary, stand, sentinel=None, sari=None, link=LINK_BLUESKY):
+    """Post texts from longest to shortest, one ladder for Bluesky and X (`link`).
+    The Wochensatz comes first and no sentence is ever cut: first the Sentinel
+    sentence loses its 'am häufigsten' tail, then the SARI sentence goes (its
+    week is the oldest), then the Sentinel one; the Datenstand line only stands
+    where no sentence does, since its SARI week would differ from the
+    sentence's final week."""
     sari_text = sari and sari_sentence(sari)
     blocks = []
     if sentinel:
@@ -152,10 +175,10 @@ def candidates(summary, stand, sentinel=None, sari=None):
     elif sari:
         blocks = [(sari_text,)]
     texts = ['\n'.join(filter(None, b)) for b in blocks]
-    texts = [f'{summary}\n\n{t}\n\n{CREDITS[1]}\n{LINK_BLUESKY}' for t in texts] + [
-        f'{summary}\n\n{stand}\n{CREDITS[0]}\n{LINK_BLUESKY}',
-        f'{summary}\n\n{CREDITS[0]}\n{LINK_BLUESKY}',
-        f'{summary}\n\n{CREDITS[1]}\n{LINK_BLUESKY}']
+    texts = [f'{summary}\n\n{t}\n\n{CREDITS[1]}\n{link}' for t in texts] + [
+        f'{summary}\n\n{stand}\n{CREDITS[0]}\n{link}',
+        f'{summary}\n\n{CREDITS[0]}\n{link}',
+        f'{summary}\n\n{CREDITS[1]}\n{link}']
     return list(dict.fromkeys(texts))  # without a tail or SARI, some rungs coincide
 
 
@@ -169,6 +192,7 @@ def compose_texts(summary, weeks, sentinel=None, sari=None):
     the glance card's Sentinel and SARI facts (build_feed; None leaves a sentence out)."""
     stand = 'Datenstand: ' + ' · '.join(f'{k} {kw(d)}' for k, d in weeks.items())
     n_b, bluesky = pick(candidates(summary, stand, sentinel, sari), fits_bluesky)
+    n_x, x = pick(candidates(summary, stand, sentinel, sari, LINK_X), fits_x)
     alt = (f'Grafik von virenradar.at. {summary} Karte von Österreich: SARS-CoV-2-Trend im '
            'Abwasser je Kläranlage als farbige Punkte (sinkt, stabil, steigt, steigt stark, niedrig, '
            f'keine Daten). {stand}. Quellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband '
@@ -181,7 +205,7 @@ def compose_texts(summary, weeks, sentinel=None, sari=None):
     captions = [f'{summary}\n\n' + '\n'.join(sentences) + f'\n\n{ending}'] if sentences else []
     captions.append(f'{summary}\n\n{stand}\n{ending}')
     n_i, instagram = pick(captions, fits_instagram)
-    picked = dict(zip(TEXTS, ((n_b, bluesky), (n_i, instagram))))
+    picked = dict(zip(TEXTS, ((n_b, bluesky), (n_x, x), (n_i, instagram))))
     return {'text': {k: t for k, (_, t) in picked.items() if t},
             'candidate': {k: n for k, (n, _) in picked.items()}, 'alt': alt}
 
@@ -494,6 +518,8 @@ def print_dry_run(social, composed, decisions, image_urls):
                   f"{len(text.encode('utf-8'))}/{BLUESKY_BYTES} bytes")
             sel = text.encode('utf-8')[facet['byteStart']:facet['byteEnd']].decode('utf-8')
             print(f"Facet:    bytes {facet['byteStart']}–{facet['byteEnd']} -> {sel!r} -> {SITE_URL}")
+        elif platform == 'x':
+            print(f'Length:   {x_length(text)}/{X_LIMIT} weighted (URL counted as {X_URL_LENGTH})')
         else:
             print(f"Length:   {len(text)}/{IG_CAPTION_LIMIT} characters, "
                   f"{text.count('#')}/{IG_MAX_HASHTAGS} hashtags")
