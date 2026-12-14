@@ -29,7 +29,7 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
 │   ├── build_feed.py       # Atom feed of new data weeks (feed.xml on data), called by fetch_all_data.py
 │   ├── build_og_image.py   # Share preview image og.png, Instagram image ig.jpg and story ig_story.jpg (on data, Pillow + DejaVu), called by fetch_all_data.py
 │   ├── post_social.py      # Post texts for a new data state (social.json on data), the Bluesky and Instagram posts and the Instagram story (--platform), run by fetch-data.yml
-│   ├── test_post_social.py # Unit checks: Sentinel/SARI sentences, lengths and ladder, facet byte offsets, state decisions, all three post flows (run before posting)
+│   ├── test_post_social.py # Unit checks: Sentinel/SARI sentences, lengths and ladder, X thread, facet byte offsets, state decisions, all three post flows (run before posting)
 │   └── smoke_test.py       # Headless check of the live page (requirements-smoke.txt), run by smoke-test.yml
 └── .github/
     ├── dependabot.yml      # Weekly grouped updates: SHA-pinned actions, tools/requirements*.txt (uv); not ECharts
@@ -92,7 +92,7 @@ viruses with a count and their own week).
 the newest feed entry id, the post id (`post_id`, one per Abwasser week, and `post_updated`, the
 time of the oldest feed entry with that week), the post text per platform (`text.bluesky` at most
 300 graphemes, `text.x` at most 280 weighted characters: twitter-text v3 after NFC, the link
-`https://virenradar.at` counted as 23), the alt text,
+`https://virenradar.at` counted as 23), `x_thread`, the alt text,
 og.png's size and SHA-256 (`image`), ig.jpg's (`image_instagram`), ig_story.jpg's
 (`image_instagram_story`), the Instagram caption
 (`text.instagram`, at most 2200 characters and 5 hashtags; "Link im Profil", since caption links
@@ -114,8 +114,13 @@ the "am häufigsten" tail, both without it, Sentinel only, each with the short c
 then as before without sentences: Datenstand and long credit, long credit, short credit. On X
 every rung weighs 10 more (the link counts 23, `virenradar.at` on Bluesky 13), so X is tighter: the
 longest Wochensatz (211) leaves it only the short credit at 269, and a Wochensatz above 222
-characters leaves `text.x` out, with a warning. `text.x` is written for a posting job outside this
-repository; nothing here posts to X. The
+characters leaves `text.x` out, with a warning. `x_thread` (X only, left out when empty) lists
+reply texts for a thread under `text.x`: the Sentinel and SARI sentences `text.x` lost against the
+top rung, whole and in the ladder's wording (Sentinel with its "am häufigsten" tail), with their own
+credit (`Quelle: DVSV`, `Quelle: MedUni Wien` or `Quellen: MedUni Wien, DVSV`) and no link, each at
+most 280 weighted (measured max 234; one reply holds both); a tail dropped alone makes no reply;
+`text.x` is unchanged by it; Bluesky and Instagram have no thread. `text.x` and `x_thread` are
+written for a posting job outside this repository; nothing here posts to X. The
 Datenstand line never stands next to a sentence (its SARI week is a provisional one). The Instagram
 caption carries both long sentences and no Datenstand. Nothing is ever cut. The same step posts to
 Bluesky (createSession, uploadBlob, createRecord with an image embed and a link facet in UTF-8 byte

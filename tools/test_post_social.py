@@ -2,7 +2,7 @@
 """Unit checks for post_social.py and the post sentences of build_feed.py
 (also in the feed entry): number format, the Sentinel and SARI facts and
 sentences against the glance card's rules, lengths and the candidate ladder,
-facet byte offsets, state decisions, the Bluesky, Instagram and Instagram
+facet byte offsets, the X thread, state decisions, the Bluesky, Instagram and Instagram
 story flows against fake request helpers, the live social.json state (every
 platform already posted) never reposting, and an idempotent social.json.
 
@@ -560,6 +560,80 @@ class Ladder(unittest.TestCase):
         self.assertEqual(ps.compose_texts(TODAY, WEEKS, SENT, SARI)['alt'], ps.compose_texts(TODAY, WEEKS)['alt'])
 
 
+class XThread(unittest.TestCase):
+    """x_thread: the sentences text.x lost, as one reply with its own credit."""
+
+    def thread(self, summary, sent=SENT, sari=SARI):
+        return ps.compose_texts(summary, WEEKS, sent, sari)['x_thread']
+
+    def test_follow_up_per_fixture(self):
+        cases = [  # summary, sentinel, sari, weights
+            (TODAY, SENT, SARI, [72]), (TODAY, SENT_WORST, SARI_WORST, [81]),
+            (TWO, SENT, SARI, [72]), (TWO, SENT_WORST, SARI_WORST, [81]),
+            (WORST, SENT, SARI, [191]), (WORST, SENT_WORST, SARI_WORST, [234]),
+            (WORST, SENT, None, [125]), (WORST, None, SARI, [72]),
+            (SHORT, SENT, SARI, []), (SHORT, SENT_WORST, SARI_WORST, []),
+            (TWO, SENT, None, []),
+        ]
+        for summary, sent, sari, weights in cases:
+            with self.subTest(summary=len(summary), sent=sent and sent is SENT_WORST, sari=bool(sari)):
+                self.assertEqual([ps.x_length(t) for t in self.thread(summary, sent, sari)], weights)
+        self.assertEqual(self.thread(TODAY), [f'{SARI_SHORT}\n\nQuelle: DVSV'])
+        self.assertEqual(self.thread(WORST), [f'{SENT_TAIL}\n{SARI_SHORT}\n\nQuellen: MedUni Wien, DVSV'])
+
+    def test_every_sentence_exactly_once(self):
+        for summary in (SHORT, TODAY, TWO, WORST):
+            for sent, sari in ((SENT, SARI), (SENT_WORST, SARI_WORST), (None, SARI), (SENT, None)):
+                c = ps.compose_texts(summary, WEEKS, sent, sari)
+                lines = c['text']['x'].split('\n') + [line for t in c['x_thread'] for line in t.split('\n')]
+                with self.subTest(summary=len(summary), sent=bool(sent), sari=bool(sari)):
+                    if sent:
+                        forms = (bf.sentinel_sentence(sent), bf.sentinel_sentence(sent, tail=False))
+                        self.assertEqual(sum(line in forms for line in lines), 1)
+                    if sari:
+                        self.assertEqual(lines.count(bf.sari_sentence(sari)), 1)
+                    said = [line for line in lines if line.startswith(('Sentinel', 'SARI'))]
+                    self.assertEqual(len(said), bool(sent) + bool(sari))
+                    if c['x_thread']:
+                        self.assertNotIn('Datenstand', c['text']['x'])
+
+    def test_each_fits_and_has_no_link(self):
+        for summary in (SHORT, TODAY, TWO, WORST):
+            for sent, sari in ((SENT, SARI), (SENT_WORST, SARI_WORST), (None, SARI), (SENT, None)):
+                for text in self.thread(summary, sent, sari):
+                    with self.subTest(summary=len(summary), text=text):
+                        self.assertLessEqual(ps.x_length(text), ps.X_LIMIT)
+                        self.assertNotIn('virenradar.at', text)
+                        self.assertNotIn('Datenstand', text)
+
+    def test_tail_only_loss_makes_no_thread(self):
+        x = ps.compose_texts(SHORT, WEEKS, SENT_WORST, SARI_WORST)['text']['x']
+        self.assertIn(bf.sentinel_sentence(SENT_WORST, tail=False), x.split('\n'))
+        self.assertNotIn(bf.sentinel_sentence(SENT_WORST), x)
+        self.assertEqual(ps.x_thread(x, SENT_WORST, SARI_WORST), [])
+
+    def test_one_source_only(self):
+        self.assertEqual(self.thread(WORST, SENT, None), [f'{SENT_TAIL}\n\nQuelle: MedUni Wien'])
+        self.assertEqual(self.thread(WORST, None, SARI), [f'{SARI_SHORT}\n\nQuelle: DVSV'])
+        self.assertEqual(self.thread(WORST, None, None), [])
+
+    def test_no_text_x_no_thread(self):
+        c = ps.compose_texts('a' * 223, WEEKS, SENT, SARI)
+        self.assertNotIn('x', c['text'])
+        self.assertEqual(c['x_thread'], [])
+
+    def test_too_long_follow_up_drops_credit_then_warns(self):
+        out = io.StringIO()
+        with mock.patch.object(ps, 'sari_sentence', return_value='S' * 275), contextlib.redirect_stdout(out):
+            self.assertEqual(ps.x_thread('head', None, SARI), ['S' * 275])
+        self.assertEqual(out.getvalue(), '')
+        with mock.patch.object(ps, 'sari_sentence', return_value='S' * 281), contextlib.redirect_stdout(out):
+            self.assertEqual(ps.x_thread('head', None, SARI), [])
+        self.assertIn('::warning title=X thread too long::281/280', out.getvalue())
+        title = out.getvalue().split('::warning title=', 1)[1].split('::', 1)[0]
+        self.assertNotIn(',', title)
+
+
 class Feed(unittest.TestCase):
     """build_feed: a new entry carries the long sentences; old entries stay as they are."""
 
@@ -748,6 +822,19 @@ class Flow(FlowBase):
         s = self.social()
         self.assertEqual(set(s['text']), {'bluesky', 'instagram'})
         self.assertNotIn('posted', s)
+        self.assertNotIn('x_thread', s)
+
+    def test_thread_written_to_social_json(self):
+        self.run_step(env={})
+        self.assertEqual(self.social()['x_thread'], [f'{SARI_SHORT}\n\nQuelle: DVSV'])
+
+    def test_no_thread_key_when_nothing_dropped(self):
+        self.run_step(env={})
+        self.facts['sari'] = None
+        self.run_step(env={})
+        s = self.social()
+        self.assertIn(SENT_TAIL, s['text']['x'])
+        self.assertNotIn('x_thread', s)
 
     def test_first_run_is_baseline(self):
         fake = FakeXrpc()

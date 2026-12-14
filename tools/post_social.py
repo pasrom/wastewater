@@ -22,7 +22,9 @@ revoked token shows as its own warning. `--platform` runs one platform only:
 the workflow posts each in its own step and pushes social.json after each, so
 a later platform can never touch the state of an earlier one.
 
-`text.x` is kept for a job outside this repository; nothing here posts to X.
+`text.x` and `x_thread` (reply texts for a thread under it, with the Sentinel
+and SARI sentences text.x had no room for) are kept for a job outside this
+repository; nothing here posts to X.
 
 Usage: python3 tools/post_social.py --data-dir <checkout of the data branch> [--data-rev <sha>]
        [--dry-run] [--post-current]
@@ -54,6 +56,7 @@ LINK_BLUESKY = 'virenradar.at'          # shown text; the link facet carries SIT
 LINK_X = 'https://virenradar.at'        # X counts any URL as 23
 CREDITS = ('Quellen: AGES, MedUni Wien, Dachverband der SV-Träger',
            'Quellen: AGES, MedUni Wien, DVSV')
+THREAD_CREDITS = {'sentinel': 'MedUni Wien', 'sari': 'DVSV'}  # credit per sentence in an X reply
 BLUESKY_LIMIT = 300                     # graphemes (app.bsky.feed.post)
 BLUESKY_BYTES = 3000
 X_LIMIT = 280                           # weighted characters
@@ -187,6 +190,31 @@ def pick(texts, fits):
     return next(((n, t) for n, t in enumerate(texts, 1) if fits(t)), (None, None))
 
 
+def x_thread(x, sentinel=None, sari=None):
+    """Reply texts for a thread under text.x: the Sentinel and SARI sentences
+    x has no room for, whole and in the ladder's wording (Sentinel with its 'am
+    häufigsten' tail), with their own credit and no link; [] when x kept every
+    sentence. A tail dropped alone makes no reply: the sentence itself is there."""
+    if not x:
+        return []
+    lines = x.split('\n')
+    missing = []
+    if sentinel and not {sentinel_sentence(sentinel), sentinel_sentence(sentinel, tail=False)} & set(lines):
+        missing.append(('sentinel', sentinel_sentence(sentinel)))
+    if sari and sari_sentence(sari) not in lines:
+        missing.append(('sari', sari_sentence(sari)))
+    if not missing:
+        return []
+    names = [THREAD_CREDITS[k] for k, _ in missing]
+    body = '\n'.join(t for _, t in missing)
+    credit = ('Quellen: ' if len(names) > 1 else 'Quelle: ') + ', '.join(names)
+    for text in (f'{body}\n\n{credit}', body):
+        if fits_x(text):
+            return [text]
+    print(f'::warning title=X thread too long::{x_length(body)}/{X_LIMIT} weighted without credit; no thread')
+    return []
+
+
 def compose_texts(summary, weeks, sentinel=None, sari=None):
     """Post texts and alt text for a Wochensatz, the newest week per source and
     the glance card's Sentinel and SARI facts (build_feed; None leaves a sentence out)."""
@@ -207,7 +235,8 @@ def compose_texts(summary, weeks, sentinel=None, sari=None):
     n_i, instagram = pick(captions, fits_instagram)
     picked = dict(zip(TEXTS, ((n_b, bluesky), (n_x, x), (n_i, instagram))))
     return {'text': {k: t for k, (_, t) in picked.items() if t},
-            'candidate': {k: n for k, (n, _) in picked.items()}, 'alt': alt}
+            'candidate': {k: n for k, (n, _) in picked.items()}, 'alt': alt,
+            'x_thread': x_thread(x, sentinel, sari)}
 
 
 def link_facet(text):
@@ -520,6 +549,11 @@ def print_dry_run(social, composed, decisions, image_urls):
             print(f"Facet:    bytes {facet['byteStart']}–{facet['byteEnd']} -> {sel!r} -> {SITE_URL}")
         elif platform == 'x':
             print(f'Length:   {x_length(text)}/{X_LIMIT} weighted (URL counted as {X_URL_LENGTH})')
+            for i, reply in enumerate(social.get('x_thread') or [], 1):
+                print(ruler(f'x_thread[{i}]'))
+                print(reply)
+                print(ruler('end'))
+                print(f'Length:   {x_length(reply)}/{X_LIMIT} weighted')
         else:
             print(f"Length:   {len(text)}/{IG_CAPTION_LIMIT} characters, "
                   f"{text.count('#')}/{IG_MAX_HASHTAGS} hashtags")
@@ -635,6 +669,8 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
         if jpegs[platform] is not None:
             social['image_' + platform] = jpeg_info(jpegs[platform], name)
     social.update(alt=composed['alt'], text=text)
+    if composed['x_thread']:  # social is rebuilt each run, so an old thread never lingers
+        social['x_thread'] = composed['x_thread']
     for platform in TEXTS:
         if platform not in text:
             print(f'::warning title=Post text too long::{platform}: no candidate fits the limit')
