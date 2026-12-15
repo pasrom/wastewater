@@ -6,7 +6,9 @@ stalls, JavaScript errors, sideways scrolling on a phone (also with every
 collapsible block opened), nav controls pushed off screen, an empty
 "Lage auf einen Blick" table, a chart that cannot be saved as an image
 (desktop), map numbers that disagree with the
-independent recomputation in verify_map.py, and an offline reload that does
+independent recomputation in verify_map.py, a combined signal that
+disagrees with verify_signal.py or breaks one of its synthetic edge cases,
+and an offline reload that does
 not come back from the service worker's copy (Chromium only: it runs against
 the deployed, compressed files, which a local server does not reproduce).
 
@@ -30,6 +32,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify_map  # noqa: E402  (independent reimplementation of the map numbers)
+import verify_signal  # noqa: E402  (independent reimplementation of the combined signal)
 
 PHONE = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "device_scale_factor": 3}
 DESKTOP = {"viewport": {"width": 1280, "height": 900}}
@@ -111,16 +114,16 @@ def normal_load(browser, url, opts, rep, case):
     page.wait_for_timeout(500)
     lay = page.evaluate(LAYOUT_JS)
     rep.check(not lay["hscroll"], case, f"no sideways scroll with every block opened ({lay['scrollW']} <= {lay['W']})")
-    if not opts.get("has_touch"):
-        # Desktop saves the image as a download; touch devices open the share sheet
+    # Desktop saves the image as a download; touch devices open the share sheet
+    for chart in () if opts.get("has_touch") else ("abwasser", "signal"):
         name = ""
         try:
             with page.expect_download(timeout=15000) as d:
-                page.click('.chart-save[data-chart="abwasser"]')
+                page.click(f'.chart-save[data-chart="{chart}"]')
             name = d.value.suggested_filename
         except Exception as e:
             name = f"no download ({str(e).splitlines()[0][:100]})"
-        rep.check(bool(re.fullmatch(r"virenradar-abwasser-\d{4}-\d{2}-\d{2}\.png", name)), case, f"chart saved as image: {name}")
+        rep.check(bool(re.fullmatch(rf"virenradar-{chart}-\d{{4}}-\d{{2}}-\d{{2}}\.png", name)), case, f"chart saved as image: {name}")
     rep.check(not errors, case, f"no JavaScript errors {errors or ''}".rstrip())
     ctx.close()
 
@@ -194,11 +197,136 @@ def map_numbers(browser, url, data_dir, rep):
         rep.check(n > 0 and not bad, case, f"{week}: {n} values, {len(bad)} mismatches {bad[:3] or ''}".rstrip())
     ctx.close()
 
+# Synthetic series through the page's own combined-signal functions. Weeks are
+# counted from 2024-W01; each case returns [name, ok, detail].
+SIGNAL_CASES_JS = """() => {
+  const wk = i => dateToISOWeek(new Date(2024, 0, 1 + 7 * i));
+  const series = (from, to, f) => Object.fromEntries(Array.from({length: to - from + 1}, (_, k) => [wk(from + k), f(from + k)]));
+  const near = (a, b) => a != null && b != null && Math.abs(a - b) < 1e-9;
+  const keys = o => Object.keys(o).sort().join(',');
+  const label = i => { const {year, week} = dateToISOWeekParts(new Date(2024, 0, 1 + 7 * i)); return `KW${String(week).padStart(2, '0')}/${year}`; };
+  const bar = rows => ({  // rows: [week index, Covid-19 count, Einsendungen] or [i, null] for a label without record
+    weeks: rows.map(([i]) => label(i)),
+    data: Object.fromEntries(rows.filter(r => r[1] != null).map(([i, n]) => [label(i), {'Covid-19': n}])),
+    einsendungen: Object.fromEntries(rows.map(([i, , e]) => [label(i), e ?? 0]))
+  });
+  const noSent = {share: {}, eins: {}};
+  const out = [];
+  let z = calculateZScores(series(0, 8, i => i + 1));
+  out.push(['fewer than 8 weeks give no value', keys(z) === wk(8) && near(z[wk(8)], 4.5 / Math.sqrt(5.25)), JSON.stringify(z)]);
+  z = Object.assign(calculateZScores({...series(0, 11, () => 5), [wk(12)]: 9}), calculateZScores(series(0, 12, () => 0.1)));
+  out.push(['a window that does not vary gives no value', keys(z) === '', JSON.stringify(z)]);
+  z = calculateZScores({...series(0, 9, i => i), [wk(40)]: 40});
+  out.push(['window is calendar weeks: a week after a long gap gets no value', !(wk(40) in z) && wk(9) in z, JSON.stringify(z)]);
+  z = calculateZScores({...series(0, 19, i => i), [wk(30)]: 30});
+  out.push(['window reaches back 26 calendar weeks only', near(z[wk(30)], 18.5 / Math.sqrt(21.25)), String(z[wk(30)])]);
+  const d0 = new Date(2026, 5, 1);
+  const yearEnd = Object.fromEntries(Array.from({length: 40}, (_, k) => { const d = new Date(d0); d.setDate(d.getDate() + 7 * k); return [dateToISOWeek(d), k]; }));
+  z = calculateZScores(yearEnd);
+  const full = Object.entries(yearEnd).filter(([, k]) => k >= 26).map(([w]) => w);
+  out.push(['W53 and the turn of the year', '2026-W53' in yearEnd && full.includes('2027-W01') && full.every(w => near(z[w], 1.8)), full.filter(w => !near(z[w], 1.8)).join(',')]);
+  let sig = computeCombinedSignals({ww: {}, sari: {}, sent: getSentinelWeekly(bar([...Array.from({length: 8}, (_, i) => [i, i % 2 ? 6 : 4, 50]), [8, 12, 200]]))});
+  out.push(['Sentinel uses the share of Einsendungen', near(sig.perVirus.sarscov2[wk(8)], -2), String(sig.perVirus.sarscov2[wk(8)])]);
+  const one = n => computeCombinedSignals({ww: {}, sari: {}, sent: getSentinelWeekly(bar([...Array.from({length: 8}, (_, i) => [i, 0, 100]), [8, n, 100]]))}).perVirus.sarscov2[wk(8)];
+  out.push(['Sentinel SD floor: one detection moves the score by 1', near(one(1), 1) && near(one(0), 0) && near(one(3), 3), [one(1), one(0), one(3)].join(',')]);
+  const sb = getSentinelWeekly(bar([[0, 1, 50], [1, null, 50], [2, 1, 0], [3, 2, 40]]));
+  out.push(['Sentinel week without record or Einsendungen is left out', keys(sb.share.sarscov2) === [wk(0), wk(3)].join(','), keys(sb.share.sarscov2)]);
+  const wwS = series(0, 11, i => 10 + (i * 37) % 11);
+  sig = computeCombinedSignals({ww: {sarscov2: wwS}, sari: {sarscov2: series(0, 11, () => 7)}, sent: noSent});
+  const zw = calculateZScores(wwS);
+  out.push(['an undefined source is left out, not averaged as 0', [8, 9, 10, 11].every(i => near(sig.perVirus.sarscov2[wk(i)], zw[wk(i)]) && sig.sources.sarscov2[wk(i)].join() === 'Abwasser'), JSON.stringify(sig.sources.sarscov2)]);
+  const rows = Array.from({length: 4}, (_, i) => ({date: new Date(2024, 0, 1 + 7 * i), COVID: i, INFLUENZA: 0, RSV: 0}));
+  out.push(['SARI drops its two newest weeks', keys(getSariWeekly(rows).sarscov2) === [wk(0), wk(1)].join(','), keys(getSariWeekly(rows).sarscov2)]);
+  const ww2 = series(0, 20, i => 10 + (i * 37) % 11);
+  const sariRows = Array.from({length: 20}, (_, i) => ({date: new Date(2024, 0, 1 + 7 * i), COVID: 20 + (i * 53) % 13, INFLUENZA: 0, RSV: 0}));
+  const sent2 = getSentinelWeekly(bar(Array.from({length: 20}, (_, i) => [i, 1 + (i * 7) % 5, 50])));
+  sig = computeCombinedSignals({ww: {sarscov2: ww2}, sari: getSariWeekly(sariRows), sent: sent2});
+  const zs = calculateZScores(getSariWeekly(sariRows).sarscov2), zn = calculateZScores(sent2.share.sarscov2, w => 100 / sent2.eins[w]), z2 = calculateZScores(ww2);
+  const w17 = wk(17);
+  out.push(['solid line ends at the newest week of every source', sig.endWeek.sarscov2 === w17 && Object.keys(sig.perVirus.sarscov2).every(w => w <= w17)
+    && near(sig.perVirus.sarscov2[w17], (z2[w17] + zs[w17] + zn[w17]) / 3), `${sig.endWeek.sarscov2} ${sig.perVirus.sarscov2[w17]}`]);
+  out.push(['tail: from the join week to the newest non-SARI week, without SARI', sig.tailEnd.sarscov2 === wk(19) && keys(sig.tail.sarscov2) === [17, 18, 19].map(wk).join(',')
+    && near(sig.tail.sarscov2[w17], (z2[w17] + zn[w17]) / 2) && sig.tailSources.sarscov2[wk(18)].join() === 'Abwasser,Sentinel', JSON.stringify(sig.tail.sarscov2)]);
+  // A source without a score at the join week stays out of the tail even once it has one
+  const flat = series(0, 20, i => i < 18 ? 0 : 5 + i);
+  sig = computeCombinedSignals({ww: {sarscov2: flat}, sari: getSariWeekly(sariRows), sent: sent2});
+  out.push(['tail keeps the sources of the join week: a source scored only later stays out', !(w17 in calculateZScores(flat)) && wk(19) in calculateZScores(flat)
+    && near(sig.tail.sarscov2[wk(19)], zn[wk(19)]) && sig.tailSources.sarscov2[wk(19)].join() === 'Sentinel', JSON.stringify(sig.tailSources.sarscov2)]);
+  const gap = getSentinelWeekly(bar(Array.from({length: 21}, (_, i) => [i, i === 19 ? null : 1 + (i * 7) % 5, 50])));
+  sig = computeCombinedSignals({ww: {sarscov2: ww2}, sari: getSariWeekly(sariRows), sent: gap});
+  out.push(['tail ends where one of its sources has no score', sig.tailEnd.sarscov2 === wk(18) && keys(sig.tail.sarscov2) === [17, 18].map(wk).join(','), keys(sig.tail.sarscov2)]);
+  const three = v => series(0, 15, i => 10 + ((i * (v + 3) * 7) % 11));
+  const ww3 = () => ({sarscov2: three(0), influenza: three(1), rsv: three(2)});
+  let w3 = ww3(); delete w3.rsv[wk(12)];
+  sig = computeCombinedSignals({ww: w3, sari: {}, sent: noSent});
+  const w10 = wk(10);
+  out.push(['Gesamt only where all three viruses have a value', !(wk(12) in sig.gesamt) && wk(13) in sig.gesamt
+    && near(sig.gesamt[w10], (sig.perVirus.sarscov2[w10] + sig.perVirus.influenza[w10] + sig.perVirus.rsv[w10]) / 3), keys(sig.gesamt)]);
+  w3 = ww3(); delete w3.rsv[wk(14)];
+  const sari3 = {sarscov2: series(0, 12, i => i % 3), influenza: series(0, 12, i => i % 4), rsv: series(0, 12, i => i % 5)};
+  sig = computeCombinedSignals({ww: w3, sari: sari3, sent: noSent});
+  out.push(['Gesamt tail only where all three tails have a value', keys(sig.tailGesamt) === [12, 13].map(wk).join(',') && sig.tailEnd.sarscov2 === wk(15), keys(sig.tailGesamt)]);
+  return out;
+}"""
+
+
+def signal_cases(browser, url, rep):
+    """The combined signal's rules on synthetic series, in the page's own code."""
+    ctx, page, _ = new_page(browser, DESKTOP)
+    page.goto(bust(url), wait_until="commit", timeout=30000)
+    page.wait_for_function("typeof computeCombinedSignals === 'function'", timeout=45000)
+    for name, ok, detail in page.evaluate(SIGNAL_CASES_JS):
+        rep.check(ok, "signal case", f"{name}{'' if ok else ' ' + str(detail)[:200]}")
+    ctx.close()
+
+
+def signal_numbers(browser, url, data_dir, rep):
+    """Every value of the combined signal against verify_signal.py."""
+    case = "signal numbers"
+    ctx, page, _ = new_page(browser, DESKTOP)
+    page.goto(bust(url), wait_until="commit", timeout=30000)
+    page.wait_for_function("(e => e.style.display === 'none' || e.classList.contains('notice-msg') || e.classList.contains('error-msg'))"
+                           "(document.getElementById('combined-loading'))", timeout=45000)
+    status = page.evaluate("(e => e.style.display === 'none' ? '' : e.innerText)(document.getElementById('combined-loading'))")
+    if status:
+        rep.check(False, case, f"a source is missing on the page: {status}")
+        ctx.close()
+        return
+    got = page.evaluate("computeCombinedSignals()")
+    want = verify_signal.compute(data_dir)
+    bad, n = [], 0
+    for key in ("perVirus", "tail"):
+        for v in VIRUSES:
+            g, w = got[key][v], want[key][v]
+            if set(g) != set(w):
+                bad.append(f"{key} {v} weeks {sorted(set(g) ^ set(w))[:4]}")
+            for k in set(g) & set(w):
+                n += 1
+                if abs(g[k] - w[k]) > 1e-6:
+                    bad.append(f"{key} {v} {k} page {g[k]:.4f} vs {w[k]:.4f}")
+    for key in ("gesamt", "tailGesamt"):
+        g, w = got[key], want[key]
+        if set(g) != set(w):
+            bad.append(f"{key} weeks {sorted(set(g) ^ set(w))[:4]}")
+        n += len(g)
+        bad += [f"{key} {k} page {g[k]:.4f} vs {w[k]:.4f}" for k in set(g) & set(w) if abs(g[k] - w[k]) > 1e-6]
+    for key in ("sources", "tailSources", "endWeek", "tailEnd"):
+        if got[key] != want[key]:
+            bad.append(f"{key} differs")
+    rep.check(n > 0 and not bad, case, f"{n} values, {len(bad)} mismatches {bad[:3] or ''}".rstrip())
+    ends = page.evaluate("""() => Object.fromEntries(combinedChart.getOption().series
+        .map(s => [s.id || s.name, s.data.length ? s.data[s.data.length - 1][0] : null]))""")
+    monday = lambda k: verify_signal.week_monday(k).isoformat() if k else None  # noqa: E731
+    want_ends = {"gesamt": monday(max(want["gesamt"], default=None)), "tail-gesamt": monday(max(want["tailGesamt"], default=None))}
+    rep.check(all(ends.get(k) == x for k, x in want_ends.items() if x) and not any(str(k).startswith("__") for k in ends),
+              case, f"Gesamt ends at {ends.get('gesamt')}, its provisional tail at {ends.get('tail-gesamt')}, no provisional box")
+    ctx.close()
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--url", default="https://virenradar.at/")
-    ap.add_argument("--data-dir", help="checkout of the data branch; enables the map cross-check")
+    ap.add_argument("--data-dir", help="checkout of the data branch; enables the map and signal cross-checks")
     ap.add_argument("--chrome", action="store_true", help="use the installed Google Chrome instead of Playwright's Chromium")
     a = ap.parse_args()
     url = a.url if a.url.endswith("/") or "?" in a.url else a.url + "/"
@@ -213,8 +341,10 @@ def main():
             normal_load(browser, url, {**DESKTOP, "color_scheme": "dark"}, rep, f"{name} 1280 dark")
             if name == "chromium":
                 offline_reload(browser, url, rep, f"{name} 390 offline")
+                signal_cases(browser, url, rep)
                 if a.data_dir:
                     map_numbers(browser, url, a.data_dir, rep)
+                    signal_numbers(browser, url, a.data_dir, rep)
             browser.close()
     print(f"{len(rep.failures)} failures in {time.time() - t0:.0f} s")
     for f in rep.failures:
