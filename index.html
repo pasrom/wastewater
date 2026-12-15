@@ -3116,9 +3116,9 @@
         }
         return result;
     }
-    function getSariWeekly() {
-        if (!dataPool.sari) return {};
-        const f = dataPool.sari.filter(r => r.date);
+    function getSariWeekly(rows = dataPool.sari) {
+        if (!rows) return {};
+        const f = rows.filter(r => r.date);
         const g = {};
         for (const row of f) {
             const w = dateToISOWeek(row.date);
@@ -3133,14 +3133,14 @@
             rsv: Object.fromEntries(Object.entries(g).map(([w, d]) => [w, d.RSV]))
         };
     }
-    function getSentinelWeekly() {
-        if (!dataPool.sentinelBar) return { sarscov2: {}, influenza: {}, rsv: {} };
+    function getSentinelWeekly(bar = dataPool.sentinelBar) {
+        if (!bar) return { sarscov2: {}, influenza: {}, rsv: {} };
         const out = { sarscov2: {}, influenza: {}, rsv: {} };
-        for (const wl of dataPool.sentinelBar.weeks) {
+        for (const wl of bar.weeks) {
             const m = wl.match(/KW(\d+)\/(\d+)/);
             if (!m) continue;
             const iso = `${m[2]}-W${m[1].padStart(2, '0')}`;
-            const wd = dataPool.sentinelBar.data[wl] || {};
+            const wd = bar.data[wl] || {};
             out.sarscov2[iso] = wd['Covid-19'] || 0;
             out.influenza[iso] = (wd['Inf_A'] || 0) + (wd['Inf_B'] || 0) + (wd['Inf_C'] || 0);
             out.rsv[iso] = wd['RSV'] || 0;
@@ -3148,10 +3148,8 @@
         return out;
     }
 
-    function computeCombinedSignals() {
-        const ww = getWastewaterWeekly();
-        const sari = getSariWeekly();
-        const sent = getSentinelWeekly();
+    // Inputs are parameters so the smoke test can feed synthetic series
+    function computeCombinedSignals({ ww = getWastewaterWeekly(), sari = getSariWeekly(), sent = getSentinelWeekly() } = {}) {
         const viruses = ['sarscov2', 'influenza', 'rsv'];
         const sources = [{ d: ww }, { d: sari }, { d: sent }];
         const z = {};
