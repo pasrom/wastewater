@@ -1,13 +1,13 @@
 {
   "visdat": {
-    "1bcb1f03678": [
+    "1ab48c521510a0": [
       "function () ",
       "plotlyVisDat"
     ]
   },
-  "cur_data": "1bcb1f03678",
+  "cur_data": "1ab48c521510a0",
   "attrs": {
-    "1bcb1f03678": {
+    "1ab48c521510a0": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -20,7 +20,7 @@
       ],
       "type": "scatter"
     },
-    "1bcb1f03678.1": {
+    "1ab48c521510a0.1": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -494,7 +494,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.2": {
+    "1ab48c521510a0.2": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -976,7 +976,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.3": {
+    "1ab48c521510a0.3": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -1458,7 +1458,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.4": {
+    "1ab48c521510a0.4": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -1940,7 +1940,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.5": {
+    "1ab48c521510a0.5": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -2406,7 +2406,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.6": {
+    "1ab48c521510a0.6": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -2880,7 +2880,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.7": {
+    "1ab48c521510a0.7": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -3362,7 +3362,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.8": {
+    "1ab48c521510a0.8": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -3844,7 +3844,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.9": {
+    "1ab48c521510a0.9": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -4302,7 +4302,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.10": {
+    "1ab48c521510a0.10": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -4776,7 +4776,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.11": {
+    "1ab48c521510a0.11": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -5258,7 +5258,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.12": {
+    "1ab48c521510a0.12": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -5732,7 +5732,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.13": {
+    "1ab48c521510a0.13": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -6166,7 +6166,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.14": {
+    "1ab48c521510a0.14": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -6632,7 +6632,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.15": {
+    "1ab48c521510a0.15": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -7090,7 +7090,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.16": {
+    "1ab48c521510a0.16": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -7556,7 +7556,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.17": {
+    "1ab48c521510a0.17": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -8006,7 +8006,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.18": {
+    "1ab48c521510a0.18": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -8488,7 +8488,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.19": {
+    "1ab48c521510a0.19": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -8954,7 +8954,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.20": {
+    "1ab48c521510a0.20": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -9444,7 +9444,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "1bcb1f03678.21": {
+    "1ab48c521510a0.21": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -10847,7 +10847,7 @@
       "hoverinfo": "text",
       "inherit": true
     },
-    "1bcb1f03678.22": {
+    "1ab48c521510a0.22": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -12252,7 +12252,7 @@
       "hoverinfo": "text",
       "inherit": true
     },
-    "1bcb1f03678.23": {
+    "1ab48c521510a0.23": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -13655,7 +13655,7 @@
       "hoverinfo": "text",
       "inherit": true
     },
-    "1bcb1f03678.24": {
+    "1ab48c521510a0.24": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -15061,7 +15061,7 @@
       "visible": true,
       "inherit": true
     },
-    "1bcb1f03678.25": {
+    "1ab48c521510a0.25": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -15536,7 +15536,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.26": {
+    "1ab48c521510a0.26": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -15548,8 +15548,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 325.97060611323377,
       "name": "Wulkaprodersdorf",
       "line": {
         "color": "#E63946",
@@ -15734,7 +15734,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.27": {
+    "1ab48c521510a0.27": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -16217,7 +16217,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.28": {
+    "1ab48c521510a0.28": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -16229,8 +16229,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 498.90181818181816,
       "name": "Millstätter See",
       "line": {
         "color": "#F4A261",
@@ -16418,7 +16418,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.29": {
+    "1ab48c521510a0.29": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -16901,7 +16901,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.30": {
+    "1ab48c521510a0.30": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -16913,8 +16913,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 557.2472758620689,
       "name": "Wörthersee Ost",
       "line": {
         "color": "#F4A261",
@@ -17102,7 +17102,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.31": {
+    "1ab48c521510a0.31": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -17585,7 +17585,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.32": {
+    "1ab48c521510a0.32": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -17597,8 +17597,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 166.08305970303368,
       "name": "An der Traisen",
       "line": {
         "color": "#D0E300",
@@ -17786,7 +17786,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.33": {
+    "1ab48c521510a0.33": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -18253,7 +18253,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.34": {
+    "1ab48c521510a0.34": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -18265,8 +18265,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 632.895589361935,
       "name": "Amstetten",
       "line": {
         "color": "#D0E300",
@@ -18448,7 +18448,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.35": {
+    "1ab48c521510a0.35": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -18923,7 +18923,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.36": {
+    "1ab48c521510a0.36": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -18935,8 +18935,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 228.2416,
       "name": "Wr. Neustadt-Süd",
       "line": {
         "color": "#D0E300",
@@ -19121,7 +19121,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.37": {
+    "1ab48c521510a0.37": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -19604,7 +19604,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.38": {
+    "1ab48c521510a0.38": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -19616,8 +19616,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 481.05051333333336,
       "name": "Asten",
       "line": {
         "color": "#2A9D8F",
@@ -19805,7 +19805,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.39": {
+    "1ab48c521510a0.39": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -20288,7 +20288,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.40": {
+    "1ab48c521510a0.40": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -20300,8 +20300,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 475.5392731823424,
       "name": "Traunsee-Nord",
       "line": {
         "color": "#2A9D8F",
@@ -20489,7 +20489,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.41": {
+    "1ab48c521510a0.41": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -20948,7 +20948,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.42": {
+    "1ab48c521510a0.42": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -20960,8 +20960,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 255.11633333333333,
       "name": "Welser Heide",
       "line": {
         "color": "#2A9D8F",
@@ -21140,7 +21140,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.43": {
+    "1ab48c521510a0.43": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21615,7 +21615,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.44": {
+    "1ab48c521510a0.44": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21627,8 +21627,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 306.76316376894266,
       "name": "Salzach-Pongau",
       "line": {
         "color": "#00B4D8",
@@ -21813,7 +21813,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.45": {
+    "1ab48c521510a0.45": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -22296,7 +22296,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.46": {
+    "1ab48c521510a0.46": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -22308,8 +22308,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 268.2252336448598,
       "name": "Siggerwiesen",
       "line": {
         "color": "#00B4D8",
@@ -22497,7 +22497,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.47": {
+    "1ab48c521510a0.47": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -22972,7 +22972,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.48": {
+    "1ab48c521510a0.48": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -22984,8 +22984,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-24",
+      "y": 133.40053571428572,
       "name": "Kapfenberg/Mürz",
       "line": {
         "color": "#457B9D",
@@ -23170,7 +23170,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.49": {
+    "1ab48c521510a0.49": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -23605,7 +23605,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.50": {
+    "1ab48c521510a0.50": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -23617,8 +23617,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-24",
+      "y": 158.78993875554158,
       "name": "Graz-Gössendorf",
       "line": {
         "color": "#457B9D",
@@ -23788,7 +23788,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.51": {
+    "1ab48c521510a0.51": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -24255,7 +24255,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.52": {
+    "1ab48c521510a0.52": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -24267,8 +24267,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-12-08",
+      "y": 240.9880372324339,
       "name": "Wildon",
       "line": {
         "color": "#457B9D",
@@ -24450,7 +24450,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.53": {
+    "1ab48c521510a0.53": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -24909,7 +24909,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.54": {
+    "1ab48c521510a0.54": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -24921,8 +24921,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-24",
+      "y": 233.98481570535813,
       "name": "Innsbruck",
       "line": {
         "color": "#9D4EDD",
@@ -25101,7 +25101,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.55": {
+    "1ab48c521510a0.55": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -25568,7 +25568,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.56": {
+    "1ab48c521510a0.56": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -25580,8 +25580,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-24",
+      "y": 222.31830387372452,
       "name": "Kirchbichl",
       "line": {
         "color": "#9D4EDD",
@@ -25763,7 +25763,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.57": {
+    "1ab48c521510a0.57": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -26214,7 +26214,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.58": {
+    "1ab48c521510a0.58": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -26226,8 +26226,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-12-01",
+      "y": 106.5813543741382,
       "name": "Strass",
       "line": {
         "color": "#9D4EDD",
@@ -26403,7 +26403,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.59": {
+    "1ab48c521510a0.59": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -26886,7 +26886,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.60": {
+    "1ab48c521510a0.60": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -26898,8 +26898,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 757.6862242776104,
       "name": "Meiningen",
       "line": {
         "color": "#F141A8",
@@ -27087,7 +27087,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.61": {
+    "1ab48c521510a0.61": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -27554,7 +27554,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.62": {
+    "1ab48c521510a0.62": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -27566,8 +27566,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-24",
+      "y": 160.15125238108777,
       "name": "Hofsteig",
       "line": {
         "color": "#F141A8",
@@ -27749,7 +27749,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.63": {
+    "1ab48c521510a0.63": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -28240,7 +28240,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "1bcb1f03678.64": {
+    "1ab48c521510a0.64": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -28252,8 +28252,8 @@
         20
       ],
       "type": "scatter",
-      "x": 1,
-      "y": 1,
+      "x": "2025-11-17",
+      "y": 392.7399374369324,
       "name": "Wien",
       "line": {
         "color": "#8D6E63",
@@ -47075,10 +47075,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        325.97060611323377
       ],
       "name": "Wulkaprodersdorf",
       "line": {
@@ -47814,10 +47814,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        498.90181818181816
       ],
       "name": "Millstätter See",
       "line": {
@@ -48556,10 +48556,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        557.2472758620689
       ],
       "name": "Wörthersee Ost",
       "line": {
@@ -49298,10 +49298,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        166.08305970303368
       ],
       "name": "An der Traisen",
       "line": {
@@ -50022,10 +50022,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        632.895589361935
       ],
       "name": "Amstetten",
       "line": {
@@ -50749,10 +50749,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        228.2416
       ],
       "name": "Wr. Neustadt-Süd",
       "line": {
@@ -51488,10 +51488,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        481.05051333333336
       ],
       "name": "Asten",
       "line": {
@@ -52230,10 +52230,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        475.5392731823424
       ],
       "name": "Traunsee-Nord",
       "line": {
@@ -52945,10 +52945,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        255.11633333333333
       ],
       "name": "Welser Heide",
       "line": {
@@ -53669,10 +53669,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        306.76316376894266
       ],
       "name": "Salzach-Pongau",
       "line": {
@@ -54408,10 +54408,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        268.2252336448598
       ],
       "name": "Siggerwiesen",
       "line": {
@@ -55141,10 +55141,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-24"
       ],
       "y": [
-        1
+        133.40053571428572
       ],
       "name": "Kapfenberg/Mürz",
       "line": {
@@ -55826,10 +55826,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-24"
       ],
       "y": [
-        1
+        158.78993875554158
       ],
       "name": "Graz-Gössendorf",
       "line": {
@@ -56532,10 +56532,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-12-08"
       ],
       "y": [
-        1
+        240.9880372324339
       ],
       "name": "Wildon",
       "line": {
@@ -57241,10 +57241,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-24"
       ],
       "y": [
-        1
+        233.98481570535813
       ],
       "name": "Innsbruck",
       "line": {
@@ -57956,10 +57956,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-24"
       ],
       "y": [
-        1
+        222.31830387372452
       ],
       "name": "Kirchbichl",
       "line": {
@@ -58656,10 +58656,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-12-01"
       ],
       "y": [
-        1
+        106.5813543741382
       ],
       "name": "Strass",
       "line": {
@@ -59386,10 +59386,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        757.6862242776104
       ],
       "name": "Meiningen",
       "line": {
@@ -60110,10 +60110,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-24"
       ],
       "y": [
-        1
+        160.15125238108777
       ],
       "name": "Hofsteig",
       "line": {
@@ -60855,10 +60855,10 @@
       "mode": "lines+markers",
       "type": "scatter",
       "x": [
-        1
+        "2025-11-17"
       ],
       "y": [
-        1
+        392.7399374369324
       ],
       "name": "Wien",
       "line": {
