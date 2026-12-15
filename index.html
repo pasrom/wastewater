@@ -183,14 +183,14 @@
                     <h3>Kombiniertes Virensignal <span class="experimental-tag">experimentell</span></h3>
                     <button type="button" class="theme-toggle chart-save" data-chart="signal" aria-label="Diagramm „Kombiniertes Virensignal“ als Bild speichern" title="Als Bild speichern" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
                 </div>
-                <p class="subtitle">Z-Score normalisiert aus Abwasser (AGES), Sentinel (MedUni Wien) und SARI-Aufnahmen</p>
+                <p class="subtitle">Abweichung vom vorangegangenen halben Jahr – aus Abwasser (AGES), Sentinel (MedUni Wien) und SARI-Aufnahmen</p>
             </header>
             <div class="sari-content">
                 <div class="chart-wrap">
-                    <div id="combined-chart-ec" class="ec-chart" role="img" aria-label="Liniendiagramm: kombiniertes Virensignal als Z-Score über die Zeit"></div>
+                    <div id="combined-chart-ec" class="ec-chart" role="img" aria-label="Liniendiagramm: kombiniertes Virensignal über die Zeit, als Abweichung vom vorangegangenen halben Jahr"></div>
                     <div id="combined-loading" class="loading-msg">Lade und berechne kombiniertes Signal…</div>
                 </div>
-                <p class="footnote">Lesart: 0 = Mittel der vorangegangenen 26 Wochen, +1 = eine Standardabweichung darüber, ab etwa +2 deutlich über dem Üblichen. Jede Quelle wird für sich normalisiert, danach werden die Quellen je Virus gemittelt. Die beiden jüngsten SARI-Wochen sind vorläufig (gestrichelt umrahmt).</p>
+                <p class="footnote">Lesart: Die Linien zeigen, wie stark eine Woche vom Mittel der 26 Wochen davor abweicht – also die Veränderung, nicht die Höhe. 0 = wie im Mittel dieses halben Jahres, +1 = eine Standardabweichung (die übliche Schwankung dieses Zeitraums) darüber. Zu Beginn einer Herbstwelle liegen die Werte regelmäßig über +2, weil der Sommer davor ruhig war; im Verlauf einer Welle sinken sie wieder, auch wenn die Zahlen noch hoch sind. Jede Quelle wird für sich berechnet (Abwasser: Viruslast, Sentinel: Anteil positiver Proben, SARI: Aufnahmen im Spital) und dann je Virus gemittelt; „Gesamt“ ist das Mittel der drei Viren. Hat eine Quelle in einer Woche keinen Vergleichswert, zählt sie dort nicht mit (steht im Tooltip). Die beiden jüngsten SARI-Wochen sind durch Nachmeldungen noch stark unvollständig und fließen nicht ein; eine gestrichelte Verlängerung zeigt, falls vorhanden, die Wochen danach nur aus Abwasser und Sentinel, vorläufig.<span id="combined-note"></span></p>
             </div>
         </section>
 
@@ -906,8 +906,8 @@
         provisionalSeries(cats[Math.max(0, cats.length - SARI_PROVISIONAL_WEEKS)], cats[cats.length - 1], { boxed: false });
     // Time axis: from half a week before the second-newest week to half a
     // week after the newest, so the box covers both points.
-    const provisionalTime = (lastYmd, label) =>
-        provisionalSeries(shiftYMD(lastYmd, -(7 * (SARI_PROVISIONAL_WEEKS - 1) + 3)), shiftYMD(lastYmd, 3), { label });
+    const provisionalTime = lastYmd =>
+        provisionalSeries(shiftYMD(lastYmd, -(7 * (SARI_PROVISIONAL_WEEKS - 1) + 3)), shiftYMD(lastYmd, 3));
 
     // German message for a failed load; a network failure surfaces as a bare
     // TypeError ("Failed to fetch") that tells a reader nothing.
@@ -3070,27 +3070,40 @@
 
     // ==================== 2. Kombiniertes Virensignal ====================
     let combinedChart = initChart('combined-chart-ec');
-    // ~6-month rolling baseline — captures one full season without diluting recent trend
+    // 26 calendar weeks: half a year, so the baseline of an autumn week is the quiet summer before it
     const ZSCORE_WINDOW = 26;
     const ZSCORE_MIN_WEEKS = 8;
+    // Week number since a fixed Monday; the rounding absorbs DST hours
+    const WEEK_EPOCH = mondayOfISOWeek(2020, 1);
+    const weekIndex = w => Math.round((isoWeekToDate(w) - WEEK_EPOCH) / 6048e5);
+    const mean = vals => vals.reduce((a, b) => a + b, 0) / vals.length;
+    // Labels of the three sources, also the tooltip's words
+    const SIGNAL_WW = 'Abwasser', SIGNAL_SARI = 'SARI', SIGNAL_SENT = 'Sentinel';
 
-    function calculateZScores(weeklyData) {
-        const sorted = Object.keys(weeklyData).sort();
+    // Deviation of each week from the ZSCORE_WINDOW calendar weeks before it,
+    // in (population) standard deviations of that window. A week whose window
+    // holds fewer than ZSCORE_MIN_WEEKS values, or does not vary, gets no
+    // value at all: a 0 there would be averaged in as "normal".
+    // sdFloor(week), if given, is the smallest SD the week is divided by.
+    function calculateZScores(weeklyData, sdFloor) {
+        const byIndex = new Map();
+        for (const [w, v] of Object.entries(weeklyData)) {
+            if (v != null && Number.isFinite(v)) byIndex.set(weekIndex(w), v);
+        }
         const out = {};
-        for (let i = 0; i < sorted.length; i++) {
-            const w = sorted[i], v = weeklyData[w];
-            if (v == null || isNaN(v)) continue;
-            const winStart = Math.max(0, i - ZSCORE_WINDOW);
+        for (const [w, v] of Object.entries(weeklyData)) {
+            if (v == null || !Number.isFinite(v)) continue;
+            const i = weekIndex(w);
             const vals = [];
-            for (let j = winStart; j < i; j++) {
-                const x = weeklyData[sorted[j]];
-                if (x != null && !isNaN(x)) vals.push(x);
+            for (let k = 1; k <= ZSCORE_WINDOW; k++) {
+                if (byIndex.has(i - k)) vals.push(byIndex.get(i - k));
             }
-            if (vals.length < ZSCORE_MIN_WEEKS) { out[w] = 0; continue; }
-            const m = vals.reduce((a, b) => a + b, 0) / vals.length;
-            const variance = vals.reduce((s, x) => s + (x - m) ** 2, 0) / vals.length;
-            const sd = Math.sqrt(variance);
-            out[w] = sd > 0 ? (v - m) / sd : 0;
+            if (vals.length < ZSCORE_MIN_WEEKS) continue;
+            const m = mean(vals);
+            const sd = Math.sqrt(mean(vals.map(x => (x - m) ** 2)));
+            const s = sdFloor ? Math.max(sd, sdFloor(w)) : sd;
+            if (!(s > 1e-9)) continue;
+            out[w] = (v - m) / s;
         }
         return out;
     }
@@ -3110,118 +3123,185 @@
             const wkly = {};
             for (const [w, vals] of Object.entries(groups)) {
                 const v = vals.filter(x => x != null && !isNaN(x));
-                if (v.length > 0) wkly[w] = v.reduce((a, b) => a + b, 0) / v.length;
+                if (v.length > 0) wkly[w] = mean(v);
             }
             result[key] = wkly;
         }
         return result;
     }
+    // Admissions per week, without the newest SARI_PROVISIONAL_WEEKS: those
+    // still receive late reports (a first report is about half the final count)
     function getSariWeekly(rows = dataPool.sari) {
         if (!rows) return {};
-        const f = rows.filter(r => r.date);
         const g = {};
-        for (const row of f) {
+        for (const row of rows) {
+            if (!row.date) continue;
             const w = dateToISOWeek(row.date);
-            if (!g[w]) g[w] = { COVID: 0, INFLUENZA: 0, RSV: 0 };
-            g[w].COVID += row.COVID || 0;
-            g[w].INFLUENZA += row.INFLUENZA || 0;
-            g[w].RSV += row.RSV || 0;
+            if (!g[w]) g[w] = { sarscov2: 0, influenza: 0, rsv: 0 };
+            g[w].sarscov2 += row.COVID || 0;
+            g[w].influenza += row.INFLUENZA || 0;
+            g[w].rsv += row.RSV || 0;
         }
-        return {
-            sarscov2: Object.fromEntries(Object.entries(g).map(([w, d]) => [w, d.COVID])),
-            influenza: Object.fromEntries(Object.entries(g).map(([w, d]) => [w, d.INFLUENZA])),
-            rsv: Object.fromEntries(Object.entries(g).map(([w, d]) => [w, d.RSV]))
-        };
-    }
-    function getSentinelWeekly(bar = dataPool.sentinelBar) {
-        if (!bar) return { sarscov2: {}, influenza: {}, rsv: {} };
+        const weeks = Object.keys(g).sort().slice(0, -SARI_PROVISIONAL_WEEKS);
         const out = { sarscov2: {}, influenza: {}, rsv: {} };
-        for (const wl of bar.weeks) {
-            const m = wl.match(/KW(\d+)\/(\d+)/);
-            if (!m) continue;
-            const iso = `${m[2]}-W${m[1].padStart(2, '0')}`;
-            const wd = bar.data[wl] || {};
-            out.sarscov2[iso] = wd['Covid-19'] || 0;
-            out.influenza[iso] = (wd['Inf_A'] || 0) + (wd['Inf_B'] || 0) + (wd['Inf_C'] || 0);
-            out.rsv[iso] = wd['RSV'] || 0;
+        for (const w of weeks) for (const v of Object.keys(out)) out[v][w] = g[w][v];
+        return out;
+    }
+    // Positivity (share of the Einsendungen with the virus, in %) per week; a
+    // week without a record or without Einsendungen is left out, not read as 0
+    function getSentinelWeekly(bar = dataPool.sentinelBar) {
+        const out = { share: { sarscov2: {}, influenza: {}, rsv: {} }, eins: {} };
+        if (!bar) return out;
+        for (const label of bar.weeks) {
+            const d = sentinelWeekDate(label);
+            if (!d || !(label in bar.data) || !(+bar.einsendungen[label] > 0)) continue;
+            const w = dateToISOWeek(d);
+            out.eins[w] = +bar.einsendungen[label];
+            for (const v of Object.keys(out.share)) out.share[v][w] = sentinelShare(bar, label, SENTINEL_ROWS_BY_VIRUS[v]).pct;
         }
         return out;
     }
 
-    // Inputs are parameters so the smoke test can feed synthetic series
+    // Per virus the mean of the sources' scores, for every week up to endWeek
+    // (the newest week every source of that virus has). After it, a dashed
+    // "vorläufig" tail from the sources other than SARI that have a score at
+    // endWeek, and only as long as each of them keeps one, so its slope never
+    // mixes source sets: a source that gains a score later stays out, one that
+    // loses it ends the tail. Gesamt (and its tail) only where all three
+    // viruses have a value.
+    // Inputs are parameters so the smoke test can feed synthetic series.
     function computeCombinedSignals({ ww = getWastewaterWeekly(), sari = getSariWeekly(), sent = getSentinelWeekly() } = {}) {
         const viruses = ['sarscov2', 'influenza', 'rsv'];
-        const sources = [{ d: ww }, { d: sari }, { d: sent }];
-        const z = {};
+        // One detection moves a week's Sentinel score by at most 1
+        const sentFloor = w => 100 / sent.eins[w];
+        const res = { perVirus: {}, sources: {}, present: {}, newest: {}, endWeek: {}, tail: {}, tailSources: {}, tailEnd: {}, gesamt: {}, tailGesamt: {} };
         for (const v of viruses) {
-            z[v] = [];
-            for (const s of sources) {
-                const w = s.d[v];
-                if (w && Object.keys(w).length > 0) z[v].push(calculateZScores(w));
+            const series = [
+                { name: SIGNAL_WW, d: ww[v] },
+                { name: SIGNAL_SARI, d: sari[v] },
+                { name: SIGNAL_SENT, d: sent.share[v], floor: sentFloor }
+            ].filter(s => s.d && Object.keys(s.d).length)
+                .map(s => ({ ...s, z: calculateZScores(s.d, s.floor), newest: Object.keys(s.d).sort().pop() }));
+            res.present[v] = series.map(s => s.name);
+            res.newest[v] = Object.fromEntries(series.map(s => [s.name, s.newest]));
+            const pv = res.perVirus[v] = {}, src = res.sources[v] = {};
+            const tl = res.tail[v] = {}, tsrc = res.tailSources[v] = {};
+            if (!series.length) continue;
+            const minNewest = list => list.map(s => s.newest).sort()[0];
+            const end = res.endWeek[v] = minNewest(series);
+            for (const w of new Set(series.flatMap(s => Object.keys(s.z)))) {
+                const has = series.filter(s => s.z[w] != null);
+                if (w > end || !has.length) continue;
+                pv[w] = mean(has.map(s => s.z[w]));
+                src[w] = has.map(s => s.name);
             }
-        }
-        const allWeeks = new Set();
-        for (const v of viruses) for (const s of z[v]) Object.keys(s).forEach(w => allWeeks.add(w));
-        const sortedWeeks = [...allWeeks].sort();
-        const perVirus = {};
-        for (const v of viruses) {
-            perVirus[v] = {};
-            for (const w of sortedWeeks) {
-                const vals = z[v].map(s => s[w]).filter(x => x != null && !isNaN(x));
-                if (vals.length > 0) perVirus[v][w] = vals.reduce((a, b) => a + b, 0) / vals.length;
+            // The tail keeps the non-SARI sources scored at endWeek, week by week
+            const join = series.filter(s => s.name !== SIGNAL_SARI && s.z[end] != null);
+            if (!join.length || !series.some(s => s.name === SIGNAL_SARI)) continue;
+            const weeks = [];
+            for (const d = isoWeekToDate(end); dateToISOWeek(d) <= minNewest(join); d.setDate(d.getDate() + 7)) {
+                const w = dateToISOWeek(d);
+                if (join.some(s => s.z[w] == null)) break;
+                weeks.push(w);
             }
+            if (weeks.length < 2) continue;
+            for (const w of weeks) {
+                tl[w] = mean(join.map(s => s.z[w]));
+                tsrc[w] = join.map(s => s.name);
+            }
+            res.tailEnd[v] = weeks[weeks.length - 1];
         }
-        const gesamt = {};
-        for (const w of sortedWeeks) {
-            const vals = viruses.map(v => perVirus[v][w]).filter(x => x != null && !isNaN(x));
-            if (vals.length > 0) gesamt[w] = vals.reduce((a, b) => a + b, 0) / vals.length;
-        }
-        return { perVirus, gesamt, sortedWeeks };
+        const allThree = (by, out) => {
+            const weeks = new Set(viruses.flatMap(v => Object.keys(by[v])));
+            for (const w of weeks) {
+                const vals = viruses.map(v => by[v][w]);
+                if (vals.every(x => x != null)) out[w] = mean(vals);
+            }
+        };
+        allThree(res.perVirus, res.gesamt);
+        allThree(res.tail, res.tailGesamt);
+        return res;
     }
 
+    // Points for every Monday from the first to the last week of `byWeek`,
+    // null where a week has no value, so the line breaks there
+    function weekPoints(byWeek) {
+        const weeks = Object.keys(byWeek).sort();
+        if (!weeks.length) return [];
+        const out = [];
+        const last = isoWeekToDate(weeks[weeks.length - 1]);
+        for (const d = isoWeekToDate(weeks[0]); d <= last; d.setDate(d.getDate() + 7)) {
+            out.push([isoToYMD(d), byWeek[dateToISOWeek(d)] ?? null]);
+        }
+        return out;
+    }
+    // Final and provisional range of the chart ("Endgültig bis …"), for the
+    // footnote and the saved image
+    let combinedRangeText = '';
+
     function renderCombinedSignal() {
-        const { perVirus, gesamt, sortedWeeks } = computeCombinedSignals();
+        const sig = computeCombinedSignals();
         const labels = { sarscov2: 'SARS-CoV-2', influenza: 'Influenza', rsv: 'RSV' };
         const colors = { sarscov2: SARI_COLORS.COVID, influenza: SARI_COLORS.INFLUENZA, rsv: SARI_COLORS.RSV };
-        const legendNames = [];
-        const series = [];
-        for (const v of ['sarscov2', 'influenza', 'rsv']) {
-            const data = sortedWeeks.filter(w => perVirus[v][w] != null).map(w => {
-                const d = isoWeekToDate(w);
-                return [d ? isoToYMD(d) : null, perVirus[v][w]];
-            }).filter(p => p[0]);
-            legendNames.push(labels[v]);
-            series.push({
-                name: labels[v], type: 'line', smooth: true, showSymbol: false,
-                lineStyle: { color: colors[v], width: 2 }, itemStyle: { color: colors[v] },
-                data
-            });
-        }
-        const gesamtData = sortedWeeks.filter(w => gesamt[w] != null).map(w => {
-            const d = isoWeekToDate(w);
-            return [d ? isoToYMD(d) : null, gesamt[w]];
-        }).filter(p => p[0]);
-        legendNames.push('Gesamt');
         const ink = CHART_INK[themeMode()].strong;
-        const lastSari = dataPool.sari && lastFromRows(dataPool.sari);
-        series.push({
-            name: 'Gesamt', type: 'line', showSymbol: false,
-            lineStyle: { color: ink, width: 3, type: 'dashed' },
-            itemStyle: { color: ink },
-            data: gesamtData
-        });
-        // SARI's newest weeks are still filling in, which pulls the signal down there
-        const zoom = timeZoom(series);
-        if (lastSari) series.push(provisionalTime(isoToYMD(lastSari), 'SARI vorläufig'));
+        const lines = [
+            ...['sarscov2', 'influenza', 'rsv'].map(v => ({ key: v, name: labels[v], color: colors[v], width: 2, solid: sig.perVirus[v], tail: sig.tail[v] })),
+            { key: 'gesamt', name: 'Gesamt', color: ink, width: 3, solid: sig.gesamt, tail: sig.tailGesamt }
+        ];
+        const series = [];
+        for (const l of lines) {
+            const style = type => ({
+                name: l.name, type: 'line', showSymbol: false,
+                lineStyle: { color: l.color, width: l.width, type }, itemStyle: { color: l.color }
+            });
+            // Same name as the solid line: one legend entry toggles both
+            series.push({ ...style('solid'), id: l.key, data: weekPoints(l.solid) });
+            if (Object.keys(l.tail).length) series.push({ ...style('dashed'), id: 'tail-' + l.key, data: weekPoints(l.tail) });
+        }
+        const newest = list => list.filter(Boolean).sort().pop();
+        const end = newest(Object.values(sig.endWeek)), tailEnd = newest(Object.values(sig.tailEnd));
+        const kw = w => formatKW(isoWeekToDate(w));
+        // Where Abwasser and Sentinel end in different weeks, the earlier one
+        // ends the line (also a source that stopped updating)
+        const reach = [SIGNAL_WW, SIGNAL_SENT].map(n => [n, newest(Object.values(sig.newest).map(o => o[n]))]).filter(([, w]) => w);
+        const lag = reach.length === 2 && reach[0][1] !== reach[1][1] ? reach.map(([n, w]) => `${n} bis ${kw(w)}`).join(', ') : '';
+        combinedRangeText = !end ? '' : [
+            tailEnd ? `Mit SARI bis ${kw(end)}, gestrichelt ohne SARI bis ${kw(tailEnd)} (vorläufig)` : `Bis ${kw(end)}`,
+            lag && `Daten liegen vor: ${lag}`
+        ].filter(Boolean).join('. ');
+        document.getElementById('combined-note').textContent = combinedRangeText ? ` ${combinedRangeText}.` : '';
 
+        // Which sources a point rests on, where that is not all of them
+        const isTail = p => String(p.seriesId).startsWith('tail-');
+        const note = p => {
+            const w = dateToISOWeek(parseYMD(p.value[0]));
+            const v = String(p.seriesId).replace('tail-', '');
+            if (v === 'gesamt') return isTail(p) ? ' (vorläufig)' : '';
+            if (isTail(p)) {
+                const names = sig.tailSources[v][w];
+                const nonSari = sig.present[v].filter(n => n !== SIGNAL_SARI);
+                return names.length < nonSari.length ? ` (vorläufig, nur ${names.join(', ')})` : ' (vorläufig, ohne SARI)';
+            }
+            const names = sig.sources[v][w];
+            return names.length < sig.present[v].length ? ` (nur ${names.join(', ')})` : '';
+        };
+        // At the join week a virus has a solid and a tail point: show the solid one
+        const rows = axisTooltip(ms => weekHeader(new Date(ms)), (v, p) => fmtDe(v, 2) + note(p));
+        const tooltip = params => rows((params || []).filter(p => !(isTail(p)
+            && params.some(q => !isTail(q) && q.seriesName === p.seriesName && pointValue(q) != null))));
+        const zoom = timeZoom(series);
         const narrow = isNarrow();
         combinedChart.setOption({
             toolbox: TOOLBOX,
-            tooltip: { trigger: 'axis', confine: true, formatter: axisTooltip(ms => weekHeader(new Date(ms)), v => fmtDe(v, 2)) },
-            legend: { top: 40, data: legendNames, padding: [5, 80, 5, 10] },
-            grid: narrow ? narrowGrid(80, 90) : { left: 60, right: 30, top: 90, bottom: 90, containLabel: true },
+            tooltip: { trigger: 'axis', confine: true, formatter: tooltip },
+            legend: { top: 40, data: lines.map(l => l.name), padding: [5, 80, 5, 10] },
+            grid: narrow ? narrowGrid(110, 90) : { left: 60, right: 30, top: 90, bottom: 90, containLabel: true },
             xAxis: TIME_X_AXIS,
-            yAxis: { type: 'value', name: narrow ? 'Z-Score' : 'Z-Score (0 = Durchschnitt)', axisLabel: { formatter: compactNumber } },
+            yAxis: {
+                type: 'value',
+                ...(narrow ? narrowAxisName('Abweichung') : { name: 'Abweichung in Standardabweichungen', nameTextStyle: { align: 'left' } }),
+                axisLabel: { formatter: compactNumber }
+            },
             dataZoom: [
                 { type: 'slider', height: 30, bottom: 10, ...zoom }
             ],
@@ -3837,9 +3917,10 @@
             },
             signal: {
                 el: 'combined-chart-ec', get: () => combinedChart, set: c => { combinedChart = c; }, render: renderCombinedSignal, dep: () => combinedReady,
-                note: () => (m => m.length ? 'Ohne Daten von: ' + m.join(', ') : '')(combinedMissing()),
+                note: () => [(m => m.length ? 'Ohne Daten von: ' + m.join(', ') : '')(combinedMissing()), combinedRangeText].filter(Boolean).join(' · '),
                 sources: () => [['Abwasser', 'wastewater'], ['Sentinel', 'sentinelBar'], ['SARI', 'sari']].filter(([, k]) => dataPool[k]).map(([s]) => s),
-                footnote: () => dataPool.sari ? provisionalNote(false) : ''
+                footnote: () => 'Abweichung vom Mittel der 26 Wochen davor, in Standardabweichungen: zeigt Veränderung, nicht Höhe.'
+                    + (dataPool.sari ? ' Die beiden jüngsten SARI-Wochen fließen nicht ein (Nachmeldungen).' : '')
             },
             saisonvergleich: {
                 el: 'season-chart-ec', get: () => seasonChart, set: c => { seasonChart = c; }, render: renderSeason, dep: () => true,
