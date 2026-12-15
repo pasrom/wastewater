@@ -793,6 +793,10 @@ footer .impressum a {
     font-weight: 600;
 }
 
+.tt-row {
+    display: flow-root;
+}
+
 .range-caption,
 .chart-legend-note {
     font-size: 0.85rem;

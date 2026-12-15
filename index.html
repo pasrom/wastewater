@@ -190,7 +190,7 @@
                     <div id="combined-chart-ec" class="ec-chart" role="img" aria-label="Liniendiagramm: kombiniertes Virensignal über die Zeit, als Abweichung vom vorangegangenen halben Jahr"></div>
                     <div id="combined-loading" class="loading-msg">Lade und berechne kombiniertes Signal…</div>
                 </div>
-                <p class="footnote">Lesart: Die Linien zeigen, wie stark eine Woche vom Mittel der 26 Wochen davor abweicht – also die Veränderung, nicht die Höhe. 0 = wie im Mittel dieses halben Jahres, +1 = eine Standardabweichung (die übliche Schwankung dieses Zeitraums) darüber. Zu Beginn einer Herbstwelle liegen die Werte regelmäßig über +2, weil der Sommer davor ruhig war; im Verlauf einer Welle sinken sie wieder, auch wenn die Zahlen noch hoch sind. Jede Quelle wird für sich berechnet (Abwasser: Viruslast, Sentinel: Anteil positiver Proben, SARI: Aufnahmen im Spital) und dann je Virus gemittelt; „Gesamt“ ist das Mittel der drei Viren. Hat eine Quelle in einer Woche keinen Vergleichswert, zählt sie dort nicht mit (steht im Tooltip). Die beiden jüngsten SARI-Wochen sind durch Nachmeldungen noch stark unvollständig und fließen nicht ein; eine gestrichelte Verlängerung zeigt, falls vorhanden, die Wochen danach nur aus Abwasser und Sentinel, vorläufig.<span id="combined-note"></span></p>
+                <p class="footnote">Lesart: Die Linien zeigen, wie stark eine Woche vom Mittel der 26 Wochen davor abweicht – also die Veränderung, nicht die Höhe. 0 = wie im Mittel dieses halben Jahres, +1 = eine Standardabweichung (die übliche Schwankung dieses Zeitraums) darüber. Zu Beginn einer Herbstwelle liegen die Werte regelmäßig über +2, weil der Sommer davor ruhig war; im Verlauf einer Welle sinken sie wieder, auch wenn die Zahlen noch hoch sind. Jede Quelle wird für sich berechnet (Abwasser: Viruslast, Sentinel: Anteil positiver Proben, SARI: Aufnahmen im Spital) und dann je Virus gemittelt; „Gesamt“ ist das Mittel der drei Viren. Hat eine Quelle in einer Woche keinen Vergleichswert, zählt sie dort nicht mit (steht im Tooltip). Die beiden jüngsten SARI-Wochen sind durch Nachmeldungen noch stark unvollständig und fließen nicht ein; eine gestrichelte Verlängerung schreibt, falls vorhanden, den letzten vollständigen Wert mit der Veränderung der Quellen ohne SARI (Abwasser, Sentinel) seither fort (vorläufig).<span id="combined-note"></span></p>
             </div>
         </section>
 
@@ -865,9 +865,11 @@
             if (sortDesc) shown = [...shown].sort((a, b) => rank(b) - rank(a));
             const rows = shown.map(p => {
                 const v = pointValue(p);
-                return `${p.marker}${escapeHtml(p.seriesName)}<span class="tt-value">${v == null ? '–' : valueText(+v, p)}</span>`;
+                return `<div class="tt-row">${p.marker}${escapeHtml(p.seriesName)}<span class="tt-value">${v == null ? '–' : valueText(+v, p)}</span></div>`;
             });
-            return `<b>${escapeHtml(header(params[0].axisValue))}</b><br>${rows.join('<br>')}`;
+            // One block per row: a value too wide for a phone drops below its
+            // own name instead of pushing the following values a row down
+            return `<b>${escapeHtml(header(params[0].axisValue))}</b>${rows.join('')}`;
         };
     }
 
@@ -3174,7 +3176,10 @@
         const viruses = ['sarscov2', 'influenza', 'rsv'];
         // One detection moves a week's Sentinel score by at most 1
         const sentFloor = w => 100 / sent.eins[w];
-        const res = { perVirus: {}, sources: {}, present: {}, newest: {}, endWeek: {}, tail: {}, tailSources: {}, tailEnd: {}, gesamt: {}, tailGesamt: {} };
+        const res = {
+            perVirus: {}, sources: {}, present: {}, newest: {}, endWeek: {}, tail: {}, tailSources: {}, tailEnd: {}, gesamt: {},
+            shift: {}, tailShown: {}, tailGesamtShown: {}
+        };
         for (const v of viruses) {
             const series = [
                 { name: SIGNAL_WW, d: ww[v] },
@@ -3210,6 +3215,10 @@
                 tsrc[w] = join.map(s => s.name);
             }
             res.tailEnd[v] = weeks[weeks.length - 1];
+            // Drawn tail: the last full value carried forward by the change of
+            // the tail's sources, so it starts on the solid line
+            res.shift[v] = pv[end] - tl[end];
+            res.tailShown[v] = Object.fromEntries(weeks.map(w => [w, tl[w] + res.shift[v]]));
         }
         const allThree = (by, out) => {
             const weeks = new Set(viruses.flatMap(v => Object.keys(by[v])));
@@ -3219,7 +3228,9 @@
             }
         };
         allThree(res.perVirus, res.gesamt);
-        allThree(res.tail, res.tailGesamt);
+        // With differing end weeks per virus this may start after the solid
+        // Gesamt ends, leaving a gap; it is only drawn where all three exist
+        allThree(Object.fromEntries(viruses.map(v => [v, res.tailShown[v] || {}])), res.tailGesamtShown);
         return res;
     }
 
@@ -3237,7 +3248,7 @@
     }
     // Final and provisional range of the chart ("Endgültig bis …"), for the
     // footnote and the saved image
-    let combinedRangeText = '';
+    let combinedRangeText = '', combinedHasTail = false;
 
     function renderCombinedSignal() {
         const sig = computeCombinedSignals();
@@ -3245,8 +3256,8 @@
         const colors = { sarscov2: SARI_COLORS.COVID, influenza: SARI_COLORS.INFLUENZA, rsv: SARI_COLORS.RSV };
         const ink = CHART_INK[themeMode()].strong;
         const lines = [
-            ...['sarscov2', 'influenza', 'rsv'].map(v => ({ key: v, name: labels[v], color: colors[v], width: 2, solid: sig.perVirus[v], tail: sig.tail[v] })),
-            { key: 'gesamt', name: 'Gesamt', color: ink, width: 3, solid: sig.gesamt, tail: sig.tailGesamt }
+            ...['sarscov2', 'influenza', 'rsv'].map(v => ({ key: v, name: labels[v], color: colors[v], width: 2, solid: sig.perVirus[v], tail: sig.tailShown[v] || {} })),
+            { key: 'gesamt', name: 'Gesamt', color: ink, width: 3, solid: sig.gesamt, tail: sig.tailGesamtShown }
         ];
         const series = [];
         for (const l of lines) {
@@ -3265,8 +3276,9 @@
         // ends the line (also a source that stopped updating)
         const reach = [SIGNAL_WW, SIGNAL_SENT].map(n => [n, newest(Object.values(sig.newest).map(o => o[n]))]).filter(([, w]) => w);
         const lag = reach.length === 2 && reach[0][1] !== reach[1][1] ? reach.map(([n, w]) => `${n} bis ${kw(w)}`).join(', ') : '';
+        combinedHasTail = !!tailEnd;
         combinedRangeText = !end ? '' : [
-            tailEnd ? `Mit SARI bis ${kw(end)}, gestrichelt ohne SARI bis ${kw(tailEnd)} (vorläufig)` : `Bis ${kw(end)}`,
+            tailEnd ? `Mit SARI bis ${kw(end)}, gestrichelt fortgeschrieben bis ${kw(tailEnd)} (vorläufig)` : `Bis ${kw(end)}`,
             lag && `Daten liegen vor: ${lag}`
         ].filter(Boolean).join('. ');
         document.getElementById('combined-note').textContent = combinedRangeText ? ` ${combinedRangeText}.` : '';
@@ -3277,11 +3289,8 @@
             const w = dateToISOWeek(parseYMD(p.value[0]));
             const v = String(p.seriesId).replace('tail-', '');
             if (v === 'gesamt') return isTail(p) ? ' (vorläufig)' : '';
-            if (isTail(p)) {
-                const names = sig.tailSources[v][w];
-                const nonSari = sig.present[v].filter(n => n !== SIGNAL_SARI);
-                return names.length < nonSari.length ? ` (vorläufig, nur ${names.join(', ')})` : ' (vorläufig, ohne SARI)';
-            }
+            // Short, so the row fits a phone: the drawn value, then the tail's own
+            if (isTail(p)) return ` (vorläufig; ${sig.tailSources[v][w].join('+')} allein ${fmtDe(sig.tail[v][w], 2)})`;
             const names = sig.sources[v][w];
             return names.length < sig.present[v].length ? ` (nur ${names.join(', ')})` : '';
         };
@@ -3921,6 +3930,7 @@
                 sources: () => [['Abwasser', 'wastewater'], ['Sentinel', 'sentinelBar'], ['SARI', 'sari']].filter(([, k]) => dataPool[k]).map(([s]) => s),
                 footnote: () => 'Abweichung vom Mittel der 26 Wochen davor, in Standardabweichungen: zeigt Veränderung, nicht Höhe.'
                     + (dataPool.sari ? ' Die beiden jüngsten SARI-Wochen fließen nicht ein (Nachmeldungen).' : '')
+                    + (combinedHasTail ? ' Gestrichelt: der letzte vollständige Wert, fortgeschrieben mit der Veränderung der Quellen ohne SARI (Abwasser, Sentinel; vorläufig).' : '')
             },
             saisonvergleich: {
                 el: 'season-chart-ec', get: () => seasonChart, set: c => { seasonChart = c; }, render: renderSeason, dep: () => true,
