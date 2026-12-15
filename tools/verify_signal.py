@@ -8,9 +8,10 @@ than 8 weeks in that window or a window that does not vary), per virus the
 mean over the sources with a value, up to the newest week every source of
 the virus has; after it a provisional tail from the sources other than SARI
 that have a score in that same week, for as long as each of them keeps one.
-Gesamt is the mean of the three viruses where all
-three have a value. Sentinel is the share of the Einsendungen with the virus,
-its SD floored at one sample's share; SARI leaves out its newest two weeks.
+The tail is drawn shifted to start on the full value: tail + (full - tail)
+at that week. Gesamt is the mean of the three viruses where all three have
+a value. Sentinel is the share of the Einsendungen with the virus, its SD
+floored at one sample's share; SARI leaves out its newest two weeks.
 
 Usage:
   git worktree add /some/dir data   (or any checkout of the data branch)
@@ -119,7 +120,7 @@ def combine(series, start, end):
 def compute(data_dir):
     ww, sr = wastewater(data_dir), sari(data_dir)
     share, eins = sentinel(data_dir)
-    res = {key: {} for key in ('perVirus', 'sources', 'endWeek', 'tail', 'tailSources', 'tailEnd')}
+    res = {key: {} for key in ('perVirus', 'sources', 'endWeek', 'tail', 'tailSources', 'tailEnd', 'shift', 'tailShown')}
     for v in VIRUSES:
         raw = [(n, d, f) for n, d, f in (('Abwasser', ww[v], None), (SARI, sr[v], None),
                                           ('Sentinel', share[v], lambda d: 100 / eins[week_key(d)])) if d]
@@ -143,8 +144,11 @@ def compute(data_dir):
             res['tailEnd'][v] = weeks[-1]
             res['tail'][v] = {k: sum(z[k] for _, z in join) / len(join) for k in weeks}
             res['tailSources'][v] = {k: [n for n, _ in join] for k in weeks}
-    for src, dst in (('perVirus', 'gesamt'), ('tail', 'tailGesamt')):
-        by = res[src]
+            shift = res['shift'][v] = res['perVirus'][v][end] - res['tail'][v][end]
+            res['tailShown'][v] = {k: x + shift for k, x in res['tail'][v].items()}
+            assert abs(res['tailShown'][v][end] - res['perVirus'][v][end]) < 1e-12
+    for src, dst in (('perVirus', 'gesamt'), ('tailShown', 'tailGesamtShown')):
+        by = {v: res[src].get(v, {}) for v in VIRUSES}
         weeks = set().union(*(by[v] for v in VIRUSES))
         res[dst] = {k: sum(by[v][k] for v in VIRUSES) / 3 for k in weeks if all(k in by[v] for v in VIRUSES)}
     return res
@@ -158,16 +162,16 @@ def main():
     r = compute(a.data_dir)
     fmt = lambda x: f'{x:6.2f}'  # noqa: E731
     for v in VIRUSES:
-        print(f"{v}: mit SARI bis {r['endWeek'].get(v)}, gestrichelt (ohne SARI) bis {r['tailEnd'].get(v, '-')}")
+        print(f"{v}: mit SARI bis {r['endWeek'].get(v)}, gestrichelt fortgeschrieben bis {r['tailEnd'].get(v, '-')}")
         for k in sorted(r['perVirus'][v])[-a.weeks:]:
             print(f"  {k} {fmt(r['perVirus'][v][k])}  ({', '.join(r['sources'][v][k])})")
         for k in sorted(r['tail'][v]):
-            print(f"  {k} {fmt(r['tail'][v][k])}  vorläufig ({', '.join(r['tailSources'][v][k])})")
+            print(f"  {k} {fmt(r['tailShown'][v][k])}  fortgeschrieben ({', '.join(r['tailSources'][v][k])} allein {fmt(r['tail'][v][k])})")
     print('Gesamt')
     for k in sorted(r['gesamt'])[-a.weeks:]:
         print(f"  {k} {fmt(r['gesamt'][k])}")
-    for k in sorted(r['tailGesamt']):
-        print(f"  {k} {fmt(r['tailGesamt'][k])}  vorläufig")
+    for k in sorted(r['tailGesamtShown']):
+        print(f"  {k} {fmt(r['tailGesamtShown'][k])}  fortgeschrieben")
 
 
 if __name__ == '__main__':

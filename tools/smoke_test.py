@@ -247,6 +247,11 @@ SIGNAL_CASES_JS = """() => {
     && near(sig.perVirus.sarscov2[w17], (z2[w17] + zs[w17] + zn[w17]) / 3), `${sig.endWeek.sarscov2} ${sig.perVirus.sarscov2[w17]}`]);
   out.push(['tail: from the join week to the newest non-SARI week, without SARI', sig.tailEnd.sarscov2 === wk(19) && keys(sig.tail.sarscov2) === [17, 18, 19].map(wk).join(',')
     && near(sig.tail.sarscov2[w17], (z2[w17] + zn[w17]) / 2) && sig.tailSources.sarscov2[wk(18)].join() === 'Abwasser,Sentinel', JSON.stringify(sig.tail.sarscov2)]);
+  // Drawn tail: starts on the solid value, keeps the raw tail's changes;
+  // Gesamt drawn = mean of the drawn virus tails
+  const sh = sig.tailShown.sarscov2;
+  out.push(['drawn tail starts on the solid line and keeps the raw changes', near(sh[w17], sig.perVirus.sarscov2[w17]) && Math.abs(sig.shift.sarscov2) > 1e-6
+    && Object.keys(sh).every(w => near(sh[w] - sig.tail.sarscov2[w], sig.shift.sarscov2)), JSON.stringify(sh)]);
   // A source without a score at the join week stays out of the tail even once it has one
   const flat = series(0, 20, i => i < 18 ? 0 : 5 + i);
   sig = computeCombinedSignals({ww: {sarscov2: flat}, sari: getSariWeekly(sariRows), sent: sent2});
@@ -265,7 +270,10 @@ SIGNAL_CASES_JS = """() => {
   w3 = ww3(); delete w3.rsv[wk(14)];
   const sari3 = {sarscov2: series(0, 12, i => i % 3), influenza: series(0, 12, i => i % 4), rsv: series(0, 12, i => i % 5)};
   sig = computeCombinedSignals({ww: w3, sari: sari3, sent: noSent});
-  out.push(['Gesamt tail only where all three tails have a value', keys(sig.tailGesamt) === [12, 13].map(wk).join(',') && sig.tailEnd.sarscov2 === wk(15), keys(sig.tailGesamt)]);
+  out.push(['drawn Gesamt tail is the mean of the drawn virus tails', Object.keys(sig.tailGesamtShown).length > 0
+    && Object.entries(sig.tailGesamtShown).every(([w, x]) => near(x, (sig.tailShown.sarscov2[w] + sig.tailShown.influenza[w] + sig.tailShown.rsv[w]) / 3))
+    && near(sig.tailGesamtShown[wk(12)], sig.gesamt[wk(12)]), keys(sig.tailGesamtShown)]);
+  out.push(['Gesamt tail only where all three tails have a value', keys(sig.tailGesamtShown) === [12, 13].map(wk).join(',') && sig.tailEnd.sarscov2 === wk(15), keys(sig.tailGesamtShown)]);
   return out;
 }"""
 
@@ -295,31 +303,68 @@ def signal_numbers(browser, url, data_dir, rep):
     got = page.evaluate("computeCombinedSignals()")
     want = verify_signal.compute(data_dir)
     bad, n = [], 0
-    for key in ("perVirus", "tail"):
+    for key in ("perVirus", "tail", "tailShown"):
         for v in VIRUSES:
-            g, w = got[key][v], want[key][v]
+            g, w = got[key].get(v, {}), want[key].get(v, {})
             if set(g) != set(w):
                 bad.append(f"{key} {v} weeks {sorted(set(g) ^ set(w))[:4]}")
             for k in set(g) & set(w):
                 n += 1
                 if abs(g[k] - w[k]) > 1e-6:
                     bad.append(f"{key} {v} {k} page {g[k]:.4f} vs {w[k]:.4f}")
-    for key in ("gesamt", "tailGesamt"):
+    for key in ("gesamt", "tailGesamtShown"):
         g, w = got[key], want[key]
         if set(g) != set(w):
             bad.append(f"{key} weeks {sorted(set(g) ^ set(w))[:4]}")
         n += len(g)
         bad += [f"{key} {k} page {g[k]:.4f} vs {w[k]:.4f}" for k in set(g) & set(w) if abs(g[k] - w[k]) > 1e-6]
+    if set(got["shift"]) != set(want["shift"]):
+        bad.append("shift viruses differ")
+    bad += [f"shift {v}" for v in set(got["shift"]) & set(want["shift"]) if abs(got["shift"][v] - want["shift"][v]) > 1e-6]
     for key in ("sources", "tailSources", "endWeek", "tailEnd"):
         if got[key] != want[key]:
             bad.append(f"{key} differs")
     rep.check(n > 0 and not bad, case, f"{n} values, {len(bad)} mismatches {bad[:3] or ''}".rstrip())
     ends = page.evaluate("""() => Object.fromEntries(combinedChart.getOption().series
         .map(s => [s.id || s.name, s.data.length ? s.data[s.data.length - 1][0] : null]))""")
+    # Each drawn tail starts on its solid line (the level shift)
+    joins = page.evaluate("""() => {
+        const s = combinedChart.getOption().series, y = (id, x) => (s.find(t => t.id === id).data.find(p => p[0] === x) || [])[1];
+        return s.filter(t => String(t.id).startsWith('tail-')).map(t => [t.id, t.data[0][1], y(t.id.slice(5), t.data[0][0])]);
+    }""")
+    rep.check(joins and all(b is not None and abs(a - b) < 1e-9 for _, a, b in joins), case,
+              f"{len(joins)} drawn tails start on their solid line {[j for j in joins if j[2] is None or abs(j[1] - j[2]) >= 1e-9] or ''}".rstrip())
     monday = lambda k: verify_signal.week_monday(k).isoformat() if k else None  # noqa: E731
-    want_ends = {"gesamt": monday(max(want["gesamt"], default=None)), "tail-gesamt": monday(max(want["tailGesamt"], default=None))}
+    want_ends = {"gesamt": monday(max(want["gesamt"], default=None)), "tail-gesamt": monday(max(want["tailGesamtShown"], default=None))}
     rep.check(all(ends.get(k) == x for k, x in want_ends.items() if x) and not any(str(k).startswith("__") for k in ends),
               case, f"Gesamt ends at {ends.get('gesamt')}, its provisional tail at {ends.get('tail-gesamt')}, no provisional box")
+    ctx.close()
+
+
+def signal_tooltip(browser, url, rep):
+    """At 390 px the tooltip on the newest provisional week stays on screen."""
+    case = "signal tooltip 390"
+    ctx, page, _ = new_page(browser, PHONE)
+    page.goto(bust(url), wait_until="commit", timeout=30000)
+    page.wait_for_function("document.getElementById('combined-loading').style.display === 'none'", timeout=45000)
+    page.locator("#combined-chart-ec").scroll_into_view_if_needed()
+    shown = page.evaluate("""() => {
+        const s = combinedChart.getOption().series, i = s.findIndex(t => String(t.id).startsWith('tail-'));
+        if (i >= 0) combinedChart.dispatchAction({type: 'showTip', seriesIndex: i, dataIndex: s[i].data.length - 1});
+        return i >= 0;
+    }""")
+    page.wait_for_timeout(600)
+    box = None if not shown else page.evaluate("""() => {
+        const tip = [...document.querySelectorAll('#combined-chart-ec > div')].find(d => d.innerText.includes('allein'));
+        if (!tip) return {missing: true};
+        const r = tip.getBoundingClientRect();
+        return {left: r.left, right: r.right, W: document.documentElement.clientWidth, overflow: tip.scrollWidth > tip.clientWidth + 1};
+    }""")
+    if box is None:
+        rep.check(True, case, "no provisional tail to show")
+    else:
+        rep.check(not box.get("missing") and box["left"] >= 0 and box["right"] <= box["W"] and not box["overflow"], case,
+                  f"tooltip on the newest week within the screen {box}")
     ctx.close()
 
 
@@ -342,6 +387,7 @@ def main():
             if name == "chromium":
                 offline_reload(browser, url, rep, f"{name} 390 offline")
                 signal_cases(browser, url, rep)
+                signal_tooltip(browser, url, rep)
                 if a.data_dir:
                     map_numbers(browser, url, a.data_dir, rep)
                     signal_numbers(browser, url, a.data_dir, rep)
