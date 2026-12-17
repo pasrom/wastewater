@@ -30,7 +30,8 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
 │   ├── build_feed.py       # Atom feed of new data weeks (feed.xml on data), called by fetch_all_data.py
 │   ├── build_og_image.py   # Share preview image og.png, Instagram image ig.jpg and story ig_story.jpg (on data, Pillow + DejaVu), called by fetch_all_data.py
 │   ├── post_social.py      # Post texts for a new data state (social.json on data), the Bluesky and Instagram posts and the Instagram story (--platform), run by fetch-data.yml
-│   ├── test_post_social.py # Unit checks: Sentinel/SARI sentences, lengths and ladder, X thread, facet byte offsets, state decisions, all three post flows (run before posting)
+│   ├── test_post_social.py # Unit checks: Wochensatz on real data, Sentinel/SARI sentences, lengths and ladder, X thread, facet byte offsets, state decisions, all three post flows (run before posting)
+│   ├── testdata/           # Trimmed real data for the unit checks (ages/*.json: data branch of 2026-12-15, samples from 2025-08)
 │   └── smoke_test.py       # Headless check of the live page (requirements-smoke.txt), run by smoke-test.yml
 └── .github/
     ├── dependabot.yml      # Weekly grouped updates: SHA-pinned actions, tools/requirements*.txt (uv); not ECharts

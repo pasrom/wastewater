@@ -731,6 +731,61 @@ class Feed(unittest.TestCase):
             self.assertEqual(path.read_bytes(), before)
 
 
+TESTDATA = Path(__file__).resolve().parent / 'testdata'
+
+
+def fixture_dir(tmp, last=None, **per_virus):
+    """A copy of testdata/ages in `tmp` with every sample after `last` (or after
+    the date given per virus) removed; a virus given as None is left out."""
+    (Path(tmp) / 'ages').mkdir(parents=True, exist_ok=True)
+    for key in bf.VIRUSES:
+        day = per_virus.get(key, last)
+        if key in per_virus and day is None:
+            continue
+        data = json.loads((TESTDATA / 'ages' / f'{key}.json').read_text(encoding='utf-8'))
+        for t in data['data'] if day else ():
+            keep = [i for i, x in enumerate(t['x']) if x[:10] <= day]
+            for k in ('x', 'y', 'text'):
+                t[k] = [t[k][i] for i in keep]
+        (Path(tmp) / 'ages' / f'{key}.json').write_text(json.dumps(data), encoding='utf-8')
+    return Path(tmp)
+
+
+# The Wochensatz on real data (testdata/ages: the data branch of 2026-12-15, samples
+# from 2025-08 on, one trace per name, hover text cut to its limit marker), cut at
+# other weeks. Recorded from week_summary before it was split into week_groups.
+REAL_WEEKS = {
+    'today': ({}, TODAY),
+    'strong': ({'last': '2026-11-30'}, 'Abwasser KW 49/2026: SARS-CoV-2 steigt stark (20 von 20 Kläranlagen steigend), '
+                                       'Influenza und RSV niedrig.'),
+    'falling': ({'last': '2026-11-02'}, 'Abwasser KW 45/2026: SARS-CoV-2 sinkt (9 von 20 Kläranlagen sinkend), '
+                                        'Influenza und RSV niedrig.'),
+    'two falling': ({'last': '2026-03-16'}, 'Abwasser KW 12/2026: SARS-CoV-2 sinkt (17 von 20 Kläranlagen sinkend), '
+                                            'Influenza niedrig, RSV sinkt (5 von 20 Kläranlagen sinkend).'),
+    'stable': ({'last': '2026-10-12'}, 'Abwasser KW 42/2026: SARS-CoV-2 stabil, Influenza und RSV niedrig.'),
+    'mixed weeks': ({'rsv': '2026-11-30'}, 'Abwasser: SARS-CoV-2 steigt (20 von 20 Kläranlagen steigend, KW 50/2026), '
+                                           'Influenza niedrig (KW 50/2026), RSV niedrig (KW 49/2026).'),
+    'mixed weeks grouped': ({'influenza': '2026-11-30', 'rsv': '2026-11-30'},
+                            'Abwasser: SARS-CoV-2 steigt (20 von 20 Kläranlagen steigend, KW 50/2026), '
+                            'Influenza und RSV niedrig (KW 49/2026).'),
+    'missing virus': ({'influenza': None}, 'Abwasser KW 50/2026: SARS-CoV-2 steigt (20 von 20 Kläranlagen steigend), '
+                                           'RSV niedrig.'),
+}
+
+
+class WochensatzOnRealData(unittest.TestCase):
+    """week_summary on real files; the other tests patch it."""
+
+    def test_recorded_sentences(self):
+        for name, (cut, want) in REAL_WEEKS.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                self.assertEqual(bf.week_summary(fixture_dir(tmp, **cut)), want)
+
+    def test_no_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(bf.week_summary(Path(tmp)))
+
+
 class Facet(unittest.TestCase):
     def test_byte_offsets(self):
         for facts, offsets in (((), (231, 244)), ((SENT, SARI), (268, 281))):
