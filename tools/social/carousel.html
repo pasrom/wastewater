@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>virenradar.at – Wochen-Carousel</title>
+<!-- Same URL and SRI hash as index.html (test_carousel_data.py checks it) -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"
+        integrity="sha384-o5uz97et3bErHvpKfD4Jz4n0JfhJDWABFuF4NP+iEEDxE1VwMWJ19QGR0lqFZnr6" crossorigin="anonymous"></script>
+<style>
+/*FONT_FACE*/
+/* Inter only, embedded by build_carousel.py: no fallback, so a missing font fails the render
+   instead of publishing other line breaks */
+:root { --font: 'Inter'; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #8d9198; font-family: var(--font); padding: 40px; display: flex; flex-wrap: wrap; gap: 40px; }
+
+/* ---------- One type scale and card style for every image ---------- */
+.slide {
+    --bg: #f5f4f0; --card: #ffffff; --ink: #2c3e50; --muted: #666666; --accent: #3498db;
+    --land: #ecebe8; --rule: #e6e4de; --shadow: 0 1px 0 rgba(44,62,80,.04), 0 24px 48px -28px rgba(44,62,80,.28);
+    flex: none; overflow: hidden; position: relative; background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+}
+.slide.ig { width: 1080px; height: 1350px; padding: 60px 72px 54px; }   /* Instagram 4:5 */
+.slide.xb { width: 1200px; height: 1200px; padding: 56px 64px 44px; }   /* X and Bluesky: see the safe band below */
+.top { display: flex; align-items: center; justify-content: space-between; height: 48px; }
+.brand { display: flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 750; color: var(--accent); letter-spacing: -0.01em; }
+.brand svg { width: 44px; height: 44px; border-radius: 11px; }
+.pager { display: flex; align-items: center; gap: 9px; font-size: 28px; font-weight: 700; color: var(--muted); }
+.pager i { width: 12px; height: 12px; border-radius: 50%; background: var(--rule); }
+.pager i.on { width: 34px; border-radius: 6px; background: var(--accent); }
+.pager b { margin-left: 10px; font-weight: 700; }
+.kicker { margin-top: 40px; font-size: 28px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.kicker em { font-style: normal; color: var(--accent); }
+h1 { margin-top: 14px; font-size: 78px; line-height: 1.07; font-weight: 800; letter-spacing: -0.028em; text-wrap: balance; }
+.nb { white-space: nowrap; }
+h1 .paren { font-weight: 500; color: var(--muted); letter-spacing: -0.02em; }
+.sub { margin-top: 18px; font-size: 32px; line-height: 1.3; font-weight: 450; color: var(--muted); text-wrap: pretty; }
+.sub b { color: var(--ink); font-weight: 650; }
+.card {
+    margin-top: 30px; flex: 1; min-height: 0; background: var(--card); border-radius: 36px;
+    box-shadow: var(--shadow); padding: 32px 40px 26px; display: flex; flex-direction: column;
+}
+.cap { display: flex; flex-wrap: wrap; gap: 6px 24px; justify-content: space-between; align-items: baseline; font-size: 28px; font-weight: 700; }
+.cap span { font-size: 28px; font-weight: 500; color: var(--muted); }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 20px; }
+.kpi { padding: 0 0 0 20px; border-left: 2px solid var(--rule); }
+.kpi:first-child { padding-left: 0; border-left: 0; }
+.k-name { display: flex; align-items: center; gap: 10px; font-size: 28px; font-weight: 650; white-space: nowrap; }
+.k-name i { width: 26px; height: 10px; border-radius: 5px; flex: none; }
+.k-val { margin-top: 2px; font-size: 54px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
+.k-val small { font-size: 34px; font-weight: 700; letter-spacing: -0.01em; }
+.k-note { font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; color: var(--muted); }
+.chart-wrap { position: relative; flex: 1; min-height: 0; margin-top: 18px; }
+.chart { position: absolute; inset: 0; }
+.end-dot { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 5px solid var(--card); box-shadow: 0 2px 6px rgba(44,62,80,.3); }
+.end-label { position: absolute; transform: translateY(-50%); font-size: 28px; line-height: 1.15; font-weight: 750; white-space: nowrap; }
+.end-label i { display: inline-block; width: 18px; height: 10px; border-radius: 5px; margin-right: 8px; vertical-align: 3px; }
+.end-label span { display: block; font-weight: 500; color: var(--muted); }
+.now-pill { position: absolute; transform: translateX(-50%); padding: 5px 16px; border-radius: 20px; background: var(--ink); color: var(--card); font-size: 28px; font-weight: 700; white-space: nowrap; }
+.now-line { position: absolute; width: 0; border-left: 3px dotted #b9bdc4; }
+.card-note { margin-top: 12px; font-size: 26px; line-height: 1.25; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.card-note b { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; color: var(--ink); white-space: nowrap; }
+.card-note i { width: 22px; height: 10px; border-radius: 5px; }
+.foot { margin-top: 24px; }
+.stand { font-size: 28px; font-weight: 600; }
+.stand span { font-weight: 450; color: var(--muted); }
+.stand.one-line { white-space: nowrap; }   /* the cover's two Datenstand lines: set smaller, never wrapped */
+.credit { margin-top: 6px; font-size: 24px; line-height: 1.32; color: var(--muted); text-wrap: pretty; }
+
+/* ---------- X/Bluesky: 1200 x 1200. A centred 16:9 crop shows y 262–938, so the
+   headline, the numbers and the chart sit in a card between y 286 and 906; brand,
+   pager, Datenstand and credit lie outside and appear when the image is opened. ---------- */
+/* Outside the card every line lies between two crop edges (16:9 y 262/938, 3:2 y 200/1000,
+   4:3 y 150/1050), so no ratio in between cuts a line in half. */
+.xb .kicker { margin-top: 52px; font-size: 30px; line-height: 36px; }
+.xb .card { position: absolute; left: 64px; right: 64px; top: 242px; height: 704px; margin: 0; padding: 44px 44px 40px; }
+.xb h1 { margin: 0; font-size: 68px; }
+.xb .kpis { margin-top: 22px; }
+.xb .k-val { font-size: 58px; }
+.xb .foot { position: absolute; left: 64px; right: 64px; top: 958px; margin: 0; }
+.xb .sub { margin: 0; height: 36px; font-size: 28px; line-height: 36px; white-space: nowrap; }
+.xb .stand { margin-top: 12px; line-height: 36px; }
+.xb .credit { margin-top: 18px; }
+
+/* ---------- Cover: one line per source, then the map ---------- */
+.rows { margin-top: 26px; display: flex; flex-direction: column; gap: 18px; }
+.row { padding-left: 22px; border-left: 6px solid var(--accent); }
+.r-tag { font-size: 28px; font-weight: 700; color: var(--accent); }
+.r-tag span { font-weight: 500; color: var(--muted); }
+.r-tag .r-week { display: block; }   /* a long tag's week on its own line, without the dot */
+.r-text { margin-top: 2px; font-size: 38px; line-height: 1.18; font-weight: 700; letter-spacing: -0.015em; text-wrap: balance; }
+.r-text .paren { font-weight: 500; color: var(--muted); }
+.map-box { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 6px 0 0; }
+.map-box svg { width: 100%; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 26px; font-size: 28px; font-weight: 600; }
+.legend div { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.legend i { width: 22px; height: 22px; border-radius: 50%; }
+.legend i.ring { background: var(--card) !important; border: 4px solid; }
+.legend b { font-weight: 500; color: var(--muted); }
+/* The map panel hugs caption, map and legend and sits centred beside the rows */
+.xb .cover-grid { flex: 1; min-height: 0; margin-top: 24px; display: grid; grid-template-columns: minmax(0, 1fr) 500px; gap: 28px; }
+.xb .rows { margin: 0; gap: 14px; justify-content: space-between; }
+.xb .r-text { font-size: 38px; }
+/* X/Bluesky rows break only after a comma or before a parenthesis, as long as that fits at 30 px */
+.xb .rows .hd, .xb .rows .paren { white-space: nowrap; }
+.xb .rows.wrap .hd, .xb .rows.wrap .paren { white-space: normal; }
+.xb .map-side { align-self: center; display: flex; flex-direction: column; background: var(--bg); border-radius: 26px; padding: 20px 20px 18px; }
+.xb .map-side .cap { font-size: 28px; }
+.xb .map-side .map-box { flex: none; padding: 8px 0 0; }
+.xb .map-side .map-box svg { height: auto; }
+.xb .map-side .legend { margin-top: 8px; gap: 6px 22px; }
+
+/* ---------- Abwasser: one small panel per virus, each with its own scale ---------- */
+.panels { flex: 1; min-height: 0; margin-top: 14px; display: flex; flex-direction: column; }
+.panel { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 262px 1fr; align-items: center; border-top: 2px solid var(--rule); padding-top: 8px; }
+.panel:first-child { flex-grow: 1.3; }
+.panel:last-child { flex-basis: 44px; }
+.panel .k-val { font-size: 50px; }
+.p-chart { align-self: stretch; min-height: 0; min-width: 0; }
+.p-chart svg { display: block; }
+.cols3 { flex: 1; min-height: 0; margin-top: 22px; display: grid; grid-template-columns: repeat(3, 1fr); }
+.col3 { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 0 20px 0 22px; border-left: 2px solid var(--rule); }
+.col3:first-child { padding-left: 0; border-left: 0; }
+.col3 .p-chart { flex: 1; margin-top: 10px; }
+</style>
+</head>
+<body>
+<script>
+'use strict';
+const DATA = /*DATA*/null;
+const LOGO = `/*LOGO*/`;
+
+// Keep in step with index.html: VIRUS = SARI_COLORS (COVID, INFLUENZA, RSV), MEDUNI =
+// SENTINEL_COLORS (Covid-19, Inf_A, RSV), TREND = MAP_PALETTE.light.trend (test_carousel_data.py checks them)
+const VIRUS = { sarscov2: '#e87461', influenza: '#ffc600', rsv: '#456990' };
+const MEDUNI = { sarscov2: '#FFAA00', influenza: '#E63946', rsv: '#7D47BC' };
+const MEDUNI_WORD = { sarscov2: 'gelb', influenza: 'rot', rsv: 'violett' };
+const TREND = { down: '#1a9a8a', stable: '#8a8984', up: '#ef8f66', strong: '#b31b25', low: '#8a8984', none: '#b9b8b3' };
+const TREND_LABELS = [['down', 'sinkt'], ['stable', 'stabil'], ['up', 'steigt'], ['strong', 'steigt stark'], ['low', 'niedrig'], ['none', 'keine Daten']];
+const RING = ['low', 'none'];
+const ARROW = { up: '↗', strong: '↑', down: '↘', stable: '→' };
+const MONTHS_DE = ['Jän', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const ORDER = ['sarscov2', 'influenza', 'rsv'];
+const INK = '#2c3e50', MUTED = '#666666', RULE = '#e9e7e1';
+const NOTE = 'Rein beschreibend, keine medizinische Beratung.';
+// Every weight the page sets; each must come from the embedded Inter
+const WEIGHTS = [450, 500, 600, 650, 700, 750, 800];
+// As the page's fmtDe: dot grouping, decimal comma, real minus sign
+const fmtDe = (v, d = 0) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v).replace('-', '\u2212');
+// Width of a text in Inter, for chart margins that must hold a long number
+const textWidth = (text, size, weight) => {
+    const ctx = textWidth.ctx || (textWidth.ctx = document.createElement('canvas').getContext('2d'));
+    ctx.font = `${weight} ${size}px Inter`;
+    return ctx.measureText(text).width;
+};
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+// Virus names (hyphens) and counts stay on one line
+const nb = s => esc(s).replace(/SARS-CoV-2|KW \d+(\/\d+)?|\d+ von \d+|\d+(,\d+)?\s%/g, m => `<span class="nb">${m}</span>`);
+// 'Name value' pairs of a sentence stay together: a line breaks after a comma only
+const pairs = s => s.split(', ').map(x => `<span class="nb">${esc(x)}</span>`).join(', ');
+// The Wochensatz's groups (build_feed.group_parts), the parenthesis set lighter
+// heads: without any parenthesis, for the X/Bluesky cover, whose tag then names the range of weeks
+const wochensatz = (short, heads) => (short ? DATA.partsShort : DATA.parts)
+    .map(([head, extra]) => `<span class="hd">${nb(head)}</span>${extra && !heads ? ` <span class="paren">(${nb(extra)})</span>` : ''}`).join(', ');
+
+// One frame for both formats. Instagram: headline above the card. X/Bluesky: headline inside it.
+function slide(fmt, n, o) {
+    const el = document.createElement('section');
+    el.className = `slide ${fmt}`;
+    el.id = `${fmt}-${n}`;
+    const dots = [1, 2, 3, 4].map(i => `<i${i === n ? ' class="on"' : ''}></i>`).join('');
+    const h1 = `<h1>${o.h1}</h1>`, sub = o.sub || fmt === 'xb' ? `<p class="sub">${o.sub || ''}</p>` : '';
+    const stand = [].concat(o.stand).map(s => `<div class="stand${o.oneLine ? ' one-line' : ''}">${s}</div>`).join('');
+    el.innerHTML = `
+        <div class="top"><div class="brand">${LOGO}virenradar.at</div><div class="pager">${dots}<b>${n}/4</b></div></div>
+        <div class="kicker">${o.kicker}</div>
+        ${fmt === 'ig' ? h1 + sub + (o.lead || '') : ''}
+        <div class="card">${fmt === 'xb' ? h1 : ''}${o.card}</div>
+        <div class="foot">${fmt === 'xb' ? sub : ''}${stand}<div class="credit">${o.credit}</div></div>`;
+    document.body.appendChild(el);
+    return el;
+}
+
+const kpis = rows => `<div class="kpis">${rows.map(r => `<div class="kpi">
+    <div class="k-name"><i style="background:${r.color}"></i>${r.name}</div>
+    <div class="k-val">${r.val}</div>${r.note ? `<div class="k-note">${r.note}</div>` : ''}</div>`).join('')}</div>`;
+
+// ---------- 1. Cover: one line per source and the map ----------
+function cover(fmt) {
+    const m = DATA.map, xb = fmt === 'xb';
+    const r = xb ? 19 : 15, pad = 24;
+    const dotsSvg = m.dots.map(d => RING.includes(d.cls)
+        ? `<circle cx="${d.x}" cy="${d.y}" r="${r - 2}" fill="var(--card)" stroke="${TREND[d.cls]}" stroke-width="5"/>`
+        : `<circle cx="${d.x}" cy="${d.y}" r="${r}" fill="${TREND[d.cls]}" stroke="var(--card)" stroke-width="4"/>`).join('');
+    const counts = {};
+    m.dots.forEach(d => { counts[d.cls] = (counts[d.cls] || 0) + 1; });
+    const legend = `<div class="legend">${TREND_LABELS.filter(([c]) => counts[c]).map(([c, label]) =>
+        `<div><i class="${RING.includes(c) ? 'ring' : ''}" style="background:${TREND[c]};border-color:${TREND[c]}"></i>${label} <b>${counts[c]}</b></div>`).join('')}</div>`;
+    const map = `<div class="map-box"><svg viewBox="${-pad} ${-pad} ${m.w + 2 * pad} ${m.h + 2 * pad}" preserveAspectRatio="xMidYMid meet">
+        <path d="${m.path}" fill="var(--land)" stroke="var(--card)" stroke-width="3" stroke-linejoin="round"/>${dotsSvg}</svg></div>`;
+    // ownLine: the week goes below the tag (no dot left dangling at a line end)
+    const row = (tag, week, text, ownLine) => `<div class="row"><div class="r-tag">${tag}${ownLine
+        ? `<span class="r-week">${nb(week)}</span>` : ` <span>·&nbsp;${nb(week)}</span>`}</div><div class="r-text">${text}</div></div>`;
+    const rows = `<div class="rows">
+        ${row('Abwasser', xb ? DATA.ww.weekRange : DATA.ww.weekShort, wochensatz(xb, xb)).replace('class="r-text"', `class="r-text" data-short="${esc(wochensatz(true)).replace(/"/g, '&quot;')}"`)}
+        ${row('Sentinel', DATA.sentinel.weekShort, pairs(DATA.sentinel.line))}
+        ${row('Spitalsaufnahmen (SARI)', `${DATA.sari.weekShort}, letzte vollständige Woche`, pairs(DATA.sari.line), xb)}</div>`;
+    // Two fixed lines: the newest week per source (SARI: its newest final week) and SARI's provisional weeks
+    const [stand, provisional] = DATA.coverStand;
+    const cap = xb ? 'SARS-CoV-2 je Kläranlage' : 'Abwasser: SARS-CoV-2-Trend je Kläranlage';
+    slide(fmt, 1, {
+        kicker: `Viren in Österreich <em>·</em> ${DATA.ww.week}`,
+        h1: xb ? `Wochenüberblick <span class="paren">${DATA.ww.weekShort}</span>` : 'Wochenüberblick',
+        lead: rows,
+        card: xb
+            ? `<div class="cover-grid">${rows}<div class="map-side"><div class="cap">${cap}</div>${map}${legend}</div></div>`
+            : `<div class="cap">${cap}${legend}</div>${map}`,
+        // X/Bluesky: the first line takes the empty .sub slot, so no crop edge moves
+        sub: xb ? `<b>Datenstand</b> ${stand}` : '',
+        stand: xb ? `<span>${provisional}</span>` : [`Datenstand <span>${stand}</span>`, `<span>${provisional}</span>`],
+        oneLine: true,
+        credit: 'Quellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband der Sozialversicherungsträger (SARI, CC BY 4.0) · Karte: Statistik Austria (CC BY 4.0), EEA'
+    });
+}
+
+// ---------- Shared chart pieces ----------
+const axisText = { color: MUTED, fontSize: 28, fontFamily: 'Inter' };
+// ECharts picks the scale; only values all below `floor` (zeros, a quiet summer) get a fixed
+// scale up to floor in three steps, so no tick label repeats
+const yAxis = (fmt, values, floor) => ({
+    type: 'value', splitNumber: 3, axisLine: { show: false }, axisTick: { show: false },
+    ...(Math.max(...values.filter(v => v != null)) < floor ? { max: floor, interval: floor / 3 } : {}),
+    axisLabel: { ...axisText, margin: 14, formatter: fmt }, splitLine: { lineStyle: { color: RULE, width: 2 } }
+});
+const fade = (hex, a) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+};
+const lineSeries = (key, data, colors, symbols) => ({
+    type: 'line', name: key, data, z: key === 'sarscov2' ? 4 : key === 'influenza' ? 3 : 2,
+    showSymbol: !!symbols, symbol: 'circle', symbolSize: 13, clip: false,
+    lineStyle: { width: 7, cap: 'round', join: 'round', color: colors[key] }, itemStyle: { color: colors[key] },
+    areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: fade(colors[key], symbols ? .10 : .22) }, { offset: 1, color: fade(colors[key], 0) }] } },
+    animation: false, silent: true
+});
+
+// Direct labels at the line ends (no legend): a dot on the newest point, the name
+// and the value beside it, pushed apart where two lines end close together.
+function endLabels(chart, wrap, ends, pill) {
+    const gap = 70, h = wrap.clientHeight;
+    const pts = ends.map((e, i) => {
+        const [x, y] = chart.convertToPixel({ seriesIndex: i }, e.point);
+        return { ...e, x, y, ly: y };
+    }).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < pts.length; i++) pts[i].ly = Math.max(pts[i].ly, pts[i - 1].ly + gap);
+    const over = pts[pts.length - 1].ly - (h - 40);            // keep the lowest label above the axis labels
+    if (over > 0) for (let i = pts.length - 1; i >= 0; i--) {
+        pts[i].ly = i === pts.length - 1 ? pts[i].ly - over : Math.min(pts[i].ly, pts[i + 1].ly - gap);
+    }
+    const x = pts[0].x;
+    wrap.insertAdjacentHTML('beforeend',
+        `<div class="now-line" style="left:${x - 1.5}px;top:50px;height:${Math.max(0, pts[0].y - 50 - 18)}px"></div>
+         <div class="now-pill" style="left:${x}px;top:0">${pill}</div>` +
+        [...pts].reverse().map(p => `<div class="end-dot" style="left:${p.x}px;top:${p.y}px;background:${p.color}"></div>
+            <div class="end-label" style="left:${p.x + 26}px;top:${p.ly}px"><i style="background:${p.color}"></i>${p.name}<span>${p.value}</span></div>`).join(''));
+}
+
+const mounts = [];
+function mount(el, option, after) {
+    mounts.push(() => {
+        const wrap = el.querySelector('.chart-wrap');
+        const chart = echarts.init(wrap.querySelector('.chart'), null, { renderer: 'svg' });
+        chart.setOption({ animation: false, textStyle: { fontFamily: axisText.fontFamily }, ...option });
+        if (after) after(chart, wrap);
+    });
+}
+
+// ---------- 2. Abwasser: three small panels, one scale each ----------
+// The scale ends at a round number at or above the highest value, and never below
+// SCALE_FLOOR: a virus near zero stays a flat line instead of filling its panel.
+const SCALE_FLOOR = 100;
+function niceMax(v) {
+    v = Math.max(v, SCALE_FLOOR);
+    const p = 10 ** Math.floor(Math.log10(v)), m = v / p;
+    return [1, 2, 3, 4, 5, 6, 8, 10].find(s => m <= s) * p;
+}
+let sparkId = 0;
+function spark(box, series, color, o) {
+    const w = box.clientWidth, h = box.clientHeight, id = `sg${sparkId++}`;
+    const t = p => Date.parse(p[0]), t0 = t(series[0]), t1 = t(series[series.length - 1]);
+    // The newest value as the panel says it (o.label, formatted once in build_carousel), never re-rounded here
+    const max = niceMax(Math.max(...series.map(p => p[1]))), last = series[series.length - 1], label = o.label;
+    // Margins grow with the numbers: the axis maximum on the left, the newest value on the right
+    const L = Math.max(o.left, Math.ceil(textWidth(fmtDe(max), 28, 450)) + 18);
+    const R = o.above ? o.right : Math.max(o.right, Math.ceil(textWidth(label, o.value, 800)) + 30);
+    const T = o.above ? 62 : 22, B = o.months ? 48 : 12;
+    const X = ms => L + (ms - t0) / (t1 - t0) * (w - L - R), Y = v => T + (1 - v / max) * (h - T - B);
+    const pts = series.map(p => `${X(t(p)).toFixed(1)},${Y(p[1]).toFixed(1)}`);
+    const ex = X(t1), ey = Y(last[1]);
+    const text = (x, y, s, extra = '') => `<text x="${x}" y="${y}" font-size="28" fill="${MUTED}" dominant-baseline="central" ${extra}>${s}</text>`;
+    let months = '';
+    if (o.months) {
+        // Every o.months-th month, skipping one that would touch the label before it
+        const d = new Date(t0); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1);
+        for (let i = 0, end = -Infinity; d.getTime() <= t1; d.setUTCMonth(d.getUTCMonth() + 1), i++) {
+            const x = X(d.getTime()), label = MONTHS_DE[d.getUTCMonth()], half = textWidth(label, 28, 450) / 2;
+            if (i % o.months || x - half < end + 8) continue;
+            months += text(x.toFixed(1), h - 18, label, 'text-anchor="middle"');
+            end = x + half;
+        }
+    }
+    box.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="inherit">
+        <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".26"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+        <line x1="${L}" x2="${ex}" y1="${Y(max)}" y2="${Y(max)}" stroke="${RULE}" stroke-width="2"/>
+        <line x1="${L}" x2="${ex}" y1="${Y(max / 2)}" y2="${Y(max / 2)}" stroke="${RULE}" stroke-width="2" stroke-dasharray="3 7"/>
+        ${text(L - 14, Y(max), fmtDe(max), 'text-anchor="end"')}${text(L - 14, Y(0), '0', 'text-anchor="end"')}
+        <path d="M${pts.join('L')}L${ex},${Y(0)}L${L},${Y(0)}Z" fill="url(#${id})"/>
+        <line x1="${L}" x2="${ex}" y1="${Y(0)}" y2="${Y(0)}" stroke="#cfcdc6" stroke-width="2"/>
+        <path d="M${pts.join('L')}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${ex}" cy="${ey}" r="12" fill="${color}" stroke="#fff" stroke-width="5"/>
+        <text ${o.above ? `x="${ex + 14}" y="${ey - 36}" text-anchor="end"` : `x="${ex + 24}" y="${Math.min(ey, Y(0) - 12)}"`} font-size="${o.value}" font-weight="800" fill="${INK}" dominant-baseline="central" letter-spacing="-0.5">${label}</text>
+        ${months}</svg>`;
+}
+
+function abwasser(fmt) {
+    const ww = DATA.ww, items = ww.items, xb = fmt === 'xb';
+    const info = i => `<div class="k-name"><i style="background:${VIRUS[i.key]}"></i>${i.name}</div>
+        <div class="k-val">${ARROW[i.cls] ? ARROW[i.cls] + ' ' : ''}${i.label}</div>
+        <div class="k-note">${i.count ? `${i.count[0]} von ${i.count[1]} Anlagen` : `Viruslast ${i.value}`}</div>`;
+    const unit = 'Mio. Genkopien pro Einwohner:in';
+    const el = slide(fmt, 2, {
+        kicker: `Abwasser${xb ? ' Österreich' : ''} <em>·</em> ${ww.week}`,
+        h1: wochensatz(xb) + (xb ? '' : '.'),
+        sub: xb ? `${unit}, 6 Monate bis ${ww.weekShort}. Eigene Skala je Virus.`
+            : 'Viruslast im Abwasser, Österreich, letzte 6 Monate.',
+        card: xb
+            ? `<div class="cols3">${items.map(i => `<div class="col3">${info(i)}<div class="p-chart" data-key="${i.key}"></div></div>`).join('')}</div>`
+            : `<div class="cap">Österreich bis ${ww.weekShort}<span>${unit}</span></div>
+               <div class="panels">${items.map(i => `<div class="panel"><div>${info(i)}</div><div class="p-chart" data-key="${i.key}"></div></div>`).join('')}</div>
+               <div class="card-note">Eigene Skala je Virus: links oben steht der Höchstwert der Achse.</div>`,
+        stand: `Datenstand <span>Abwasser ${DATA.stand.Abwasser}</span>`,
+        credit: `Quelle: AGES, Abwassermonitoring (abwasser.ages.at). ${NOTE}`
+    });
+    const valueText = Object.fromEntries(items.map(i => [i.key, i.value]));
+    mounts.push(() => el.querySelectorAll('.p-chart').forEach((box, n) => spark(box, ww.series[box.dataset.key], VIRUS[box.dataset.key],
+        { ...(xb ? { left: 70, right: 24, value: 38, months: 2, above: true } : { left: 84, right: 104, value: 40, months: n === 2 ? 1 : 0 }),
+          label: valueText[box.dataset.key] })));
+}
+
+// ---------- 3. Sentinel ----------
+function sentinel(fmt) {
+    const s = DATA.sentinel, n = s.weeks.length, xb = fmt === 'xb';
+    const ranked = [...s.facts].sort((a, b) => b.share - a.share);
+    // MedUni's colours differ from the other slides: every number and line carries its virus name, and the note says so
+    const colours = `MedUni-Farben: ${ORDER.map((k, i) => `<b><i style="background:${MEDUNI[k]}"></i>${s.facts[i].name} ${MEDUNI_WORD[k]}</b>`).join(' ')}`;
+    const el = slide(fmt, 3, {
+        kicker: `Sentinel <em>·</em> ${s.week}`,
+        h1: `${nb(ranked[0].name)} in ${nb(ranked[0].pct)} der Proben, <span class="paren">${nb(ranked[1].name)} in ${nb(ranked[1].pct)}</span>`,
+        sub: xb ? `Anteil positiver Proben, ${s.weeks[0]} bis ${s.weekShort.slice(3)}. Farben wie bei MedUni Wien.`
+            : `Anteil positiver Proben aus Sentinel-Praxen, ${s.weeks[0].replace(' ', '&nbsp;')} bis ${s.weekShort.slice(3)}.`,
+        card: (xb ? '' : `<div class="cap">Positivrate ${s.weekShort}<span>${fmtDe(s.eins)} Einsendungen</span></div>`) +
+            kpis(s.facts.map(f => ({ name: f.name, color: MEDUNI[f.key], val: f.pct.replace(/\s%/, '<small> %</small>'), note: xb ? '' : `${fmtDe(f.n)} von ${fmtDe(s.eins)} Proben` }))) +
+            `<div class="chart-wrap"><div class="chart"></div></div>` + (xb ? '' : `<div class="card-note">${colours}</div>`),
+        stand: `Datenstand <span>Sentinel ${DATA.stand.Sentinel}${xb ? `, ${fmtDe(s.eins)} Einsendungen` : ''}</span>`,
+        credit: `Quelle: MedUni Wien, Zentrum für Virologie (Sentinel-System). Influenza = A, B und C. ${NOTE}`
+    });
+    mount(el, {
+        grid: { left: 4, right: 228, top: 64, bottom: 4, containLabel: true },
+        xAxis: {
+            type: 'category', data: s.weeks, boundaryGap: false,
+            axisLine: { lineStyle: { color: '#cfcdc6', width: 2 } }, axisTick: { show: false },
+            axisLabel: { ...axisText, margin: 16, interval: 0, formatter: (v, i) => (n - 1 - i) % 2 ? '' : i < 2 ? v : v.slice(3) }
+        },
+        yAxis: yAxis(v => `${fmtDe(v)} %`, ORDER.flatMap(k => s.series[k]), 6),
+        series: ORDER.map(k => lineSeries(k, s.series[k], MEDUNI, true))
+    }, (chart, wrap) => endLabels(chart, wrap, ORDER.map((k, i) => ({
+        point: [n - 1, s.series[k][n - 1]], name: s.facts[i].name, value: s.facts[i].pct, color: MEDUNI[k]
+    })), s.weekShort));
+}
+
+// ---------- 4. SARI ----------
+function sari(fmt) {
+    const s = DATA.sari, f = Object.fromEntries(s.facts.map(x => [x.key, x])), xb = fmt === 'xb';
+    const prov = s.weeks.slice(s.final + 1);
+    const provText = prov.length > 1 ? `${prov[0]} und ${prov[prov.length - 1].slice(3)} sind` : `${prov[0]} ist`;
+    const el = slide(fmt, 4, {
+        kicker: `Spital (SARI) <em>·</em> ${s.week}`,
+        h1: `${f.sarscov2.text} Aufnahmen mit <span class="nb">SARS-CoV-2,</span> <span class="paren">${f.influenza.text} mit Influenza, ${f.rsv.text} mit RSV</span>`,
+        sub: xb ? `Aufnahmen je Woche. <b>${s.weekShort}</b> ist vollständig, ${provText} vorläufig.`
+            : `Spitalsaufnahmen in Österreich je Woche. <b>${s.weekShort}</b> ist die letzte vollständige Woche, ${provText} vorläufig.`,
+        card: (xb ? '' : `<div class="cap">Aufnahmen ${s.weekShort}<span>letzte vollständige Woche</span></div>`) +
+            kpis(s.facts.map(x => ({ name: x.name, color: VIRUS[x.key], val: x.text, note: xb ? '' : 'Aufnahmen' }))) +
+            `<div class="chart-wrap"><div class="chart"></div></div>`,
+        stand: `Datenstand <span>SARI ${DATA.stand.SARI}, ab ${prov[0]} vorläufig</span>`,
+        credit: `Quelle: Dachverband der Sozialversicherungsträger (SARI, CC BY 4.0). Eine Aufnahme kann mehrere Diagnosen tragen. ${NOTE}`
+    });
+    const band = (from, to, color, label) => [{ xAxis: from, itemStyle: { color }, label: { show: !!label, formatter: label, position: 'top', distance: 8, color: MUTED, fontSize: 28, fontWeight: 600, fontFamily: 'Inter' } }, { xAxis: to }];
+    mount(el, {
+        grid: { left: 4, right: 8, top: 48, bottom: 4, containLabel: true },
+        xAxis: {
+            type: 'category', data: s.weeks,
+            axisLine: { lineStyle: { color: '#cfcdc6', width: 2 } }, axisTick: { show: false },
+            axisLabel: {
+                ...axisText, margin: 16, interval: 0,
+                formatter: (v, i) => i === s.final ? `{hl|${v.slice(3)}}` : i > s.final ? `{pv|${v.slice(3)}}`
+                    : (s.final - i) % 2 ? '' : `{n|${i < 2 ? v : v.slice(3)}}`,
+                rich: {
+                    n: { ...axisText, padding: [6, 0, 5, 0] },
+                    hl: { ...axisText, color: '#ffffff', fontWeight: 700, backgroundColor: INK, borderRadius: 19, padding: [6, 13, 5, 13] },
+                    pv: { ...axisText, color: '#9a9a9a', padding: [6, 0, 5, 0] }
+                }
+            }
+        },
+        yAxis: yAxis(v => fmtDe(v), ORDER.flatMap(k => s.series[k]), 15),
+        series: ORDER.map((k, si) => ({
+            type: 'bar', name: k, barGap: '12%', barCategoryGap: '26%', animation: false, silent: true,
+            itemStyle: { color: VIRUS[k], borderRadius: [6, 6, 0, 0] },
+            data: s.series[k].map((v, i) => i > s.final
+                ? { value: v, itemStyle: { color: fade(VIRUS[k], .34), borderColor: VIRUS[k], borderWidth: 2, borderType: [5, 4] } }
+                : i < s.final ? { value: v, itemStyle: { color: fade(VIRUS[k], .62) } } : v),
+            markArea: si ? undefined : {
+                silent: true, data: [
+                    band(s.weeks[s.final], s.weeks[s.final], 'rgba(44,62,80,0.07)'),
+                    band(prov[0], prov[prov.length - 1], 'rgba(0,0,0,0)', 'vorläufig')
+                ]
+            }
+        }))
+    });
+}
+
+// Headline sizes per format: largest, smallest, and the height it may take (lines at the
+// largest size); the layout gate in build_carousel.py reads it too
+const HEADLINE = { ig: { max: 78, min: 40, lines: 3 }, xb: { max: 68, min: 36, lines: 2 } };
+const headlineBudget = fmt => HEADLINE[fmt].max * 1.07 * HEADLINE[fmt].lines + 4;
+
+function fitText() {
+    // A longer sentence is set smaller instead of pushing the chart down: it may take as
+    // much height as three lines (Instagram) or two (X/Bluesky) at the largest size
+    document.querySelectorAll('.slide h1').forEach(h => {
+        const fmt = h.closest('.xb') ? 'xb' : 'ig';
+        for (let size = HEADLINE[fmt].max; size > HEADLINE[fmt].min && h.getBoundingClientRect().height > headlineBudget(fmt);)
+            h.style.fontSize = (size -= 2) + 'px';
+    });
+    // Big numbers: every figure of a slide shrinks together until none overflows its column
+    document.querySelectorAll('.slide').forEach(slide => {
+        const vals = [...slide.querySelectorAll('.k-val')];
+        if (!vals.length) return;
+        for (let size = parseFloat(getComputedStyle(vals[0]).fontSize) - 2; size >= 32 && vals.some(v => v.scrollWidth > v.clientWidth + 1); size -= 2)
+            vals.forEach(v => { v.style.fontSize = size + 'px'; });
+    });
+    // The cover's Datenstand lines stay one line each, set smaller when the weeks carry their years
+    document.querySelectorAll('.stand.one-line').forEach(el => {
+        for (let size = 27; size >= 22 && el.scrollWidth > el.clientWidth + 1; size--) el.style.fontSize = size + 'px';
+    });
+    // Instagram cover: a Wochensatz longer than three lines leaves its plant counts to slide 2 (short form)
+    document.querySelectorAll('.ig .r-text[data-short]').forEach(el => {
+        if (el.getBoundingClientRect().height > 3 * parseFloat(getComputedStyle(el).lineHeight) + 2) el.innerHTML = el.dataset.short;
+    });
+    // The X/Bluesky cover rows share the card with the map: smaller, down to 30 px, until no
+    // head or parenthesis has to break and the rows fit the card with their gaps; else they wrap
+    document.querySelectorAll('.xb .rows').forEach(rows => {
+        const texts = [...rows.querySelectorAll('.r-text')];
+        const over = () => rows.scrollHeight > rows.clientHeight + 1 || texts.some(t => t.scrollWidth > t.clientWidth + 1);
+        for (let size = 37; size >= 30 && over(); size--) texts.forEach(t => { t.style.fontSize = size + 'px'; });
+        if (over()) rows.classList.add('wrap');
+    });
+}
+
+async function boot() {
+    await Promise.all(WEIGHTS.map(w => document.fonts.load(`${w} 40px Inter`)));
+    const inter = [...document.fonts].filter(f => f.family.replace(/["']/g, '') === 'Inter');
+    // check() alone is true for a family without any face, so the face itself must have loaded
+    if (!inter.length || inter.some(f => f.status !== 'loaded') || !WEIGHTS.every(w => document.fonts.check(`${w} 40px Inter`)))
+        throw new Error('Inter not loaded');
+    if (typeof echarts === 'undefined') throw new Error('ECharts not loaded');
+    for (const fmt of ['ig', 'xb']) {
+        cover(fmt);
+        abwasser(fmt);
+        sentinel(fmt);
+        sari(fmt);
+    }
+    // Text is fitted before any chart is measured: the card takes the rest of the slide
+    fitText();
+    mounts.forEach(run => run());
+    window.__ready = true;
+}
+boot().catch(e => { window.__error = String((e && e.message) || e); });
+</script>
+</body>
+</html>

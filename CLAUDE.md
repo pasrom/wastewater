@@ -29,8 +29,13 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
 │   ├── verify_signal.py    # Independent cross-check of the combined signal
 │   ├── build_feed.py       # Atom feed of new data weeks (feed.xml on data), called by fetch_all_data.py
 │   ├── build_og_image.py   # Share preview image og.png, Instagram image ig.jpg and story ig_story.jpg (on data, Pillow + DejaVu), called by fetch_all_data.py
+│   ├── build_carousel.py   # Weekly four-slide carousel (carousel/ on data): slide data and --check (stdlib), --render (Playwright + Pillow), --promote
+│   ├── social/
+│   │   ├── carousel.html   # Slide template (ECharts from the pinned jsDelivr URL, data, logo and font embedded by build_carousel.py)
+│   │   └── fonts/          # InterVariable.woff2 (Inter 4.1, rsms/inter release) and its LICENSE.txt (SIL OFL 1.1)
 │   ├── post_social.py      # Post texts for a new data state (social.json on data), the Bluesky and Instagram posts and the Instagram story (--platform), run by fetch-data.yml
 │   ├── test_post_social.py # Unit checks: Wochensatz on real data, Sentinel/SARI sentences, lengths and ladder, X thread, facet byte offsets, state decisions, all three post flows (run before posting)
+│   ├── test_carousel_data.py # Unit checks of the carousel files, the slide template, the post flow with a carousel present, the Instagram carousel probe and the carousel workflow steps (stdlib); kept out of the posting gate (test_post_social.py never imports build_carousel), run by smoke-test.yml
 │   ├── testdata/           # Trimmed real data for the unit checks (ages/*.json: data branch of 2026-12-15, samples from 2025-08)
 │   └── smoke_test.py       # Headless check of the live page (requirements-smoke.txt), run by smoke-test.yml
 └── .github/
@@ -267,6 +272,53 @@ The last step of `fetch-data.yml` reads the size from the REST API (`gh api repo
 .size`, in kB, updated with some delay) and above 1 048 576 kB (1 GB, GitHub's recommended limit)
 gives the warning "Repository above 1 GB" (a failed API call gives "Repository size check failed"). It only warns (`continue-on-error`), never fails the run;
 what to do then (e.g. squashing the `data` branch history) is decided when it shows.
+
+Carousel (`tools/build_carousel.py`, `tools/social/carousel.html`). Four slides per data state, each in
+two sets: `carousel/ig-1.jpg … ig-4.jpg` (1080×1350, JPEG as `ig.jpg`) and `carousel/xb-1.png … xb-4.png`
+(1200×1200, for X and Bluesky), plus `carousel/carousel.json` (version, fingerprint, per file path,
+SHA-256, bytes, width, height). Slides: 1 Wochenüberblick (one row per source, map of the SARS-CoV-2
+trend per plant, Datenstand in two fixed lines: the newest week per source with SARI's final week, and
+SARI's provisional weeks, "SARI KW 49–50 vorläufig"), 2 Abwasser (one panel per virus with its own
+scale, half a year), 3 Sentinel (share of the Einsendungen, twelve weeks, MedUni's colours with the
+virus name on every line and number), 4 SARI (admissions per week from `sari/patient.json` as the
+glance card, final week highlighted, provisional weeks hatched). Headlines: the Wochensatz's groups
+(`group_parts`; Instagram with the plant counts, X/Bluesky the short form). Every line is descriptive
+("Rein beschreibend, keine medizinische Beratung."); credits as `SOURCES` in build_og_image.py.
+`slide_data` takes every number from build_feed (`virus_weeks`, `week_groups`, `sentinel_facts`,
+`sari_facts`, `sari_weeks`, `sentinel_share`; the map projection and `plant_classes` live there too)
+and returns None, so the post keeps its single image, unless every input is complete: Sentinel and
+SARI facts (same lag rules as the sentences), Einsendungen in the newest Sentinel week, finite counts
+in every charted week, Abwasser samples per virus spanning at least 22 of the chart's 26 weeks
+(`WW_MIN_WEEKS`), at least one plant with a trend, and every plant with a trend on the map (a plant
+renamed in the data gives the warning "Carousel left out": rebuild `geo/`). Slide 4's Datenstand is
+the newest week of the `patient.json` series it charts, which can trail the SARI week of the page.
+Mixed Abwasser weeks render with a week per group (on the X/Bluesky cover the row names only the trends,
+its tag the range of weeks, "Abwasser · KW 49–50"). The template uses Inter only (embedded, no
+fallback; the page waits for every weight it sets and fails unless the face loaded), Chromium renders
+it at a fixed viewport, `de-AT`, UTC, device scale 1, no animation. Bytes still differ between
+Chromium builds, so the set is rendered only when its fingerprint changes: sha256 over the slide
+data, template, font, `favicon.svg` and `RENDERER_VERSION` (raise it only to render every set again
+on purpose; a Playwright or Chromium bump leaves stored sets valid and needs none). `--check` prints
+`stale=true` when a carousel is possible and the files do not match: by the same rules post_social
+uses (`fresh_manifest`: the current fingerprint and exactly the eight paths in order; each file's hash,
+size, type, dimensions and byte limit), so a set the posts cannot use always gets rendered again. The
+gate (`CHECK`) fails the render on any page error, console warning or error, text outside the 34 px
+margin or its card, X/Bluesky content outside the centred 16:9 band or a line cut by a 16:9, 3:2 or
+4:3 crop, an xb-1 map narrower than 440 px or more than 24 px below its caption, cover rows that
+overflow (they shrink from 38 to 30 px first, breaking only after a comma or before a parenthesis,
+then wrap anywhere; on X/Bluesky the SARI row's week sits on its own line), a headline taller than
+three lines (Instagram) or two (X/Bluesky) at full size (it shrinks to 40/36 px first), or an Instagram
+cover map under 220 px high (a Wochensatz longer than three lines gives way to its short form there).
+Figures too wide for their column shrink together, the cover's Datenstand lines shrink to stay one
+line each, chart margins grow with the numbers, and a chart whose values all stay under a floor
+(Sentinel 6 %, SARI 15) gets that fixed scale. Limits: 1 MB per PNG (Bluesky), 8 MB per JPEG.
+`--promote` re-verifies the rendered set, removes the old manifest first and writes the new one last,
+all in place (no temporary files for `git add -A` to find), so an interrupted promotion leaves an
+unusable, stale set. Keep in step: the template's ECharts URL and
+SRI, `VIRUS`/`MEDUNI`/`TREND` with `SARI_COLORS`/`SENTINEL_COLORS`/`MAP_PALETTE.light.trend` in
+index.html, and the byte limits with post_social.py (test_carousel_data.py checks all of them).
+Locally: `uv run --with playwright --with pillow python tools/build_carousel.py --data-dir <data checkout>
+--render --out <dir>` (`python -m playwright install --only-shell chromium` once).
 
 ## Development
 ```bash

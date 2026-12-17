@@ -17,18 +17,16 @@ Usage: python3 tools/build_og_image.py --data-dir <checkout of the data branch>
 
 import argparse
 import io
-import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from build_feed import kw, newest_weeks, week_summary
-from verify_map import monday, plant_series, trend
+from build_feed import MAP_VIRUS, kw, map_geometry, map_projection, newest_weeks, plant_classes, week_summary
+from verify_map import monday
 
 OG_FILE = 'og.png'
 IG_FILE = 'ig.jpg'
 IG_STORY_FILE = 'ig_story.jpg'
-GEO_DIR = Path(__file__).resolve().parent.parent / 'geo'
 W, H = 1200, 630
 IG_W, IG_H = 1080, 1350  # 4:5, the tallest ratio Instagram accepts for a feed image
 # 9:16, Instagram's story format. The app lays its header over the top 250 px. On
@@ -39,7 +37,6 @@ STORY_STAND_PX, STORY_SOURCES_PX = 24, 22  # read on a phone held at arm's lengt
 STORY_SAFE = (250, 1700)  # clear of the app's header (top) and reply bar (bottom)
 STORY_MAP_H = 560
 SCALE = 2  # drawn at twice the size, then downsampled: smooth edges without per-shape antialiasing
-MAP_VIRUS = ('sarscov2', 'SARS-CoV-2')
 
 # Light theme of the page: CHART_INK, MAP_PALETTE.light, --accent
 INK, MUTED, ACCENT = '#2c3e50', '#666666', '#3498db'
@@ -82,42 +79,17 @@ def wrap(draw, text, font, width):
     return lines + ([line] if line else [])
 
 
-def plant_classes(data_dir):
-    """Trend class per plant name at the newest Österreich week, or ({}, None)."""
-    path = Path(data_dir) / 'ages' / f'{MAP_VIRUS[0]}.json'
-    if not path.exists():
-        return {}, None
-    series = plant_series(path)
-    at = series.get('Österreich')
-    if not at:
-        return {}, None
-    week = max(monday(x) for x, _, _ in at).isoformat()
-    return {n: trend(s, week)[0] for n, s in series.items() if n != 'Österreich'}, week
-
-
 def draw_map(draw, box, classes, dot=9):
-    """Länder outlines and one dot per plant (radius `dot`), equirectangular with
-    the longitude scaled by cos(47.5°) so Austria keeps its familiar shape."""
-    geo = json.loads((GEO_DIR / 'bundeslaender.json').read_text(encoding='utf-8'))
-    plants = json.loads((GEO_DIR / 'plants.json').read_text(encoding='utf-8'))['plants']
-    kx = 0.6756
-    rings = []
-    for f in geo['features']:
-        polys = f['geometry']['coordinates'] if f['geometry']['type'] == 'MultiPolygon' else [f['geometry']['coordinates']]
-        rings += [ring for poly in polys for ring in poly]
-    xs = [lon * kx for r in rings for lon, _ in r]
-    ys = [lat for r in rings for _, lat in r]
-    x0, y0, x1, y1 = box
-    s = min((x1 - x0) / (max(xs) - min(xs)), (y1 - y0) / (max(ys) - min(ys)))
-    ox = x0 + ((x1 - x0) - (max(xs) - min(xs)) * s) / 2
-    oy = y0 + ((y1 - y0) - (max(ys) - min(ys)) * s) / 2
-    proj = lambda lon, lat: (ox + (lon * kx - min(xs)) * s, oy + (max(ys) - lat) * s)
+    """Länder outlines and one dot per plant (radius `dot`), projected into box
+    by build_feed.map_projection."""
+    rings, plants = map_geometry()
+    proj = map_projection(rings, box)
     for r in rings:
         draw.polygon([proj(*p) for p in r], fill=LAND)
     for r in rings:
         draw.line([proj(*p) for p in r] + [proj(*r[0])], fill=SURFACE, width=2 * SCALE)
     rad = dot * SCALE
-    for p in sorted(plants, key=lambda p: -p['load']):
+    for p in plants:
         cls = classes.get(p['name'], 'none')
         x, y = proj(p['lon'], p['lat'])
         if cls in RING:

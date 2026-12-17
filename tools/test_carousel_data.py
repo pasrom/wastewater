@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""Unit checks for the carousel files: build_carousel.py's slide data, manifest,
+--check and --promote, the slide template against index.html, the Instagram
+carousel probe and fetch-data.yml's carousel steps.
+
+Kept out of test_post_social.py on purpose: that one gates every post (fetch-data.yml,
+"Check post texts"), and a carousel, template or workflow change must never hold
+back the single-image post. So test_post_social.py never imports build_carousel;
+the checks that the carousel cannot touch a post live here too.
+
+Standard library only, no network; smoke-test.yml runs it after each deploy.
+Locally: python3 tools/test_carousel_data.py
+"""
+
+import contextlib
+import datetime as dt
+import io
+import json
+import re
+import shutil
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import build_carousel as bc
+import build_feed as bf
+import post_social as ps
+from test_post_social import NBSP, REAL_WEEKS, TESTDATA, fixture_dir, tiny_png
+
+
+def tiny_jpeg(width=1080, height=1350, salt=b''):
+    """SOI, an APP0 and a baseline SOF0 with the given size; enough for image_info."""
+    app0 = b'\xff\xe0' + struct.pack('>H', 16) + b'JFIF\0' + b'\1\1\0\0\1\0\1\0\0'
+    sof0 = b'\xff\xc0' + struct.pack('>HBHHB', 17, 8, height, width, 3) + b'\1\x11\0\2\x11\1\3\x11\1'
+    return b'\xff\xd8' + app0 + sof0 + b'\xff\xd9' + salt
+
+
+def fake_set(folder, data, skip=()):
+    """Eight distinct header-only images and their manifest for `data`, as --render writes them."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    files = []
+    for name, (ext, width, height, _) in bc.SETS.items():
+        for path in bc.set_paths(name):
+            salt = path.encode()
+            blob = tiny_png(width, height) + salt if ext == 'png' else tiny_jpeg(width, height, salt)
+            if path not in skip:
+                (folder / Path(path).name).write_bytes(blob)
+            files.append(bc.file_entry(path, blob))
+    manifest = {'version': 1, 'fingerprint': bc.fingerprint(data), 'files': files}
+    (folder / bc.MANIFEST).write_text(json.dumps(manifest), encoding='utf-8')
+    return manifest
+
+
+class DataCopy(unittest.TestCase):
+    """A writable copy of testdata (ages, sentinel, sari) per test."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name) / 'data'
+        shutil.copytree(TESTDATA, self.dir)
+
+    def edit(self, rel, change):
+        path = self.dir / rel
+        data = json.loads(path.read_text(encoding='utf-8'))
+        change(data)
+        path.write_text(json.dumps(data), encoding='utf-8')
+
+
+class SlideData(DataCopy):
+    """build_carousel.slide_data on real data, and None for every incomplete input."""
+
+    def test_real_data(self):
+        d = bc.slide_data(self.dir)
+        self.assertEqual(d['parts'], [('SARS-CoV-2 steigt', '20 von 20 Kläranlagen steigend'),
+                                      ('Influenza und RSV niedrig', None)])
+        self.assertEqual(bf.join_parts(d['partsShort']), REAL_WEEKS['today'][2])
+        self.assertEqual(d['ww']['weekRange'], 'KW 50')
+        self.assertEqual(d['coverStand'], ['Abwasser KW 50 · Sentinel KW 50 · SARI KW 48 · 2026',
+                                           'SARI KW 49–50 vorläufig'])
+        self.assertEqual([(i['label'], i['count'], i['value']) for i in d['ww']['items']],
+                         [('steigt', [20, 20], '573'), ('niedrig', None, '38'), ('niedrig', None, '0')])
+        self.assertEqual([f['pct'] for f in d['sentinel']['facts']], [f'15,7{NBSP}%', f'17,0{NBSP}%', f'0,6{NBSP}%'])
+        self.assertEqual(d['sentinel']['line'], f'SARS-CoV-2 15,7{NBSP}%, Influenza 17,0{NBSP}%, RSV 0,6{NBSP}% positiv')
+        self.assertEqual((d['sari']['final'], d['sari']['weeks'][9], d['sari']['line']),
+                         (9, 'KW 48', 'SARS-CoV-2 183, Influenza 93, RSV 5'))
+        self.assertEqual([len(d['sentinel']['weeks']), len(d['sari']['weeks'])], [12, 12])
+        self.assertEqual(sorted(dot['cls'] for dot in d['map']['dots']), ['strong'] * 8 + ['up'] * 12)
+        # The chart reaches back half a year
+        self.assertLessEqual(d['ww']['series']['rsv'][0][0], '2026-06-15')
+
+    def test_mixed_weeks_keep_their_week(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture_dir(tmp, rsv='2026-11-30')
+            shutil.copytree(Path(tmp) / 'ages', self.dir / 'ages', dirs_exist_ok=True)
+        d = bc.slide_data(self.dir)
+        self.assertEqual(bf.join_parts(d['partsShort']), REAL_WEEKS['mixed weeks'][2])
+        self.assertEqual([i['week'] for i in d['ww']['items']], ['KW 50/2026', 'KW 50/2026', 'KW 49/2026'])
+        self.assertEqual(d['ww']['weekRange'], 'KW 49–50')
+
+    def test_zero_submissions(self):
+        self.edit('sentinel/barchart.json', lambda b: b['einsendungen'].update({b['weeks'][-1]: 0}))
+        self.assertIsNone(bc.slide_data(self.dir))
+
+    def test_malformed_counts(self):
+        cases = {'sentinel/barchart.json': lambda b: b['data'][b['weeks'][-4]].update({'RSV': 'NaN'}),
+                 'sari/patient.json': lambda d: d['data'][-8].update({'COVID': -1})}
+        for rel, change in cases.items():
+            with self.subTest(rel):
+                self.setUp()
+                self.edit(rel, change)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertIsNone(bc.slide_data(self.dir))
+                self.assertIn('::warning title=Carousel left out::ValueError', out.getvalue())
+
+    def recent_only(self, rel, since):
+        def change(data):
+            for t in data['data']:
+                keep = [i for i, x in enumerate(t['x']) if x >= since]
+                for k in ('x', 'y', 'text'):
+                    t[k] = [t[k][i] for i in keep]
+        self.edit(rel, change)
+
+    def test_missing_chart_history(self):
+        self.recent_only('ages/influenza.json', '2026-10-01')
+        self.assertIsNone(bc.slide_data(self.dir))
+
+    def test_chart_history_spans_the_half_year(self):
+        """'6 Monate' on the chart: the samples span at least WW_MIN_WEEKS of the 26-week window
+        (the window starts 2026-06-08); three months, the old half-window rule's limit, is not enough."""
+        for since, ok in (('2026-09-07', False), ('2026-07-13', False), ('2026-07-06', True)):
+            with self.subTest(since):
+                self.setUp()
+                self.recent_only('ages/rsv.json', since)
+                d = bc.slide_data(self.dir)
+                self.assertEqual(d is not None, ok)
+                if ok:
+                    self.assertEqual(d['ww']['series']['rsv'][0][0], since)
+
+    def test_missing_inputs(self):
+        for rel in ('ages/rsv.json', 'sentinel/barchart.json', 'sari/patient.json'):
+            with self.subTest(rel):
+                self.setUp()
+                (self.dir / rel).unlink()
+                self.assertIsNone(bc.slide_data(self.dir))
+
+    def test_no_plant_with_a_trend(self):
+        self.edit('ages/sarscov2.json', lambda d: d.update(data=[t for t in d['data'] if t['name'] == 'Österreich']))
+        self.assertIsNone(bc.slide_data(self.dir))
+
+    def test_plant_without_map_position(self):
+        """A renamed plant (geo/ not rebuilt) would show as 'keine Daten' next to a Wochensatz counting it."""
+        for renamed in (1, 20):
+            with self.subTest(renamed=renamed):
+                self.setUp()
+
+                def rename(d):
+                    plants = [t for t in d['data'] if t['name'] != 'Österreich']
+                    for t in plants[:renamed]:
+                        t['name'] += ' (neu)'
+                self.edit('ages/sarscov2.json', rename)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertIsNone(bc.slide_data(self.dir))
+                self.assertIn('::warning title=Carousel left out::a plant with a trend has no map position', out.getvalue())
+
+    def test_map_counts_match_the_plant_trends(self):
+        classes = bf.plant_classes(self.dir)[0]
+        dots = [dot['cls'] for dot in bc.slide_data(self.dir)['map']['dots']]
+        self.assertEqual(sorted(c for c in dots if c != 'none'), sorted(c for c in classes.values() if c != 'none'))
+
+    def test_sari_stand_from_the_charted_series(self):
+        """krankenanstalt.json a week ahead of patient.json: slide 4 names the newest charted week."""
+        (self.dir / 'sari' / 'krankenanstalt.json').write_text(
+            json.dumps({'data': [{'date': '2026-12-14', 'BEV_ZAHL': 1}]}), encoding='utf-8')
+        self.assertEqual(bf.newest_weeks(self.dir)['SARI'], dt.date(2026, 12, 14))
+        d = bc.slide_data(self.dir)
+        self.assertEqual((d['stand']['SARI'], d['sari']['days'][-1]), ('KW 50/2026', '2026-12-07'))
+
+    def test_panel_value_is_the_chart_label(self):
+        """One formatted value for the panel, the alt text and the chart's end label: 38,499 is 38
+        everywhere (the series keeps 38.5, which the chart would round to 39)."""
+        def last(d):
+            t = next(t for t in d['data'] if t['name'] == 'Österreich')
+            t['y'][-1] = 38.499
+        self.edit('ages/influenza.json', last)
+        d = bc.slide_data(self.dir)
+        self.assertEqual((d['ww']['items'][1]['value'], d['ww']['series']['influenza'][-1][1]), ('38', 38.5))
+        template = bc.TEMPLATE.read_text(encoding='utf-8')
+        self.assertNotIn('fmtDe(last[1])', template)
+        self.assertIn('label: valueText[box.dataset.key]', template)
+
+    def test_sentinel_lagging(self):
+        """A Sentinel week too old for the post's sentence is too old for the slide."""
+        def old(b):
+            b['weeks'] = b['weeks'][:-4]
+        self.edit('sentinel/barchart.json', old)
+        self.assertIsNone(bc.slide_data(self.dir))
+
+    def test_cover_stand_across_the_year(self):
+        weeks = {'Abwasser': dt.date(2027, 1, 4), 'Sentinel': dt.date(2026, 12, 28), 'SARI': dt.date(2027, 1, 4)}
+        sari = {'weeks': ['KW 51', 'KW 52', 'KW 53', 'KW 01'], 'days': ['2026-12-14', '2026-12-21', '2026-12-28',
+                                                                       '2027-01-04'], 'final': 1}
+        self.assertEqual(bc.cover_stand(weeks, sari), ['Abwasser KW 01/2027 · Sentinel KW 53/2026 · SARI KW 52/2026',
+                                                       'SARI KW 53–01 vorläufig'])
+
+
+class CarouselFiles(DataCopy):
+    """--check, --promote and the manifest: anything not matching is stale and unusable."""
+
+    def setUp(self):
+        super().setUp()
+        self.data = bc.slide_data(self.dir)
+        self.rendered = Path(self.tmp.name) / 'rendered'
+        fake_set(self.rendered, self.data)
+
+    def stale(self):
+        return bc.is_stale(self.dir)
+
+    def promote(self):
+        bc.promote(self.dir, self.rendered)
+
+    def test_check_prints_stale(self):
+        for promoted, want in ((False, 'stale=true'), (True, 'stale=false')):
+            if promoted:
+                self.promote()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(bc.main(['--data-dir', str(self.dir), '--check']), 0)
+            self.assertEqual(out.getvalue().strip(), want)
+
+    def test_fresh_after_promotion(self):
+        self.assertTrue(self.stale())
+        self.promote()
+        self.assertFalse(self.stale())
+        self.assertEqual(sorted(p.name for p in (self.dir / 'carousel').iterdir()),
+                         sorted([bc.MANIFEST] + [Path(p).name for n in bc.SETS for p in bc.set_paths(n)]))
+
+    def test_stale_cases(self):
+        def truncate():
+            path = self.dir / 'carousel' / 'xb-3.png'
+            path.write_bytes(path.read_bytes()[:-5])
+
+        changed = {}
+        for name in ('LOGO', 'TEMPLATE', 'FONT'):
+            changed[name] = Path(self.tmp.name) / getattr(bc, name).name
+            changed[name].write_bytes(getattr(bc, name).read_bytes() + b'\n')
+        carousel = self.dir / 'carousel'
+        cases = {
+            'truncated file': lambda stack: truncate(),
+            'missing file': lambda stack: (carousel / 'ig-2.jpg').unlink(),
+            'missing manifest': lambda stack: (carousel / bc.MANIFEST).unlink(),
+            'manifest not JSON': lambda stack: (carousel / bc.MANIFEST).write_text('{', encoding='utf-8'),
+            'changed favicon': lambda stack: stack.enter_context(mock.patch.object(bc, 'LOGO', changed['LOGO'])),
+            'changed template': lambda stack: stack.enter_context(
+                mock.patch.object(bc, 'TEMPLATE', changed['TEMPLATE'])),
+            'changed font': lambda stack: stack.enter_context(mock.patch.object(bc, 'FONT', changed['FONT'])),
+            'extra manifest entry': lambda stack: self.manifest(lambda m: m['files'].append('junk')),
+            'entry without path': lambda stack: self.manifest(lambda m: m['files'][2].pop('path')),
+            'renderer version': lambda stack: stack.enter_context(
+                mock.patch.object(bc, 'RENDERER_VERSION', bc.RENDERER_VERSION + 1)),
+            'new data': lambda stack: self.edit('sentinel/barchart.json',
+                                                lambda b: b['einsendungen'].update({b['weeks'][-1]: 160})),
+            'PNG cut after IHDR': lambda stack: (carousel / 'xb-3.png').write_bytes(
+                (carousel / 'xb-3.png').read_bytes()[:20]),
+            'JPEG cut in its header': lambda stack: (carousel / 'ig-3.jpg').write_bytes(
+                (carousel / 'ig-3.jpg').read_bytes()[:12]),
+            'sha256 a list': lambda stack: self.manifest(lambda m: m['files'][1].update(sha256=[])),
+            'width a string': lambda stack: self.manifest(lambda m: m['files'][5].update(width='1200')),
+            'bytes a bool': lambda stack: self.manifest(lambda m: m['files'][6].update(bytes=True)),
+        }
+        for name, change in cases.items():
+            with self.subTest(name), contextlib.ExitStack() as stack:
+                shutil.rmtree(self.dir / 'carousel', ignore_errors=True)
+                shutil.copy(TESTDATA / 'sentinel' / 'barchart.json', self.dir / 'sentinel' / 'barchart.json')
+                self.promote()
+                self.assertFalse(self.stale())
+                change(stack)
+                self.assertTrue(self.stale())
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(bc.main(['--data-dir', str(self.dir), '--check']), 0)
+                self.assertTrue(out.getvalue().strip().endswith('stale=true'), out.getvalue())
+
+    def test_interrupted_promotion_is_unusable(self):
+        self.promote()
+        real, calls = bc.write_file, []
+
+        def two_then_kill(path, blob):
+            if len(calls) == 2:
+                raise KeyboardInterrupt
+            calls.append(path)
+            real(path, blob)
+
+        new = Path(self.tmp.name) / 'new'
+        fake_set(new, self.data)
+        with mock.patch.object(bc, 'write_file', two_then_kill), self.assertRaises(KeyboardInterrupt):
+            bc.promote(self.dir, new)
+        self.assertFalse((self.dir / 'carousel' / bc.MANIFEST).exists())
+        self.assertEqual(list((self.dir / 'carousel').glob('*.tmp')), [])
+        self.assertTrue(self.stale())
+        self.promote()
+        self.assertFalse(self.stale())
+
+    def test_promote_refuses_a_bad_set(self):
+        def manifest(change):
+            m = json.loads((self.rendered / bc.MANIFEST).read_text(encoding='utf-8'))
+            change(m)
+            (self.rendered / bc.MANIFEST).write_text(json.dumps(m), encoding='utf-8')
+
+        def same_file(m):
+            shutil.copy(self.rendered / 'xb-1.png', self.rendered / 'xb-2.png')
+            m['files'][5] = {**m['files'][4], 'path': 'carousel/xb-2.png'}
+
+        def wrong_size(m):
+            blob = tiny_png(1200, 1199) + b'x'
+            (self.rendered / 'xb-4.png').write_bytes(blob)
+            m['files'][7] = bc.file_entry('carousel/xb-4.png', blob)
+
+        cases = {
+            'three entries': lambda m: m['files'].pop(3),
+            'five entries': lambda m: m['files'].insert(4, m['files'][3]),
+            'wrong order': lambda m: m['files'].__setitem__(slice(0, 2), m['files'][1::-1]),
+            'wrong hash': lambda m: m['files'][6].update(sha256='0' * 64),
+            'same file twice': same_file,
+            'wrong size': wrong_size,
+            'other fingerprint': lambda m: m.update(fingerprint='0' * 64),
+        }
+        for name, change in cases.items():
+            with self.subTest(name):
+                fake_set(self.rendered, self.data)
+                manifest(change)
+                self.assertTrue(bc.problems(self.rendered, bc.fingerprint(self.data)))
+                with self.assertRaises(bc.RenderError):
+                    self.promote()
+                self.assertFalse((self.dir / 'carousel').exists())
+
+    def manifest(self, change):
+        path = self.dir / 'carousel' / bc.MANIFEST
+        m = json.loads(path.read_text(encoding='utf-8'))
+        change(m)
+        path.write_text(json.dumps(m), encoding='utf-8')
+
+    def test_byte_limit(self):
+        self.promote()
+        self.assertEqual(bc.problems(self.dir / 'carousel', bc.fingerprint(self.data)), [])
+        size = (self.dir / 'carousel' / 'xb-2.png').stat().st_size
+        with mock.patch.dict(bc.SETS, xb=(*bc.SETS['xb'][:3], size - 1)):
+            found = bc.set_problems(self.dir / 'carousel', bc.read_manifest(self.dir / 'carousel'), 'xb')
+            self.assertIn(f"carousel/xb-2.png: 1200x1200, {size} bytes, not this set's png", found)
+            self.assertEqual(bc.set_problems(self.dir / 'carousel', bc.read_manifest(self.dir / 'carousel'), 'ig'), [])
+            self.assertTrue(self.stale())
+
+    def test_no_carousel_possible_is_not_stale(self):
+        (self.dir / 'sari' / 'patient.json').unlink()
+        self.assertFalse(self.stale())
+        with self.assertRaises(bc.RenderError):
+            self.promote()
+
+
+class CarouselInStep(unittest.TestCase):
+    """The slide template against index.html and post_social."""
+    PAGE = Path(__file__).resolve().parent.parent / 'index.html'
+
+    def test_echarts_url_and_sri(self):
+        tag = re.compile(r'<script src="(https://cdn\.jsdelivr\.net/npm/echarts@[^"]+)"\s+integrity="([^"]+)"')
+        page = tag.findall(self.PAGE.read_text(encoding='utf-8'))
+        template = bc.TEMPLATE.read_text(encoding='utf-8')
+        self.assertEqual(len(page), 1)
+        self.assertEqual(tag.findall(template), page)
+        # No other request leaves the page: the font, the logo and the data are embedded
+        self.assertEqual(re.findall(r'https?://[^\s"\'<>)]+', template), [page[0][0]])
+
+    def test_colours(self):
+        page, template = self.PAGE.read_text(encoding='utf-8'), bc.TEMPLATE.read_text(encoding='utf-8')
+        const = lambda text, name: re.search(rf'const {name} = (\{{.*?\}});', text, re.S).group(1)  # noqa: E731
+        pairs = lambda text: dict(re.findall(r"'?([\w-]+)'?: '(#[0-9a-fA-F]{6})'", text))  # noqa: E731
+        virus, meduni, trend = (pairs(const(template, n)) for n in ('VIRUS', 'MEDUNI', 'TREND'))
+        sari, sentinel = pairs(const(page, 'SARI_COLORS')), pairs(const(page, 'SENTINEL_COLORS'))
+        palette = re.search(r'light: \{.*?trend: (\{.*?\})', const(page, 'MAP_PALETTE'), re.S).group(1)
+        self.assertEqual(virus, {'sarscov2': sari['COVID'], 'influenza': sari['INFLUENZA'], 'rsv': sari['RSV']})
+        self.assertEqual(meduni, {'sarscov2': sentinel['Covid-19'], 'influenza': sentinel['Inf_A'],
+                                  'rsv': sentinel['RSV']})
+        self.assertEqual(trend, pairs(palette))
+
+    def test_byte_limits(self):
+        self.assertEqual(bc.SETS['xb'][3], ps.MAX_IMAGE_BYTES)
+        self.assertEqual(bc.SETS['ig'][3], ps.IG_MAX_IMAGE_BYTES)
+
+    def test_page_html_embeds_everything(self):
+        html = bc.page_html({'x': '</script>'})
+        self.assertNotIn('/*DATA*/', html)
+        self.assertIn('<\\/script>', html)
+        self.assertIn("src:url(data:font/woff2;base64,", html)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

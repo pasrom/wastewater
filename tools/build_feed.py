@@ -11,7 +11,9 @@ The entry text is the page's Wochensatz, computed with verify_map's trend rule
 sentences of the weekly post, and the Datenstand line.
 
 It also holds the glance card's Sentinel and SARI numbers as sentences
-(sentinel_facts, sari_facts), shared with post_social.py.
+(sentinel_facts, sari_facts), shared with post_social.py, and the map's
+trend classes and projection, shared with build_og_image.py and
+build_carousel.py (standard library only, so post_social.py stays so too).
 
 Usage: python3 tools/build_feed.py --data-dir <checkout of the data branch>
 """
@@ -27,6 +29,7 @@ from pathlib import Path
 from verify_map import monday, plant_series, trend
 
 SITE = 'https://virenradar.at/'
+GEO_DIR = Path(__file__).resolve().parent.parent / 'geo'
 FEED_URL = 'https://raw.githubusercontent.com/pasrom/wastewater/data/feed.xml'
 FEED_FILE = 'feed.xml'
 ATOM = 'http://www.w3.org/2005/Atom'
@@ -43,6 +46,8 @@ SENTINEL_ROWS = {
     'Metapneumovirus': ('Metapneumo_V',), 'RSV': ('RSV',), 'Rhinoviren': ('Rhino',), 'Adenoviren': ('Adeno',),
     'Parainfluenza': ('ParaInfluenza',), 'andere Coronaviren': ('Corona',),
 }
+MAP_VIRUS = ('sarscov2', 'SARS-CoV-2')  # the map's default virus, drawn on the images
+MAP_KX = 0.6756  # cos(47.5°): longitude scale that keeps Austria's familiar shape
 SARI_COLUMNS = {'SARS-CoV-2': 'COVID', 'Influenza': 'INFLUENZA', 'RSV': 'RSV'}  # MAP_SARI_COLUMN
 SARI_PROVISIONAL_WEEKS = 2  # as in index.html: the newest two weeks still receive late reports
 # A sentence whose week lags the Abwasser week by more than this is left out
@@ -176,6 +181,47 @@ def week_summary(data_dir):
     return f"Abwasser{' ' + kw(groups[0]['week']) if shared else ''}: {join_parts(group_parts(groups))}."
 
 
+def plant_classes(data_dir):
+    """Trend class per plant name at the newest Österreich week, or ({}, None)."""
+    path = Path(data_dir) / 'ages' / f'{MAP_VIRUS[0]}.json'
+    if not path.exists():
+        return {}, None
+    series = plant_series(path)
+    at = series.get('Österreich')
+    if not at:
+        return {}, None
+    week = max(monday(x) for x, _, _ in at).isoformat()
+    return {n: trend(s, week)[0] for n, s in series.items() if n != 'Österreich'}, week
+
+
+def map_geometry():
+    """(rings, plants) from geo/: every outline ring of the Länder as (lon, lat)
+    points, and the AGES plants, largest load first (small dots on top)."""
+    geo = json.loads((GEO_DIR / 'bundeslaender.json').read_text(encoding='utf-8'))
+    plants = json.loads((GEO_DIR / 'plants.json').read_text(encoding='utf-8'))['plants']
+    rings = []
+    for f in geo['features']:
+        polys = f['geometry']['coordinates'] if f['geometry']['type'] == 'MultiPolygon' else [f['geometry']['coordinates']]
+        rings += [ring for poly in polys for ring in poly]
+    return rings, sorted(plants, key=lambda p: -p['load'])
+
+
+def map_projection(rings, box):
+    """(lon, lat) -> (x, y) fitting the rings into box (x0, y0, x1, y1), centred:
+    equirectangular with the longitude scaled by MAP_KX. With y1 None the
+    height follows from the width."""
+    xs = [lon * MAP_KX for r in rings for lon, _ in r]
+    ys = [lat for r in rings for _, lat in r]
+    left, top, width, height = min(xs), max(ys), max(xs) - min(xs), max(ys) - min(ys)
+    x0, y0, x1, y1 = box
+    if y1 is None:
+        y1 = y0 + (x1 - x0) * height / width
+    s = min((x1 - x0) / width, (y1 - y0) / height)
+    ox = x0 + ((x1 - x0) - width * s) / 2
+    oy = y0 + ((y1 - y0) - height * s) / 2
+    return lambda lon, lat: (ox + (lon * MAP_KX - left) * s, oy + (top - lat) * s)
+
+
 def newest_weeks(data_dir):
     """Monday of the newest week per source, as the page's Datenstand line."""
     out = {}
@@ -215,6 +261,12 @@ def sentinel_facts(data_dir, abwasser):
             'counts': {row: sum(count(counts.get(v)) for v in viruses) for row, viruses in SENTINEL_ROWS.items()}}
 
 
+def sentinel_share(n, eins):
+    """'13,5\u00a0%' of the Einsendungen, '0\u00a0%' for none. n / eins * 100 in this
+    order, as the page's positivity(), so both round the same float."""
+    return '0\u00a0%' if n == 0 else fmt_pct(n / eins * 100)
+
+
 def sentinel_sentence(facts, long=False, tail=True):
     """'Sentinel KW 49: SARS-CoV-2 13,5 %, Influenza 13,5 %, RSV 0 % positiv.' with
     the share of the Einsendungen per virus, as on the glance card. No overall
@@ -225,8 +277,7 @@ def sentinel_sentence(facts, long=False, tail=True):
     eins, counts = facts['eins'], facts['counts']
     if eins <= 0:
         return f'{head}: keine Einsendungen.'
-    # n / eins * 100 in this order, as the page's positivity(), so both round the same float
-    share = lambda n: '0\u00a0%' if n == 0 else fmt_pct(n / eins * 100)  # noqa: E731
+    share = lambda n: sentinel_share(n, eins)  # noqa: E731
     parts = ', '.join(f'{name} {share(counts[name])}' for name in VIRUSES.values())
     text = f"{head}: {parts}{' der Proben' if long else ''} positiv"
     top = max(counts.values())
@@ -239,14 +290,13 @@ def sentinel_sentence(facts, long=False, tail=True):
     return text + '.'
 
 
-def sari_facts(data_dir, abwasser):
-    """The glance card's SARI column (sariGlanceWeeks, glanceSari): admissions
-    per virus in Austria (all Wohnorte, both stations) in the newest final week,
-    the third newest of the weeks with a population. None with fewer than three
-    weeks or when the final week lags the Abwasser week by more than MAX_LAG_WEEKS."""
+def sari_weeks(data_dir):
+    """(weeks, sums) from sari/patient.json: the weeks with a population
+    (sariGlanceWeeks), oldest first as 'YYYY-MM-DD', and per week the
+    admissions per SARI_COLUMNS name in Austria; ([], {}) without the file."""
     path = data_dir / 'sari' / 'patient.json'
     if not path.exists():
-        return None
+        return [], {}
     weeks, sums = set(), {}
     for r in json.loads(path.read_text())['data']:
         day = (r.get('date') or '')[:10]
@@ -257,9 +307,18 @@ def sari_facts(data_dir, abwasser):
         week = sums.setdefault(day, dict.fromkeys(SARI_COLUMNS, 0))
         for name, column in SARI_COLUMNS.items():
             week[name] += count(r.get(column))
+    return sorted(weeks), sums
+
+
+def sari_facts(data_dir, abwasser):
+    """The glance card's SARI column (sariGlanceWeeks, glanceSari): admissions
+    per virus in Austria (all Wohnorte, both stations) in the newest final week,
+    the third newest of the weeks with a population. None with fewer than three
+    weeks or when the final week lags the Abwasser week by more than MAX_LAG_WEEKS."""
+    weeks, sums = sari_weeks(data_dir)
     if len(weeks) <= SARI_PROVISIONAL_WEEKS:
         return None
-    final = sorted(weeks)[-1 - SARI_PROVISIONAL_WEEKS]
+    final = weeks[-1 - SARI_PROVISIONAL_WEEKS]
     week = dt.date.fromisoformat(final)
     if too_old('SARI', week, abwasser):
         return None
