@@ -398,5 +398,42 @@ class CarouselInStep(unittest.TestCase):
         self.assertIn("src:url(data:font/woff2;base64,", html)
 
 
+class WorkflowSteps(unittest.TestCase):
+    """fetch-data.yml's carousel steps, read as text."""
+    WORKFLOW = Path(__file__).resolve().parent.parent / '.github' / 'workflows' / 'fetch-data.yml'
+
+    def steps(self):
+        """{name: step text} in file order (each step from its '- name:' line to the next)."""
+        text = self.WORKFLOW.read_text(encoding='utf-8')
+        parts = re.split(r'\n      - name: ', text)[1:]
+        return {part.split('\n', 1)[0].strip(): part for part in parts}
+
+    def test_instagram_steps_pin_the_data_commit(self):
+        """Meta fetches the images at the data commit pushed above, which carries the carousel too."""
+        steps = self.steps()
+        for name in ('Post new data state (Instagram)', 'Post new data state (Instagram story)'):
+            self.assertIn('--data-rev "${{ steps.push.outputs.sha }}"', steps[name], name)
+            self.assertIn('timeout-minutes: 10', steps[name], name)
+
+    def test_render_between_fetch_and_data_commit(self):
+        """Renders the carousel before the data commit, optional and on main only."""
+        steps = self.steps()
+        names = list(steps)
+        render = names.index('Render carousel')
+        self.assertEqual(names[render - 1], 'Fetch all data')
+        self.assertEqual(names[render + 1], 'Commit and push data')
+        step = steps['Render carousel']
+        for line in ('continue-on-error: true', "if: (success() || failure()) && github.ref == 'refs/heads/main'",
+                     'working-directory: main/tools', 'timeout-minutes: 8'):
+            self.assertIn(f'\n        {line}\n', step)
+        # Renders into the runner's temp dir and promotes; it never commits or pushes itself,
+        # so a failed render cannot leave a commit for a later push to carry
+        self.assertIn('--render --out "$RUNNER_TEMP/carousel"', step)
+        self.assertIn('--promote "$RUNNER_TEMP/carousel"', step)
+        self.assertNotIn('git ', step)
+        self.assertIn('--only-shell chromium', step)
+        self.assertIn('pip install --require-hashes -r requirements-smoke.txt', step)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

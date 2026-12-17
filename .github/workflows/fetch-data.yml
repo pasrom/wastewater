@@ -71,6 +71,28 @@ jobs:
         working-directory: main/tools
         run: python fetch_all_data.py --output-dir ../../data/
 
+      # The weekly carousel (tools/build_carousel.py), only when its slide data,
+      # template, font or renderer changed (--check). It renders into
+      # $RUNNER_TEMP and --promote moves a fully verified set into data/carousel
+      # (manifest last), so the data commit below carries it: one push, one
+      # --data-rev. Optional: a failure here never blocks the data commit, and
+      # a set that is not fresh is simply not used by the posts (single image).
+      # Runs after a failed fetch too (a stale source exits 1), never on another ref.
+      - name: Render carousel
+        if: (success() || failure()) && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 8
+        working-directory: main/tools
+        run: |
+          check=$(python build_carousel.py --data-dir ../../data --check)
+          echo "$check"
+          grep -qx stale=true <<<"$check" || exit 0
+          pip install --require-hashes -r requirements-smoke.txt
+          # Headless shell only: no full Chromium, no browser cache between runs
+          python -m playwright install --with-deps --only-shell chromium
+          python build_carousel.py --data-dir ../../data --render --out "$RUNNER_TEMP/carousel"
+          python build_carousel.py --data-dir ../../data --promote "$RUNNER_TEMP/carousel"
+
       - name: Commit and push data
         # Runs even when the fetch failed the run, e.g. because one source stopped
         # publishing: the other feeds are still fresh and must reach the dashboard.

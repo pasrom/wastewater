@@ -42,7 +42,7 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
     ├── dependabot.yml      # Weekly grouped updates: SHA-pinned actions, tools/requirements*.txt (uv); not ECharts
     └── workflows/
         ├── deploy.yml      # GitHub Pages deployment on push to main
-        ├── fetch-data.yml  # Data fetch every six hours (commits only new data), posts, repository size warning
+        ├── fetch-data.yml  # Data fetch every six hours (commits only new data), carousel render when stale, posts, repository size warning
         └── smoke-test.yml  # After each successful deploy (and on demand): tools/smoke_test.py against the live page
 ```
 
@@ -65,6 +65,7 @@ loads `${DATA_BASE}/<path>` with `DATA_BASE` = `https://raw.githubusercontent.co
 | Share preview (`og:image`, `twitter:card` in `<head>`) | `og.png` | written by `tools/build_og_image.py` from the files above and `geo/` |
 | Instagram image | `ig.jpg` | written by `tools/build_og_image.py`, same content as `og.png` in 1080×1350 |
 | Instagram story | `ig_story.jpg` | written by `tools/build_og_image.py`, same content as `ig.jpg` in 1080×1920, plus a "virenradar.at" URL bar |
+| Carousel (four slides; Instagram set and X/Bluesky set) | `carousel/ig-{1..4}.jpg`, `carousel/xb-{1..4}.png`, `carousel/carousel.json` | rendered by `tools/build_carousel.py` in fetch-data.yml's "Render carousel" step from the files above, only when stale |
 | Post texts and post state | `social.json` | written by `tools/post_social.py` from `feed.xml`, `og.png`, `ig.jpg`, `ig_story.jpg` and the files above |
 
 `feed.xml` gets one entry per data state (newest week of Abwasser, Sentinel and SARI): the entry
@@ -314,7 +315,15 @@ line each, chart margins grow with the numbers, and a chart whose values all sta
 (Sentinel 6 %, SARI 15) gets that fixed scale. Limits: 1 MB per PNG (Bluesky), 8 MB per JPEG.
 `--promote` re-verifies the rendered set, removes the old manifest first and writes the new one last,
 all in place (no temporary files for `git add -A` to find), so an interrupted promotion leaves an
-unusable, stale set. Keep in step: the template's ECharts URL and
+unusable, stale set. fetch-data.yml runs it as "Render carousel"
+between "Fetch all data" and "Commit and push data" (main only, `continue-on-error`, 8 min): `--check`,
+and only when stale the hashed `requirements-smoke.txt` (Playwright), the Chromium headless shell
+(`--only-shell`, no browser cache), `--render` into `$RUNNER_TEMP` and `--promote`. The data commit
+carries the set, so there is one push and one `--data-rev`; a failed render never blocks that commit,
+and a set that is not fresh is never posted. A set the gate rejects stays stale, so every later run (every six hours)
+installs Chromium and tries again until the data changes: about 1–2 minutes and one "Carousel not
+rendered" warning per run; the posts are not affected. The Instagram steps keep their 10-minute
+timeout until carousels are posted. Keep in step: the template's ECharts URL and
 SRI, `VIRUS`/`MEDUNI`/`TREND` with `SARI_COLORS`/`SENTINEL_COLORS`/`MAP_PALETTE.light.trend` in
 index.html, and the byte limits with post_social.py (test_carousel_data.py checks all of them).
 Locally: `uv run --with playwright --with pillow python tools/build_carousel.py --data-dir <data checkout>
