@@ -37,13 +37,14 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
 │   ├── test_post_social.py # Unit checks: Wochensatz on real data, Sentinel/SARI sentences, lengths and ladder, X thread, facet byte offsets, state decisions, all three post flows (run before posting)
 │   ├── test_carousel_data.py # Unit checks of the carousel files, the slide template, the post flow with a carousel present, the Instagram carousel probe and the carousel workflow steps (stdlib); kept out of the posting gate (test_post_social.py never imports build_carousel), run by smoke-test.yml
 │   ├── testdata/           # Trimmed real data for the unit checks (ages/*.json: data branch of 2026-12-15, samples from 2025-08)
+│   ├── test_carousel.py    # Carousel render checks: today's data and edge cases through Chromium and the layout gate (Playwright + Pillow), run by smoke-test.yml
 │   └── smoke_test.py       # Headless check of the live page (requirements-smoke.txt), run by smoke-test.yml
 └── .github/
     ├── dependabot.yml      # Weekly grouped updates: SHA-pinned actions, tools/requirements*.txt (uv); not ECharts
     └── workflows/
         ├── deploy.yml      # GitHub Pages deployment on push to main
         ├── fetch-data.yml  # Data fetch every six hours (commits only new data), carousel render when stale, posts, repository size warning
-        └── smoke-test.yml  # After each successful deploy (and on demand): tools/smoke_test.py against the live page
+        └── smoke-test.yml  # After each successful deploy (and on demand): tools/smoke_test.py against the live page, then tools/test_carousel.py
 ```
 
 ## Data Sources
@@ -341,8 +342,17 @@ rendered" warning per run; the posts are not affected. The Instagram steps keep 
 timeout until carousels are posted. Keep in step: the template's ECharts URL and
 SRI, `VIRUS`/`MEDUNI`/`TREND` with `SARI_COLORS`/`SENTINEL_COLORS`/`MAP_PALETTE.light.trend` in
 index.html, and the byte limits with post_social.py (test_carousel_data.py checks all of them).
-Locally: `uv run --with playwright --with pillow python tools/build_carousel.py --data-dir <data checkout>
---render --out <dir>` (`python -m playwright install --only-shell chromium` once).
+`tools/test_carousel.py` renders `tools/testdata` and synthetic edge cases built from it (the
+211-character Wochensatz, a falling week, mixed sample weeks, all six map classes, four- and five-digit
+numbers, zeros, a year change), so they always run, plus today's data with `--data-dir` (skipped when
+no carousel is possible there), through the same gate; it checks sizes and byte limits and that
+`--render` writes a set `--check` accepts. smoke-test.yml runs it after the page check against the
+live data branch, after the standard-library `tools/test_carousel_data.py`; it needs jsDelivr, so a red run can also mean the CDN or an unusual week. A layout
+change to the template belongs there too. Locally (`python -m playwright install --only-shell chromium` once):
+`uv run --with playwright --with pillow python tools/test_carousel.py --data-dir <data checkout> --out <dir>`
+(`--out` keeps every image for a look by eye), then `uv run --with playwright --with pillow python
+tools/build_carousel.py --data-dir <data checkout> --render --out <dir>`, `--promote <dir>` and
+`python3 tools/post_social.py --data-dir <data checkout> --dry-run`, which lists both sets.
 
 ## Development
 ```bash

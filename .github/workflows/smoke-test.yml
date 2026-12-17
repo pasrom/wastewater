@@ -67,3 +67,16 @@ jobs:
 
       - name: Run the smoke test
         run: python main/tools/smoke_test.py --url "$URL" --data-dir data
+
+      # The weekly carousel's template on today's data and synthetic edge cases
+      # (tools/test_carousel.py): a layout that breaks would otherwise only show
+      # as a missing carousel in the next data run. Runs even when the page check
+      # failed, since it tests the code just deployed, not the page. It depends on
+      # the live data branch (today's data) and on jsDelivr (ECharts): a red run here
+      # can also mean either was unreachable or the week's data is unusual.
+      - name: Carousel render checks
+        if: success() || failure()
+        run: |
+          python main/tools/test_carousel_data.py
+          pip install --require-hashes -r main/tools/requirements.txt
+          python main/tools/test_carousel.py --data-dir data
