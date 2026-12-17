@@ -160,18 +160,23 @@ jobs:
           git diff --staged --quiet -- social.json || git commit -m "chore: update post state (Bluesky)" -- social.json
           git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git data
 
+      # --push-state: the write-ahead (heads and the container about to be
+      # published) is committed and pushed to the data branch right before
+      # media_publish, so a lost push in the step after cannot hide an attempt;
+      # a failed push publishes nothing.
       - name: Post new data state (Instagram)
         if: (success() || failure()) && steps.social-test.outcome == 'success'
         continue-on-error: true
-        # 30 s per call, image URL retries and container polling
+        # 30 s per call, image URL retries, container polling and the state push
         timeout-minutes: 10
         working-directory: main/tools
         env:
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >-
           python post_social.py --data-dir ../../data --platform instagram
-          --data-rev "${{ steps.push.outputs.sha }}"
+          --data-rev "${{ steps.push.outputs.sha }}" --push-state
           ${{ inputs.post_current && '--post-current' || '' }}
 
       - name: Commit and push post state (Instagram)

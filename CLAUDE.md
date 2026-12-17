@@ -170,7 +170,8 @@ keeps them (also a missing image, and `skipped-old` after 72 hours, so a later `
 still finds the post), a success drops them, and the backstops match every stored head
 too, so a Wochensatz that itself changed before the retry (revised Abwasser data) is still
 recognised. A revised Wochensatz after a lost state push loses the heads too: on Bluesky the record
-key still matches, on Instagram the write-ahead is pushed before publishing (below).
+key still matches, on Instagram the write-ahead is pushed before publishing and settled by its
+container (below).
 The story keeps no heads (its backstop goes by time). A failure at `createRecord` or `media_publish`
 whose outcome is unknown (`PostError.uncertain`: anything `error_class` does not call `refused`)
 adds "outcome unknown" to its warning; it is only logged, the heads and the next run's backstop
@@ -210,9 +211,39 @@ hang, timeout or cancel cannot touch the state an earlier one already pushed. Fe
 first; caption compared after NFC and whitespace collapse, or by its first paragraph as above; like Bluesky's it fails closed: a failed
 check, an answer without `data` or a matching item without `id` is a failed post, retried next run), a token-less GET of the image URL that must return this
 run's ig.jpg byte for byte (3 tries, 20 s apart), `POST /<id>/media` with `image_url`, `caption` and
-`alt_text`, `GET /<container>?fields=status_code` (6 × 10 s), `POST /<id>/media_publish`, then
-`GET /<media>?fields=permalink` (best effort: a failure there still counts as posted). A missing
-ig.jpg counts as a failed post, so the week is retried rather than baselined. Meta fetches the image
+`alt_text`, `GET /<container>?fields=status_code` (6 × 10 s), the write-ahead, `POST
+/<id>/media_publish`, then `GET /<media>?fields=permalink` (best effort: a failure there still
+counts as posted). A missing ig.jpg counts as a failed post, so the week is retried rather than
+baselined.
+
+Instagram write-ahead and `pending`. Right before `media_publish` the feed post saves its state as
+`failed` with the heads and `pending`, the id of the container about to be published, and with
+`--push-state` (set in fetch-data.yml, with `GITHUB_TOKEN` on that step only) commits social.json
+("chore: record Instagram attempt") and pushes it to the data branch itself (`push_state`: `HEAD:data`, so also from a detached
+checkout, 60 s, git's output never shown, since the push URL carries the token). A failed push raises before
+`media_publish`: a failed post, nothing published, and `pending` is dropped again. A real run without
+`--push-state` never publishes the feed post (warning "Instagram not posted", state unchanged); a dry
+run needs none. So an attempt is always on the branch before it
+can land, even when the push step after the post step is lost. The next run, after the caption
+backstop and before anything else (also on a `post_current` dispatch), reads `GET
+/<pending>?fields=status_code` (step `pendingStatus`): `PUBLISHED` records the week as posted
+("existing post", no permalink, `container` in the state); `EXPIRED` (24 hours after creation) means
+never published (Meta's container reference), and the post goes on. `FINISHED` stays open: the stored
+attempt may have reached `media_publish` with an unknown outcome, and such a publish may still complete
+(a listed refusal at `media_publish` or a failed push drops `pending`, so a stored one is never known
+not to have reached it). It and any other status, a failed call or an
+unreadable stored id is a failed post with the warning "Instagram outcome unresolved", and nothing
+is posted while it stays so. Unverified: that a published container keeps answering `PUBLISHED`
+and never turns `EXPIRED`; check once with the container id from the write-ahead commit, also a
+day later. A `pending` settled `EXPIRED` is dropped from the state at once, so a later failure in
+the same run never leaves it to be checked again. Manual exit for a `pending` that stays
+unresolved: look at the account; if the week is there, set `posted.instagram` to `{"id": <post id>,
+"status": "posted"}` on the data branch. Remove the `pending` key only after confirming on
+Instagram that no post of the week exists and at least 24 hours after the attempt (the container
+has expired); never while a delayed publish is still possible. If the post id is then older than
+72 hours, the next run records `skipped-old`, so posting the week needs a `post_current` dispatch. `heads`, `pending` and the
+carousel's `fallback` stay with the state while the post id is the same (`carried`: a further
+failure, a missing image, `skipped-old`) and go with `posted` or a new post id. Meta fetches the image
 itself, from `raw.githubusercontent.com/<repo>/<data commit>/ig.jpg` (`--data-rev`, the commit the
 data step pushed): the branch URL is cached for five minutes and could serve last week's image right
 after the push. If Meta ever refuses that host (error 9004), `IG_IMAGE_URL` can point to jsDelivr's

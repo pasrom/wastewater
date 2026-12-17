@@ -83,6 +83,8 @@ DATA_REV = '0123456789abcdef0123456789abcdef01234567'
 IG_POSTED = {'id': POST_ID, 'status': 'posted', 'media_id': 'm-new', 'uri': 'https://www.instagram.com/p/new/'}
 # The write-ahead state right before createRecord or mediaPublish, kept by a failure there
 ATTEMPTED = {'id': POST_ID, 'status': 'failed', 'heads': [TODAY]}
+# On Instagram the write-ahead also names the container about to be published
+IG_ATTEMPTED = {**ATTEMPTED, 'pending': 'c1'}
 # social.json on the data branch after the first real Bluesky and Instagram posts (2026-12-11)
 LIVE_SOCIAL = {
     'id': ENTRY_ID, 'updated': UPDATED, 'post_id': POST_ID, 'post_updated': UPDATED,
@@ -171,22 +173,24 @@ class FakeGraph:
     step goes to the FakeXrpc, so one run can use both platforms."""
 
     STEPS = {'recentMedia', 'recentStories', 'imageUrl', 'createContainer', 'containerStatus', 'mediaPublish',
-             'permalink'}
+             'permalink', 'pendingStatus'}
     # Path and query per step on graph.facebook.com/v27.0 (Unified Login)
     PATHS = {'recentMedia': ('GET', f'/{IG_ID}/media?fields=id,caption,permalink'),
              'recentStories': ('GET', f'/{IG_ID}/stories?fields=id,timestamp,permalink'),
              'createContainer': ('POST', f'/{IG_ID}/media'),
              'containerStatus': ('GET', '/c1?fields=status_code'),
+             'pendingStatus': ('GET', '/c1?fields=status_code'),  # the container of the write-ahead
              'mediaPublish': ('POST', f'/{IG_ID}/media_publish'),
              'permalink': ('GET', '/m-new?fields=permalink')}
 
     def __init__(self, xrpc=None, fail_at=None, crash_at=None, kill_at=None, error='OAuthException-2',
                  statuses=('FINISHED',), existing_caption=None, served=TINY_JPEG, existing_story=None,
-                 served_story=TINY_STORY, lose_at=None):
+                 served_story=TINY_STORY, lose_at=None, pending_status='FINISHED'):
         self.xrpc = xrpc or FakeXrpc()
         self.fail_at, self.crash_at, self.kill_at, self.error = fail_at, crash_at, kill_at, error
         self.lose_at = lose_at  # the step succeeds, but its answer is lost (a timeout)
         self.statuses, self.existing_caption = list(statuses), existing_caption
+        self.pending_status = pending_status  # the answer about the container of an earlier attempt
         self.existing_story = existing_story  # timestamp of a story already on the account
         self.story_id = 's-old'
         # One answer per image URL try; the last one repeats
@@ -237,6 +241,8 @@ class FakeGraph:
             return {'id': 'c1'}
         if step == 'containerStatus':
             return {'status_code': self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]}
+        if step == 'pendingStatus':
+            return self.pending_status if isinstance(self.pending_status, dict) else {'status_code': self.pending_status}
         if step == 'mediaPublish':
             assert body == {'creation_id': 'c1'}
             if step == self.lose_at:
@@ -1123,8 +1129,10 @@ class FlowBase(unittest.TestCase):
     def write_feed(self, entries):
         (self.dir / 'feed.xml').write_text(render(entries), encoding='utf-8')
 
-    def run_step(self, env=ENV, post_current=False, fake=None, dry_run=False, now=NOW, platforms=tuple(ps.PLATFORMS)):
-        """Run the step; returns stdout plus the job summary it wrote."""
+    def run_step(self, env=ENV, post_current=False, fake=None, dry_run=False, now=NOW, platforms=tuple(ps.PLATFORMS),
+                 push=lambda: None):
+        """Run the step; returns stdout plus the job summary it wrote. `push` stands in for
+        push_state and succeeds by default; None is a run without --push-state."""
         out, summary = io.StringIO(), self.dir / 'summary.md'
         summary.write_text('', encoding='utf-8')
         fake = fake or FakeXrpc()
@@ -1132,7 +1140,7 @@ class FlowBase(unittest.TestCase):
                 mock.patch.dict('os.environ', {'GITHUB_STEP_SUMMARY': str(summary)}, clear=True):
             code = ps.run(self.dir, dry_run=dry_run, post_current=post_current, env=env, now=now,
                           call=fake, data_rev=DATA_REV, sleep=getattr(fake, 'sleep', lambda s: None),
-                          platforms=platforms)
+                          platforms=platforms, push=push)
         self.assertEqual(code, 0)
         return out.getvalue() + summary.read_text(encoding='utf-8')
 
@@ -1618,7 +1626,7 @@ class InstagramFlow(FlowBase):
         fake = FakeGraph(fail_at='mediaPublish')
         self.ig_step(fake, post_current=True)
         self.assertEqual(fake.calls[-1], 'mediaPublish')
-        self.assertEqual(self.social()['posted']['instagram'], ATTEMPTED)
+        self.assertEqual(self.social()['posted']['instagram'], IG_ATTEMPTED)
 
     def test_permalink_failure_still_posted(self):
         for kind in ('fail_at', 'crash_at'):
@@ -1670,11 +1678,11 @@ class InstagramFlow(FlowBase):
     def test_lost_answer_then_revised_wochensatz_is_counted(self):
         fake = FakeGraph(lose_at='mediaPublish')
         self.ig_step(fake, post_current=True)
-        self.assertEqual(self.social()['posted']['instagram'], ATTEMPTED)
+        self.assertEqual(self.social()['posted']['instagram'], IG_ATTEMPTED)
         landed = fake.containers[0]['caption']
         with mock.patch.object(ps, 'week_summary', return_value=REVISED):
             self.ig_step(FakeGraph(fail_at='recentMedia', existing_caption=landed))
-            self.assertEqual(self.social()['posted']['instagram'], ATTEMPTED)
+            self.assertEqual(self.social()['posted']['instagram'], IG_ATTEMPTED)
             fake = FakeGraph(existing_caption=landed)
             self.ig_step(fake)
         self.assertEqual(fake.calls, ['recentMedia'])
@@ -1756,11 +1764,172 @@ class InstagramFlow(FlowBase):
         self.assertNotIn('::warning', self.run_step(env=ENV, fake=FakeGraph(), platforms=('instagram',)))
 
     def test_missing_image_keeps_heads(self):
-        # An attempt whose answer got lost, then a run without ig.jpg: the heads stay
-        self.set_posted(ATTEMPTED, 'instagram')
+        # An attempt whose answer got lost, then a run without ig.jpg: heads and pending stay
+        self.set_posted({**IG_ATTEMPTED, 'fallback': True}, 'instagram')
         (self.dir / 'ig.jpg').unlink()
         self.ig_step(FakeGraph())
+        self.assertEqual(self.social()['posted']['instagram'], {**IG_ATTEMPTED, 'fallback': True})
+
+    def test_pending_container_settles_the_attempt(self):
+        """The container an earlier attempt was about to publish is checked before anything
+        else is posted, also on a post_current dispatch: PUBLISHED counts as posted,
+        EXPIRED as never published, anything else holds the post: FINISHED too, since a
+        media_publish whose outcome is unknown may still complete."""
+        for current in (False, True):
+            for status, calls in (('PUBLISHED', []), ('EXPIRED', IG_FLOW[1:])):
+                with self.subTest(status=status, current=current):
+                    self.set_posted(IG_ATTEMPTED, 'instagram')
+                    fake = FakeGraph(pending_status=status)
+                    out = self.ig_step(fake, post_current=current)
+                    self.assertEqual(fake.calls, ['recentMedia', 'pendingStatus'] + calls)
+                    self.assertNotIn('::warning', out)
+                    if status == 'PUBLISHED':
+                        self.assertEqual(self.social()['posted']['instagram'],
+                                         {'id': POST_ID, 'status': 'posted', 'container': 'c1', 'uri': ''})
+                        self.assertIn("Instagram: existing post counted as this week's", out)
+                    else:
+                        self.assertEqual(self.social()['posted']['instagram'], IG_POSTED)
+            for answer in ('FINISHED', 'IN_PROGRESS', 'ERROR', None, {}, {'status_code': ['x']}, 'IN::PRO\nGRESS'):
+                with self.subTest(answer=answer, current=current):
+                    self.set_posted(IG_ATTEMPTED, 'instagram')
+                    fake = FakeGraph(pending_status=answer)
+                    out = self.ig_step(fake, post_current=current)
+                    self.assertEqual(fake.calls, ['recentMedia', 'pendingStatus'])
+                    self.assertIn(f'::warning title={ps.IG_UNRESOLVED_TITLE}::pendingStatus: HTTP - ', out)
+                    self.assertEqual(out.count('::'), 2)
+                    self.assertEqual(self.social()['posted']['instagram'], IG_ATTEMPTED)
+        # A failed check holds the post too; a token error keeps its own warning
+        for error, title in (('OAuthException-2', ps.IG_UNRESOLVED_TITLE),
+                             ('OAuthException-190-460', 'Instagram token invalid or expired or revoked')):
+            self.set_posted(IG_ATTEMPTED, 'instagram')
+            fake = FakeGraph(fail_at='pendingStatus', error=error)
+            out = self.ig_step(fake)
+            self.assertEqual(fake.calls, ['recentMedia', 'pendingStatus'])
+            self.assertIn(f'::warning title={title}', out)
+            self.assertEqual(self.social()['posted']['instagram'], IG_ATTEMPTED)
+        # A stored id that could leave the URL path is never sent
+        self.set_posted({**IG_ATTEMPTED, 'pending': '../me'}, 'instagram')
+        fake = FakeGraph()
+        out = self.ig_step(fake)
+        self.assertEqual(fake.calls, ['recentMedia'])
+        self.assertIn(f'::warning title={ps.IG_UNRESOLVED_TITLE}::pendingStatus: HTTP - stored container id', out)
+        # The caption backstop still comes first
+        self.set_posted(IG_ATTEMPTED, 'instagram')
+        fake = FakeGraph(existing_caption=ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['instagram'],
+                         pending_status='IN_PROGRESS')
+        self.ig_step(fake)
+        self.assertEqual(fake.calls, ['recentMedia'])
+
+    def test_write_ahead_pushed_before_publishing(self):
+        pushed = []
+        fake = FakeGraph()
+        self.ig_step(fake, post_current=True, push=lambda: pushed.append((list(fake.calls),
+                                                                           self.social()['posted']['instagram'])))
+        self.assertEqual(pushed, [(IG_FLOW[:4], IG_ATTEMPTED)])
+        self.assertEqual(self.social()['posted']['instagram'], IG_POSTED)
+        # A failed push publishes nothing and drops its container: media_publish was never called
+        fake = FakeGraph()
+        self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+        out = self.ig_step(fake, push=mock.Mock(side_effect=ps.PostError('statePush', '-', 'git push exit 128')))
+        self.assertEqual(fake.calls, IG_FLOW[:4])
+        self.assertIn('::warning title=Instagram post failed::statePush: HTTP - git push exit 128', out)
+        self.assertNotIn('outcome unknown', out)
         self.assertEqual(self.social()['posted']['instagram'], ATTEMPTED)
+        fake = FakeGraph()
+        self.ig_step(fake)
+        self.assertEqual(fake.calls, IG_FLOW)
+        self.assertEqual(self.social()['posted']['instagram'], IG_POSTED)
+        # Bluesky and the story never push
+        self.set_posted({'id': POST_ID, 'status': 'failed'})
+        push = mock.Mock()
+        self.run_step(env=ENV_IG, fake=FakeGraph(), platforms=('bluesky', 'instagram_story'), push=push,
+                      post_current=True)
+        push.assert_not_called()
+        self.assertEqual(self.social()['posted']['bluesky']['status'], 'posted')
+
+    def test_lost_push_then_revised_wochensatz_posts_nothing(self):
+        """mediaPublish went through, its answer and the later state push got lost; only the
+        pushed write-ahead is on the data branch. AGES revises the Wochensatz, and the media
+        edge does not list the post (as may be for a carousel): the container settles it."""
+        fake = FakeGraph(lose_at='mediaPublish')
+        self.ig_step(fake, post_current=True, push=lambda: None)
+        self.assertEqual(self.social()['posted']['instagram'], IG_ATTEMPTED)
+        with mock.patch.object(ps, 'week_summary', return_value=REVISED):
+            fake = FakeGraph(pending_status='PUBLISHED')
+            self.ig_step(fake)
+        self.assertEqual(fake.calls, ['recentMedia', 'pendingStatus'])
+        self.assertEqual(self.social()['posted']['instagram']['status'], 'posted')
+
+    def test_uncertain_publish_stays_open_until_published_or_expired(self):
+        """mediaPublish timed out: the container answers FINISHED, but the publish may still
+        complete at Meta, so the post waits (also on post_current) until PUBLISHED or EXPIRED."""
+        self.ig_step(FakeGraph(lose_at='mediaPublish'), post_current=True)
+        self.assertEqual(self.social()['posted']['instagram'], IG_ATTEMPTED)
+        for current in (False, True):
+            fake = FakeGraph(pending_status='FINISHED')
+            out = self.ig_step(fake, post_current=current)
+            self.assertEqual(fake.calls, ['recentMedia', 'pendingStatus'])
+            self.assertIn(f'::warning title={ps.IG_UNRESOLVED_TITLE}::pendingStatus: HTTP - FINISHED', out)
+            self.assertEqual(self.social()['posted']['instagram'], IG_ATTEMPTED)
+        fake = FakeGraph(pending_status='EXPIRED')
+        self.ig_step(fake)
+        self.assertEqual(fake.calls, ['recentMedia', 'pendingStatus'] + IG_FLOW[1:])
+        self.assertEqual(self.social()['posted']['instagram'], IG_POSTED)
+
+    def test_expired_container_is_dropped_at_once(self):
+        # Settled EXPIRED, then a later step fails: the old container is not checked again
+        self.set_posted(IG_ATTEMPTED, 'instagram')
+        self.ig_step(FakeGraph(pending_status='EXPIRED', fail_at='createContainer'))
+        self.assertEqual(self.social()['posted']['instagram'], ATTEMPTED)
+        fake = FakeGraph(fail_at='pendingStatus')
+        self.ig_step(fake)
+        self.assertEqual(fake.calls, IG_FLOW)
+        self.assertEqual(self.social()['posted']['instagram'], IG_POSTED)
+
+    def test_refused_publish_drops_its_container(self):
+        # A listed refusal at mediaPublish published nothing: no container to wait for
+        self.ig_step(FakeGraph(fail_at='mediaPublish', error='OAuthException-36003-2207009'), post_current=True)
+        self.assertEqual(self.social()['posted']['instagram'], ATTEMPTED)
+        fake = FakeGraph()
+        self.ig_step(fake)
+        self.assertEqual(fake.calls, IG_FLOW)
+        # An unlisted error at mediaPublish keeps it
+        self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+        self.ig_step(FakeGraph(fail_at='mediaPublish', error='OAuthException-9007-2207027'))
+        self.assertEqual(self.social()['posted']['instagram'], IG_ATTEMPTED)
+
+    def test_no_post_without_push_state(self):
+        """A real run without --push-state never publishes the feed post: its write-ahead
+        would not be on the data branch. The state stays as it was; Bluesky and the story post."""
+        self.set_posted({'id': POST_ID, 'status': 'failed'})
+        fake = FakeGraph()
+        out = self.run_step(env=ENV_IG, fake=fake, post_current=True, push=None)
+        self.assertEqual(fake.calls, STORY_FLOW)
+        self.assertEqual(fake.xrpc.calls[-1], 'createRecord')
+        self.assertIn('::warning title=Instagram not posted::no --push-state', out)
+        self.assertNotIn('instagram', self.social()['posted'])
+        self.assertEqual(self.social()['posted']['instagram_story'], IG_POSTED)
+        # A dry run needs none
+        out = self.run_step(env=ENV_IG, fake=FakeGraph(), post_current=True, push=None, dry_run=True)
+        self.assertIn('Instagram: post', out)
+
+    def test_carried_keys(self):
+        # Kept through a second failure, skipped-old and a missing image; gone with posted
+        # and with a new post id
+        state = {**IG_ATTEMPTED, 'fallback': True}
+        self.set_posted(state, 'instagram')
+        self.ig_step(FakeGraph(fail_at='pendingStatus'))
+        self.assertEqual(self.social()['posted']['instagram'], state)
+        self.ig_step(FakeGraph(), now=NOW + dt.timedelta(hours=73))
+        self.assertEqual(self.social()['posted']['instagram'], {**state, 'status': 'skipped-old'})
+        self.assertEqual(ps.carried(state, POST_ID.replace('W50', 'W51')), {})
+        self.assertEqual(ps.failed_state(state, POST_ID.replace('W50', 'W51'), 'h'),
+                         {'id': POST_ID.replace('W50', 'W51'), 'status': 'failed', 'heads': ['h']})
+        self.assertEqual(ps.failed_state(state, POST_ID, pending=None, fallback=None), ATTEMPTED)
+        self.assertEqual(ps.failed_state(state, POST_ID, TODAY, pending='c2'), {**state, 'pending': 'c2'})
+        self.set_posted(IG_ATTEMPTED, 'instagram')
+        self.ig_step(FakeGraph(pending_status='EXPIRED'))
+        self.assertEqual(self.social()['posted']['instagram'], IG_POSTED)
 
     def test_missing_image_leaves_bluesky_alone(self):
         (self.dir / 'ig.jpg').unlink()
@@ -1797,7 +1966,7 @@ class InstagramFlow(FlowBase):
         self.assertEqual(bsky.calls[-1], 'createRecord')
         pushed = self.social()['posted']
         # Killed before mediaPublish: no Instagram state; at it: the write-ahead state
-        for step, state in (('containerStatus', {}), ('mediaPublish', {'instagram': ATTEMPTED})):
+        for step, state in (('containerStatus', {}), ('mediaPublish', {'instagram': IG_ATTEMPTED})):
             with self.subTest(step=step), self.assertRaises(KeyboardInterrupt):
                 self.ig_step(FakeGraph(kill_at=step), post_current=True)
             s = self.social()
@@ -1846,6 +2015,86 @@ class InstagramFlow(FlowBase):
         self.assertNotIn(IG_TOKEN, out)
         out = self.run_step(env=ENV_IG, fake=fake, dry_run=True, platforms=('bluesky',))
         self.assertNotIn('Instagram', out.split('---- text')[0])
+
+
+class PushState(unittest.TestCase):
+    """push_state: git add, commit only social.json when it changed, push; within the time
+    limit, git's output never shown, the token only in the push URL."""
+
+    ENV = {'GITHUB_TOKEN': 'ghs_secret-token', 'GITHUB_REPOSITORY': 'owner/repo'}
+
+    def push(self, codes=None, env=ENV, side_effect=None, clock=None):
+        calls = []
+
+        def run(argv, capture_output, timeout, env):
+            assert capture_output and 0 < timeout <= ps.STATE_PUSH_TIMEOUT and env['GIT_TERMINAL_PROMPT'] == '0'
+            calls.append(argv[7:])
+            if side_effect and argv[7] == side_effect[0]:
+                raise side_effect[1]
+            return mock.Mock(returncode=(codes or {}).get(argv[7], 0), stdout=b'ghs_secret-token', stderr=b'x')
+        ps.push_state('/data', env, run, clock or iter(range(0, 1000, 5)).__next__)
+        return calls
+
+    def test_commands(self):
+        calls = self.push(codes={'diff': 1})
+        self.assertEqual(calls, [['add', 'social.json'], ['diff', '--staged', '--quiet', '--', 'social.json'],
+                                 ['commit', '--quiet', '-m', 'chore: record Instagram attempt', '--', 'social.json'],
+                                 ['push', '--quiet', 'https://x-access-token:ghs_secret-token@github.com/owner/repo.git',
+                                  'HEAD:data']])
+        # Nothing changed: no commit, still a push
+        self.assertEqual([c[0] for c in self.push(codes={'diff': 0})], ['add', 'diff', 'push'])
+
+    def test_real_git_detached_checkout(self):
+        # A detached data checkout: the new commit still reaches the remote's data branch
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            env = {'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_COUNT': '1',
+                   'GIT_CONFIG_KEY_0': f'url.{(tmp / "remote.git").as_uri()}.insteadOf',
+                   'GIT_CONFIG_VALUE_0': 'https://x-access-token:ghs_secret-token@github.com/owner/repo.git'}
+
+            def git(*args, cwd=tmp):
+                return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', *args], cwd=cwd,
+                                      check=True, capture_output=True, text=True,
+                                      env={**os.environ, **env}).stdout.strip()
+            git('init', '--quiet', '--bare', 'remote.git')
+            git('init', '--quiet', '-b', 'data', 'data')
+            data = tmp / 'data'
+            (data / 'social.json').write_text('{}\n', encoding='utf-8')
+            git('add', 'social.json', cwd=data)
+            git('commit', '--quiet', '-m', 'first', cwd=data)
+            git('push', '--quiet', str(tmp / 'remote.git'), 'data', cwd=data)
+            git('checkout', '--quiet', '--detach', cwd=data)
+            (data / 'social.json').write_text('{"posted": {}}\n', encoding='utf-8')
+            with mock.patch.dict('os.environ', env):
+                ps.push_state(data, self.ENV)
+            self.assertEqual(git('rev-parse', 'data', cwd=tmp / 'remote.git'), git('rev-parse', 'HEAD', cwd=data))
+            self.assertEqual(git('show', 'data:social.json', cwd=tmp / 'remote.git'), '{"posted": {}}')
+
+    def test_failures(self):
+        cases = {'no token': (dict(env={}), 'statePush: HTTP - no GITHUB_TOKEN'),
+                 'push refused': (dict(codes={'diff': 1, 'push': 128}), 'statePush: HTTP - git push exit 128'),
+                 'diff broken': (dict(codes={'diff': 2}), 'statePush: HTTP - git diff exit 2'),
+                 'timeout': (dict(codes={'diff': 1}, side_effect=('push', ps.subprocess.TimeoutExpired(
+                     ['git', 'push', 'https://x-access-token:ghs_secret-token@x'], 5))),
+                             'statePush: HTTP - git push TimeoutExpired'),
+                 'no git': (dict(side_effect=('add', FileNotFoundError('git'))),
+                            'statePush: HTTP - git add FileNotFoundError'),
+                 'deadline': (dict(clock=iter([0, 30, 61]).__next__), 'statePush: HTTP - deadline')}
+        for name, (kw, want) in cases.items():
+            with self.subTest(name), self.assertRaises(ps.PostError) as cm:
+                self.push(**kw)
+            self.assertEqual(str(cm.exception), want)
+            self.assertIsNone(cm.exception.__cause__)
+
+    def test_cli_flag(self):
+        with mock.patch.object(ps, 'run', return_value=0) as run, mock.patch.object(ps, 'push_state') as push:
+            ps.main(['--data-dir', 'd', '--platform', 'instagram', '--push-state'])
+            run.call_args.kwargs['push']()
+            push.assert_called_once()
+            ps.main(['--data-dir', 'd', '--platform', 'instagram'])
+            self.assertIsNone(run.call_args.kwargs['push'])
+            ps.main(['--data-dir', 'd', '--push-state', '--dry-run'])
+            self.assertIsNone(run.call_args.kwargs['push'])
 
 
 class InstagramStoryFlow(FlowBase):

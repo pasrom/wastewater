@@ -572,6 +572,20 @@ class WorkflowSteps(unittest.TestCase):
             self.assertIn('--data-rev "${{ steps.push.outputs.sha }}"', steps[name], name)
             self.assertIn('timeout-minutes: 10', steps[name], name)
 
+    def test_state_push_on_the_feed_step_only(self):
+        """The feed post pushes its write-ahead itself (GITHUB_TOKEN, --push-state); no other step does."""
+        steps = self.steps()
+        feed = steps['Post new data state (Instagram)']
+        self.assertIn('\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n', feed)
+        self.assertIn('--data-rev "${{ steps.push.outputs.sha }}" --push-state\n', feed)
+        for name in ('Post new data state (Bluesky)', 'Post new data state (Instagram story)', 'Probe Instagram carousel'):
+            self.assertNotIn('GITHUB_TOKEN', steps[name], name)
+            self.assertNotIn('--push-state', steps[name], name)
+        # A failed post never fails the job, so the later steps still push their state
+        for name in ('Post new data state (Bluesky)', 'Post new data state (Instagram)',
+                     'Post new data state (Instagram story)'):
+            self.assertIn('\n        continue-on-error: true\n', steps[name], name)
+
     def test_render_between_fetch_and_data_commit(self):
         """Renders the carousel before the data commit, optional and on main only."""
         steps = self.steps()

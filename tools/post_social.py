@@ -37,7 +37,7 @@ creates its Instagram containers without publishing, to learn what the Graph
 API accepts before it does.
 
 Usage: python3 tools/post_social.py --data-dir <checkout of the data branch> [--data-rev <sha>]
-       [--dry-run] [--post-current]
+       [--dry-run] [--post-current] [--platform <name>] [--push-state]
        python3 tools/post_social.py --data-dir <...> --data-rev <sha> --probe-instagram-carousel
 """
 
@@ -49,6 +49,7 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import time
 import unicodedata
@@ -112,6 +113,8 @@ STORY_CHECK_TITLE = 'Instagram story /stories check refused – story cannot pos
 FEED_WEEK_TITLE = 'Feed and data weeks differ'
 # Graph 200/5258005: Meta blocked the whole app until the owner confirms the developer account
 IG_BLOCKED_TITLE = 'Instagram app blocked by Meta (200-5258005) – see CLAUDE.md'
+# The container of an earlier attempt neither published nor known not to be
+IG_UNRESOLVED_TITLE = 'Instagram outcome unresolved – nothing posted until settled; see CLAUDE.md'
 
 # Instagram API with Unified Login: Facebook Graph, system-user token, no Facebook Page.
 # Pinned version: an unversioned call uses the app's default version. A version expires
@@ -132,6 +135,8 @@ IG_CREDITS = ('Quellen: AGES (Abwasser), MedUni Wien (Sentinel), '
 IG_POLL = (6, 10)                       # container status: tries, seconds apart
 IG_IMAGE_TRIES = (3, 20)                # image URL check: tries, seconds apart
 IG_CAROUSEL_BUDGET = 240                # seconds for the carousel's URL checks, containers and polls
+CONTAINER_ID_RE = re.compile(r'\w{1,64}', re.ASCII)  # a stored container id goes into a URL path
+STATE_PUSH_TIMEOUT = 60                 # seconds for committing and pushing the write-ahead state
 PROBE_CAPTION = 'virenradar.at: Test eines Karussells, wird nicht veröffentlicht.'
 JPEG_MAGIC = b'\xff\xd8\xff'
 # Pinned to the data commit: the branch URL is cached for five minutes and
@@ -634,12 +639,14 @@ def check_jpeg(jpeg):
 
 
 def post_instagram(token, ig_id, caption, alt, jpeg, image_url, call=request, sleep=time.sleep, heads=(),
-                   attempt=lambda: None):
+                   attempt=lambda container: None, pending=None, expired=lambda: None):
     """Publish ig.jpg (fetched by Meta from image_url) with caption and alt text
     on the Instagram professional account ig_id; returns {'media_id', 'uri'}
     where uri is the permalink, '' if unknown. The token goes in the
-    Authorization header, never into a URL. `heads` and `attempt` as for
-    post_bluesky."""
+    Authorization header, never into a URL. `heads` as for post_bluesky;
+    `attempt(container)` records the container about to be published;
+    `pending` is the container an earlier attempt recorded (pending_published);
+    `expired()` drops it from the state once it is known never to have published."""
     check_jpeg(jpeg)
     # Backstop for a post whose answer or state push got lost: the same caption,
     # or the same Wochensatz, among the newest media counts as posted. As on Bluesky
@@ -652,9 +659,37 @@ def post_instagram(token, ig_id, caption, alt, jpeg, image_url, call=request, sl
             if not m.get('id'):
                 raise PostError('recentMedia', '-', 'media without id')
             return {'media_id': m['id'], 'uri': m.get('permalink') or '', 'existing': True}
+    if pending:
+        if pending_published(token, pending, call):
+            return {'container': pending, 'uri': '', 'existing': True}
+        expired()  # settled: a later failure must not leave it to be checked again
     check_image_url(image_url, jpeg, IG_FILE, call, sleep)
     return publish_container(token, ig_id, {'image_url': image_url, 'caption': caption, 'alt_text': alt},
                              call, sleep, attempt)
+
+
+def pending_published(token, container, call=request):
+    """Whether the container an earlier attempt was about to publish went out:
+    True for PUBLISHED, False for EXPIRED (never published, per Meta's
+    container reference: 24 hours after creation). A stored container may have
+    reached media_publish with an unknown outcome (a stored attempt known not to
+    have reached it drops `pending`), so FINISHED is open too: such a publish
+    may still complete at Meta. FINISHED, any other status, a failed call or a
+    stored id that is not one raises, so nothing is posted while it is open."""
+    if not isinstance(container, str) or not CONTAINER_ID_RE.fullmatch(container):
+        raise PostError('pendingStatus', '-', 'stored container id unreadable')
+    status = container_status(token, container, 'pendingStatus', call)
+    if status == 'PUBLISHED':
+        return True
+    if status == 'EXPIRED':
+        return False
+    raise PostError('pendingStatus', '-', re.sub(r'\W', '', str(status))[:32] or 'no status')
+
+
+def container_status(token, container, step, call=request):
+    """A container's `status_code`, None when the answer carries none."""
+    answer = call(step, 'GET', f'{IG_GRAPH}/{container}?fields=status_code', token=token)
+    return answer.get('status_code') if isinstance(answer, dict) else None
 
 
 def post_instagram_story(token, ig_id, jpeg, image_url, since, call=request, sleep=time.sleep):
@@ -681,10 +716,10 @@ def post_instagram_story(token, ig_id, jpeg, image_url, since, call=request, sle
     return publish_container(token, ig_id, {'image_url': image_url, 'media_type': 'STORIES'}, call, sleep)
 
 
-def publish_container(token, ig_id, body, call=request, sleep=time.sleep, attempt=lambda: None):
+def publish_container(token, ig_id, body, call=request, sleep=time.sleep, attempt=lambda container: None):
     """Create a media container from body, wait until Meta has processed it,
-    publish it (`attempt` right before) and look up its permalink; returns
-    {'media_id', 'uri'}."""
+    publish it (`attempt(container)` right before) and look up its permalink;
+    returns {'media_id', 'uri'}."""
     container = call('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media', token=token, body=body)['id']
     tries, pause = IG_POLL
     for i in range(tries):
@@ -698,7 +733,7 @@ def publish_container(token, ig_id, body, call=request, sleep=time.sleep, attemp
             sleep(pause)
     else:
         raise PostError('containerStatus', '-', f'not finished after {tries} checks')
-    attempt()
+    attempt(container)
     media_id = published_id('mediaPublish', call('mediaPublish', 'POST', f'{IG_GRAPH}/{ig_id}/media_publish',
                                                   token=token, body={'creation_id': container}), 'id')
     # Published: from here on nothing may turn this into a failure, or the next
@@ -980,18 +1015,33 @@ def print_dry_run(social, composed, decisions, image_urls):
             print(f'{PLATFORMS[platform]} image URL: {image_urls[platform]}')
 
 
+CARRIED = ('heads', 'fallback', 'pending')  # kept from attempt to attempt of one post id; `posted` drops them
+
+
+def carried(state, post_id):
+    """The keys of CARRIED in a platform's state, for this post id only: the
+    Wochensätze of earlier attempts (`heads`), the carousel's refusal
+    (`fallback`) and the Instagram container about to be published (`pending`)."""
+    if not state or state.get('id') != post_id:
+        return {}
+    return {k: state[k] for k in CARRIED if state.get(k)}
+
+
 def stored_heads(state, post_id):
     """The Wochensätze of earlier attempts in a platform's state, for this post id only."""
-    return list(state.get('heads') or []) if state and state.get('id') == post_id else []
+    return list(carried(state, post_id).get('heads') or [])
 
 
-def failed_state(state, post_id, head=None):
+def failed_state(state, post_id, head=None, **changes):
     """A platform's state after a failed or attempted post: `failed`, keeping
-    the heads stored for the same post id, plus `head` if new."""
-    heads = stored_heads(state, post_id)
+    what carried() keeps for the same post id, plus `head` if new; `changes`
+    sets keys of CARRIED, None removes one."""
+    out = carried(state, post_id)
+    heads = out.get('heads') or []
     if head and head not in heads:
-        heads.append(head)
-    return {'id': post_id, 'status': 'failed', **({'heads': heads} if heads else {})}
+        out['heads'] = heads + [head]
+    out.update(changes)
+    return {'id': post_id, 'status': 'failed', **{k: v for k, v in out.items() if v is not None}}
 
 
 def handle(platform, decision, target, posted, save, post):
@@ -1003,14 +1053,19 @@ def handle(platform, decision, target, posted, save, post):
     elif decision == 'done':
         print(f"{label}: entry already handled ({posted[platform].get('status')})")
     elif decision in ('baseline', 'skipped-old'):
-        # A week given up after 72 hours keeps its heads: a later post_current
-        # dispatch still finds a post that landed under a since revised Wochensatz
-        heads = stored_heads(posted.get(platform), target['id'])
-        posted[platform] = {'id': target['id'], 'status': decision, **({'heads': heads} if heads else {})}
+        # A week given up after 72 hours keeps its heads and pending container: a
+        # later post_current dispatch still finds a post that landed under a since
+        # revised Wochensatz
+        posted[platform] = {'id': target['id'], 'status': decision, **carried(posted.get(platform), target['id'])}
         save()
         print(f'{label}: {decision}, nothing posted')
     elif decision == 'no-text':
         print(f'{label}: no text fits, nothing posted')
+    elif decision == 'no-push':
+        # The write-ahead must reach the data branch before media_publish (push_state)
+        print(f'::warning title={label} not posted::no --push-state; the attempt must be on the data branch '
+              'before publishing')
+        summary_line(f'{label}: not posted, no --push-state')
     elif decision == 'no-image':
         # Recorded as failed, so a later run with the image retries instead of baselining
         posted[platform] = failed_state(posted.get(platform), target['id'])
@@ -1022,8 +1077,11 @@ def handle(platform, decision, target, posted, save, post):
             result = post()
         except Exception as e:  # noqa: BLE001 - a failed post must never lose the texts
             reason = reason_of(e)
-            # Recorded, so the next run retries this entry (within 72 hours) instead of baselining
-            posted[platform] = failed_state(posted.get(platform), target['id'])
+            # Recorded, so the next run retries this entry (within 72 hours) instead of baselining. A
+            # refused media_publish (not `uncertain`) published nothing: its container is no longer pending
+            refused = isinstance(e, PostError) and e.step == 'mediaPublish' and not e.uncertain
+            posted[platform] = failed_state(posted.get(platform), target['id'],
+                                            **({'pending': None} if refused else {}))
             save()
             title = f'{label} post failed'
             # The feed post by its int Graph code 190 (error_class: a bare {"code": 190} counts, a
@@ -1032,6 +1090,8 @@ def handle(platform, decision, target, posted, save, post):
                 title = f'{label} token invalid or expired or revoked – generate a new one'
             elif platform == 'instagram' and error_class(e) == 'blocked':
                 title = IG_BLOCKED_TITLE
+            elif platform == 'instagram' and reason.startswith('pendingStatus:'):
+                title = IG_UNRESOLVED_TITLE
             elif platform == 'instagram_story' and STORY_REFUSED_RE.match(reason):
                 title = STORY_REFUSED_TITLE
             elif platform == 'instagram_story' and reason.startswith('recentStories:'):
@@ -1053,6 +1113,40 @@ def handle(platform, decision, target, posted, save, post):
         summary_line(line)
 
 
+def push_state(data_dir, env, run=subprocess.run, clock=time.monotonic):
+    """Commit social.json in the data checkout and push it to the data branch,
+    all within STATE_PUSH_TIMEOUT: the Instagram write-ahead must be on the
+    branch before media_publish, or a lost later push would leave no trace of
+    the attempt. Raises PostError('statePush') on any failure; git's output is
+    never shown, since the push URL carries the token."""
+    token = env.get('GITHUB_TOKEN', '')
+    if not token:
+        raise PostError('statePush', '-', 'no GITHUB_TOKEN')
+    remote = f"https://x-access-token:{token}@github.com/{env.get('GITHUB_REPOSITORY') or DEFAULT_REPO}.git"
+    end = clock() + STATE_PUSH_TIMEOUT
+
+    def git(*args, ok=(0,)):
+        left = end - clock()
+        if left <= 0:
+            raise PostError('statePush', '-', 'deadline')
+        try:
+            done = run(['git', '-C', str(data_dir), '-c', 'user.name=github-actions',
+                        '-c', 'user.email=github-actions@github.com', *args],
+                       capture_output=True, timeout=left, env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'})
+        except (subprocess.SubprocessError, OSError) as e:
+            raise PostError('statePush', '-', f'git {args[0]} {type(e).__name__}') from None
+        if done.returncode not in ok:
+            raise PostError('statePush', '-', f'git {args[0]} exit {done.returncode}')
+        return done.returncode
+
+    git('add', SOCIAL_FILE)
+    # Commit only social.json, and only when it changed: metadata.json may still be staged
+    if git('diff', '--staged', '--quiet', '--', SOCIAL_FILE, ok=(0, 1)):
+        git('commit', '--quiet', '-m', 'chore: record Instagram attempt', '--', SOCIAL_FILE)
+    # HEAD, not the branch name: in a detached checkout `data` would push the old branch tip
+    git('push', '--quiet', remote, 'HEAD:data')
+
+
 def write_if_changed(path, text):
     """Write atomically when the content changed; returns True when written."""
     if path.exists() and path.read_text(encoding='utf-8') == text:
@@ -1064,10 +1158,11 @@ def write_if_changed(path, text):
 
 
 def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=request,
-        data_rev=None, sleep=time.sleep, platforms=tuple(PLATFORMS)):
+        data_rev=None, sleep=time.sleep, platforms=tuple(PLATFORMS), push=None):
     """The whole step for the given platforms; returns 0 unless the script itself
     is broken. Every run writes the shared texts; of `posted` it changes only
-    the entries of its own platforms."""
+    the entries of its own platforms. `push` (push_state with --push-state)
+    takes the Instagram feed post's write-ahead to the data branch."""
     env = os.environ if env is None else env
     now = now or dt.datetime.now(dt.timezone.utc)
     data_dir = Path(data_dir)
@@ -1145,6 +1240,8 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
         social['posted'] = posted
         print_dry_run(social, composed, decisions, image_urls)
         return 0
+    if decisions.get('instagram') == 'post' and push is None:
+        decisions['instagram'] = 'no-push'  # never publish without the pushed write-ahead
 
     written = False
 
@@ -1153,13 +1250,26 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
         out = {**social, 'posted': posted} if posted else social
         written = write_if_changed(path, json.dumps(out, ensure_ascii=False, indent=2) + '\n') or written
 
-    def attempt(platform):
+    def attempt(platform, push=None):
         """Write-ahead right before the call that publishes: `failed` with this
         text's Wochensatz added to the heads, so a retry after a lost answer
-        still finds the post when the Wochensatz has been revised meanwhile."""
-        def record():
-            posted[platform] = failed_state(posted.get(platform), target['id'], head_of(text[platform]))
+        still finds the post when the Wochensatz has been revised meanwhile,
+        and on Instagram the container as `pending`, settled by the next run
+        (pending_published). `push` then takes it to the data branch; a failed
+        push raises, so nothing is published without it."""
+        def record(container=None):
+            posted[platform] = failed_state(posted.get(platform), target['id'], head_of(text[platform]),
+                                            **({'pending': container} if container else {}))
             save()
+            if push:
+                try:
+                    push()
+                except Exception:
+                    # media_publish is never called after a failed push, so the container cannot go out
+                    if container:
+                        posted[platform] = failed_state(posted[platform], target['id'], pending=None)
+                        save()
+                    raise
         return record
 
     save()  # the texts first, before any network call
@@ -1169,10 +1279,16 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
                                     social['image'], now, call, stored_heads(posted.get('bluesky'), target['id']),
                                     attempt('bluesky'), week_rkey(target['id'])))
     if 'instagram' in decisions:
-        handle('instagram', decisions['instagram'], target, posted, save,
-               lambda: post_instagram(ig_token, ig_id, text['instagram'], composed['alt'], jpegs['instagram'],
-                                      image_urls['instagram'], call, sleep,
-                                      stored_heads(posted.get('instagram'), target['id']), attempt('instagram')))
+        def instagram():
+            kept = carried(posted.get('instagram'), target['id'])
+            return post_instagram(ig_token, ig_id, text['instagram'], composed['alt'], jpegs['instagram'],
+                                  image_urls['instagram'], call, sleep, kept.get('heads', []),
+                                  attempt('instagram', push), kept.get('pending'), expired)
+
+        def expired():
+            posted['instagram'] = failed_state(posted.get('instagram'), target['id'], pending=None)
+            save()
+        handle('instagram', decisions['instagram'], target, posted, save, instagram)
     if 'instagram_story' in decisions:
         handle('instagram_story', decisions['instagram_story'], target, posted, save,
                lambda: post_instagram_story(ig_token, ig_id, jpegs['instagram_story'],
@@ -1193,13 +1309,17 @@ def main(argv=None):
     ap.add_argument('--probe-instagram-carousel', action='store_true',
                     help='create the Instagram carousel containers of this data state without publishing them, '
                          'to learn what the Graph API accepts; writes nothing (needs --data-rev)')
+    ap.add_argument('--push-state', action='store_true',
+                    help='commit and push social.json to the data branch before the Instagram feed post is '
+                         'published (needs GITHUB_TOKEN); the workflow sets it')
     ap.add_argument('--data-rev', help='commit of the data branch that holds ig.jpg and ig_story.jpg '
                                        '(default: the branch name, enough for a dry run)')
     a = ap.parse_args(argv)
     if a.probe_instagram_carousel:
         return probe(a.data_dir, a.data_rev)
+    push = (lambda: push_state(a.data_dir, os.environ)) if a.push_state and not a.dry_run else None
     return run(a.data_dir, a.dry_run, a.post_current, data_rev=a.data_rev,
-               platforms=(a.platform,) if a.platform else tuple(PLATFORMS))
+               platforms=(a.platform,) if a.platform else tuple(PLATFORMS), push=push)
 
 
 if __name__ == '__main__':
