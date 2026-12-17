@@ -49,9 +49,10 @@ import tempfile
 import time
 from pathlib import Path
 
-from build_feed import (SARI_COLUMNS, SENTINEL_ROWS, VIRUSES, count, fmt_de, group_parts, kw, map_geometry,
-                        map_projection, newest_weeks, plant_classes, sari_facts, sari_sentence, sari_weeks,
-                        sentinel_facts, sentinel_monday, sentinel_sentence, sentinel_share, virus_weeks, week_groups)
+from build_feed import (LABELS, SARI_COLUMNS, SENTINEL_ROWS, VIRUSES, count, fmt_de, group_parts, kw,
+                        map_geometry, map_projection, newest_weeks, plant_classes, sari_facts, sari_sentence,
+                        sari_weeks, sentinel_facts, sentinel_monday, sentinel_sentence, sentinel_share,
+                        virus_weeks, week_groups)
 from verify_map import monday
 
 TOOLS = Path(__file__).resolve().parent
@@ -219,6 +220,31 @@ def slide_data(data_dir):
         'map': dots,
         'sentinel': sentinel, 'sari': sari,
     }
+
+
+def alt_texts(data, summary, sentinel, sari):
+    """The four slides' alt texts (the same for both sets) from slide_data, the
+    Wochensatz and the glance card's Sentinel and SARI facts, each starting
+    'Grafik von virenradar.at.' like the single image's."""
+    ww, sen, sar = data['ww'], data['sentinel'], data['sari']
+    found = [d['cls'] for d in data['map']['dots']]
+    legend = ', '.join(f'{found.count(cls)} {label}' for cls, label in LABELS.items() if cls in found)
+    values = ', '.join(f"{i['name']} {i['value']}" for i in ww['items'])
+    shares = ', '.join(f"{f['name']} {f['pct']}" for f in sen['facts'])
+    admissions = ', '.join(f"{f['name']} {f['text']}" for f in sar['facts'])
+    prov = sar['weeks'][sar['final'] + 1:]
+    head = 'Grafik von virenradar.at.'
+    return [
+        f'{head} Wochenüberblick. {summary} {sentinel_sentence(sentinel, tail=False)} '
+        f'{sari_sentence(sari, long=True)} Karte von Österreich, SARS-CoV-2-Trend je Kläranlage: {legend}.',
+        f"{head} Viruslast im Abwasser, Österreich, 6 Monate bis {ww['week']}, je Virus eigene Skala: {values} "
+        f'Mio. Genkopien pro Einwohner:in. {summary} Quelle: AGES.',
+        f"{head} Sentinel {sen['week']}: Anteil positiver Proben {shares} bei {fmt_de(sen['eins'], 0)} "
+        f"Einsendungen; Verlauf {sen['weeks'][0]} bis {sen['weekShort']}. Quelle: MedUni Wien.",
+        f"{head} SARI-Spitalsaufnahmen je Woche, {sar['weeks'][0]} bis {kw(dt.date.fromisoformat(sar['days'][-1]))}. "
+        f"{sar['weekShort']}, letzte vollständige Woche: {admissions}; {' und '.join(prov)} vorläufig. "
+        'Quelle: Dachverband der Sozialversicherungsträger (CC BY 4.0).',
+    ]
 
 
 # ---------- fingerprint, manifest, verification ----------

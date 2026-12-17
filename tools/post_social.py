@@ -29,6 +29,11 @@ a later platform can never touch the state of an earlier one.
 and SARI sentences text.x had no room for) are kept for a job outside this
 repository; nothing here posts to X.
 
+A fresh carousel (build_carousel, carousel/ on the data branch) is listed in
+social.json as `images` (X/Bluesky) and `images_instagram`, with an alt text
+per slide; carousel_sets checks it in isolation, so a broken set only means
+the single image. Nothing posts the carousel yet.
+
 Usage: python3 tools/post_social.py --data-dir <checkout of the data branch> [--data-rev <sha>]
        [--dry-run] [--post-current]
 """
@@ -97,6 +102,7 @@ FEED_WEEK_TITLE = 'Feed and data weeks differ'
 IG_FILE = 'ig.jpg'
 IG_STORY_FILE = 'ig_story.jpg'
 IG_IMAGES = {'instagram': IG_FILE, 'instagram_story': IG_STORY_FILE}  # image per Instagram platform
+CAROUSEL_KEYS = {'xb': 'images', 'ig': 'images_instagram'}  # social.json key per carousel set
 IG_GRAPH = 'https://graph.facebook.com/v27.0'
 IG_USER_ID_RE = re.compile(r'[0-9]{5,25}')  # goes into URL paths: ASCII digits only
 IG_CAPTION_LIMIT = 2200                 # characters
@@ -283,6 +289,41 @@ def png_info(png):
     width, height = struct.unpack('>II', png[16:24])
     return {'path': OG_FILE, 'sha256': hashlib.sha256(png).hexdigest(), 'bytes': len(png),
             'width': width, 'height': height}
+
+
+def carousel_sets(data_dir, summary, facts):
+    """{'images': [...], 'images_instagram': [...]} for the usable carousel sets
+    (build_carousel), each a list of four {path, sha256, bytes, width, height,
+    alt}; {} for a set that is missing, not fresh or off its manifest in any
+    way. Everything carousel-related happens in here, isolated: any error
+    gives a warning with the exception type only and {}, so the single image
+    and the texts never depend on it. build_carousel is imported here, not at
+    the top, and only its standard-library part runs."""
+    try:
+        import build_carousel as bc
+        data = bc.slide_data(data_dir)
+        if data is None:
+            return {}
+        folder = Path(data_dir) / bc.CAROUSEL_DIR
+        manifest = bc.fresh_manifest(folder, bc.fingerprint(data))
+        if not manifest:
+            print('Carousel: no set for this data state, single image')
+            return {}
+        alts = bc.alt_texts(data, summary, facts['sentinel'], facts['sari'])
+        if len(alts) != bc.SLIDES or any(not a or len(a) > ALT_LIMIT for a in alts):
+            raise ValueError('alt text missing or too long')
+        out = {}
+        for name, key in CAROUSEL_KEYS.items():
+            if bc.set_problems(folder, manifest, name):
+                print(f'Carousel: {name} set unusable, single image')
+                continue
+            files = [f for f in manifest['files'] if f['path'] in bc.set_paths(name)]
+            out[key] = [{k: f[k] for k in ('path', 'sha256', 'bytes', 'width', 'height')} | {'alt': alt}
+                        for f, alt in zip(files, alts)]
+        return out
+    except Exception as e:  # noqa: BLE001 - the carousel must never cost the post
+        print(f'::warning title=Carousel unavailable::{type(e).__name__}')
+        return {}
 
 
 def jpeg_info(jpeg, path):
@@ -637,6 +678,12 @@ def print_dry_run(social, composed, decisions, image_urls):
     for platform, name in IG_IMAGES.items():
         ig = social.get('image_' + platform)
         print(f"{ig['path']}: {ig['bytes']} bytes, sha256 {ig['sha256']}" if ig else f'{name}: missing')
+    for key in CAROUSEL_KEYS.values():
+        for f in social.get(key) or []:
+            print(f"{f['path']}: {f['bytes']} bytes, {f['width']}×{f['height']}, sha256 {f['sha256']}")
+            print(f"  alt ({len(f['alt'])}/{ALT_LIMIT}): {f['alt']}")
+        if key not in social:
+            print(f'{key}: none (single image)')
     for platform in IG_IMAGES:
         if platform in decisions:
             print(f'{PLATFORMS[platform]} image URL: {image_urls[platform]}')
@@ -762,7 +809,8 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
     png = og.read_bytes()
     jpegs = {platform: (data_dir / name).read_bytes() if (data_dir / name).exists() else None
              for platform, name in IG_IMAGES.items()}
-    composed = compose_texts(summary, weeks, **glance_facts(data_dir, weeks.get('Abwasser')))
+    facts = glance_facts(data_dir, weeks.get('Abwasser'))
+    composed = compose_texts(summary, weeks, **facts)
     text = composed['text']
     path = data_dir / SOCIAL_FILE
     posted = dict(load_social(path).get('posted') or {})
@@ -771,6 +819,8 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
     for platform, name in IG_IMAGES.items():
         if jpegs[platform] is not None:
             social['image_' + platform] = jpeg_info(jpegs[platform], name)
+    # Listed only; nothing posts them yet
+    social.update(carousel_sets(data_dir, summary, facts))
     social.update(alt=composed['alt'], text=text)
     if composed['x_thread']:  # social is rebuilt each run, so an old thread never lingers
         social['x_thread'] = composed['x_thread']

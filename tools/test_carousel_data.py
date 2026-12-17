@@ -19,6 +19,7 @@ import json
 import re
 import shutil
 import struct
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,7 +28,8 @@ from unittest import mock
 import build_carousel as bc
 import build_feed as bf
 import post_social as ps
-from test_post_social import NBSP, REAL_WEEKS, TESTDATA, fixture_dir, tiny_png
+from test_post_social import (NBSP, REAL_WEEKS, SARI_WORST, SENT_WORST, TESTDATA, TODAY, WORST, FakeXrpc, FlowBase,
+                              fixture_dir, tiny_png)
 
 
 def tiny_jpeg(width=1080, height=1350, salt=b''):
@@ -68,6 +70,21 @@ class DataCopy(unittest.TestCase):
         data = json.loads(path.read_text(encoding='utf-8'))
         change(data)
         path.write_text(json.dumps(data), encoding='utf-8')
+
+
+FACTS = {'sentinel': bf.sentinel_facts(TESTDATA, dt.date(2026, 12, 7)), 'sari': bf.sari_facts(TESTDATA, dt.date(2026, 12, 7))}
+ALTS = [
+    f'Grafik von virenradar.at. Wochenüberblick. {TODAY} Sentinel KW 50: SARS-CoV-2 15,7{NBSP}%, Influenza 17,0{NBSP}%, '
+    f'RSV 0,6{NBSP}% positiv. SARI-Aufnahmen KW 48/2026 (letzte vollständige Woche): SARS-CoV-2 183, Influenza 93, '
+    'RSV 5. Karte von Österreich, SARS-CoV-2-Trend je Kläranlage: 12 steigt, 8 steigt stark.',
+    'Grafik von virenradar.at. Viruslast im Abwasser, Österreich, 6 Monate bis KW 50/2026, je Virus eigene Skala: '
+    f'SARS-CoV-2 573, Influenza 38, RSV 0 Mio. Genkopien pro Einwohner:in. {TODAY} Quelle: AGES.',
+    f'Grafik von virenradar.at. Sentinel KW 50/2026: Anteil positiver Proben SARS-CoV-2 15,7{NBSP}%, Influenza '
+    f'17,0{NBSP}%, RSV 0,6{NBSP}% bei 159 Einsendungen; Verlauf KW 39 bis KW 50. Quelle: MedUni Wien.',
+    'Grafik von virenradar.at. SARI-Spitalsaufnahmen je Woche, KW 39 bis KW 50/2026. KW 48, letzte vollständige '
+    'Woche: SARS-CoV-2 183, Influenza 93, RSV 5; KW 49 und KW 50 vorläufig. Quelle: Dachverband der '
+    'Sozialversicherungsträger (CC BY 4.0).',
+]
 
 
 class SlideData(DataCopy):
@@ -360,6 +377,144 @@ class CarouselFiles(DataCopy):
         self.assertFalse(self.stale())
         with self.assertRaises(bc.RenderError):
             self.promote()
+
+
+class CarouselSets(DataCopy):
+    """post_social.carousel_sets: a set is listed only when every check passes; anything else is no set."""
+
+    def setUp(self):
+        super().setUp()
+        self.data = bc.slide_data(self.dir)
+        fake_set(self.dir / 'carousel', self.data)
+
+    def sets(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            got = ps.carousel_sets(self.dir, TODAY, FACTS)
+        return got, out.getvalue()
+
+    def manifest(self, change):
+        path = self.dir / 'carousel' / bc.MANIFEST
+        m = json.loads(path.read_text(encoding='utf-8'))
+        change(m)
+        path.write_text(json.dumps(m), encoding='utf-8')
+
+    def test_fresh(self):
+        got, _ = self.sets()
+        self.assertEqual(list(got), ['images', 'images_instagram'])
+        self.assertEqual([f['path'] for f in got['images']], bc.set_paths('xb'))
+        self.assertEqual([f['path'] for f in got['images_instagram']], bc.set_paths('ig'))
+        self.assertEqual([f['alt'] for f in got['images']], ALTS)
+        self.assertEqual([f['alt'] for f in got['images_instagram']], ALTS)
+        self.assertEqual(set(got['images'][0]), {'path', 'sha256', 'bytes', 'width', 'height', 'alt'})
+        self.assertEqual((got['images'][0]['width'], got['images_instagram'][0]['height']), (1200, 1350))
+
+    def test_alt_texts_worst_case(self):
+        data = json.loads(json.dumps(self.data))
+        data['map']['dots'] = [{**d, 'cls': cls} for d, cls in zip(data['map']['dots'], list(bf.LABELS) * 4)]
+        for item in data['ww']['items']:
+            item['value'] = '12.345'
+        alts = bc.alt_texts(data, WORST, SENT_WORST, SARI_WORST)
+        self.assertTrue(all(a.startswith('Grafik von virenradar.at. ') for a in alts))
+        self.assertLessEqual(max(map(len, alts)), ps.ALT_LIMIT)
+        self.assertIn('Kläranlage: 4 sinkt, 4 stabil, 3 steigt, 3 steigt stark, 3 niedrig, 3 keine Daten.', alts[0])
+
+    def test_one_broken_set_keeps_the_other(self):
+        (self.dir / 'carousel' / 'xb-2.png').unlink()
+        got, out = self.sets()
+        self.assertEqual(list(got), ['images_instagram'])
+        self.assertIn('Carousel: xb set unusable, single image', out)
+
+    def test_unusable(self):
+        def write(name, blob):
+            return lambda: (self.dir / 'carousel' / name).write_bytes(blob)
+
+        def duplicate(m):
+            shutil.copy(self.dir / 'carousel' / 'xb-1.png', self.dir / 'carousel' / 'xb-2.png')
+            m['files'][5] = {**m['files'][4], 'path': 'carousel/xb-2.png'}
+
+        cases = {
+            'missing file': lambda: (self.dir / 'carousel' / 'xb-4.png').unlink(),
+            'wrong hash': write('xb-1.png', tiny_png(1200, 1200) + b'other'),
+            'wrong fingerprint': lambda: self.manifest(lambda m: m.update(fingerprint='0' * 64)),
+            'three entries': lambda: self.manifest(lambda m: m['files'].pop(6)),
+            'five entries': lambda: self.manifest(lambda m: m['files'].insert(6, m['files'][6])),
+            'wrong order': lambda: self.manifest(lambda m: m['files'].__setitem__(slice(4, 6), m['files'][5:3:-1])),
+            'duplicate file': lambda: self.manifest(duplicate),
+            'manifest not JSON': write(bc.MANIFEST, b'{"version": 1,'),
+            'manifest a list': write(bc.MANIFEST, b'[]'),
+            # --check calls each of these stale too (CarouselFiles), so the next run renders again
+            'extra entry': lambda: self.manifest(lambda m: m['files'].append({'note': 'junk'})),
+            'entry not a dict': lambda: self.manifest(lambda m: m['files'].append(7)),
+            # Malformed, not a crash: the other set stays usable and --check calls it stale
+            'sha256 a list': lambda: self.manifest(lambda m: m['files'][5].update(sha256=[])),
+            'PNG cut after IHDR': write('xb-3.png', tiny_png(1200, 1200)[:20]),
+        }
+        for name, change in cases.items():
+            with self.subTest(name):
+                fake_set(self.dir / 'carousel', self.data)
+                change()
+                got, out = self.sets()
+                self.assertNotIn('images', got)
+                self.assertNotIn('::warning', out)
+                if name not in ('missing file', 'wrong hash', 'duplicate file', 'sha256 a list', 'PNG cut after IHDR'):
+                    self.assertNotIn('images_instagram', got)
+                self.assertTrue(bc.is_stale(self.dir))
+
+    def test_alt_too_long_or_import_failing(self):
+        with mock.patch.object(ps, 'ALT_LIMIT', 100):
+            got, out = self.sets()
+        self.assertEqual((got, out.strip()), ({}, '::warning title=Carousel unavailable::ValueError'))
+        with mock.patch.dict(sys.modules, {'build_carousel': None}):
+            got, out = self.sets()
+        self.assertEqual((got, out.strip()), ({}, '::warning title=Carousel unavailable::ModuleNotFoundError'))
+        with mock.patch.object(bc, 'slide_data', side_effect=RuntimeError('secret')):
+            got, out = self.sets()
+        self.assertEqual((got, out.strip()), ({}, '::warning title=Carousel unavailable::RuntimeError'))
+
+
+class CarouselFlow(FlowBase):
+    """run() on real data with a fresh carousel: social.json lists both sets, posts stay single-image."""
+
+    def setUp(self):
+        super().setUp()
+        shutil.copytree(TESTDATA, self.dir, dirs_exist_ok=True)
+        self.facts = FACTS
+        fake_set(self.dir / 'carousel', bc.slide_data(self.dir))
+
+    def test_listed_and_idempotent(self):
+        self.run_step(env={})
+        s = self.social()
+        self.assertTrue(all(f['alt'].startswith('Grafik von virenradar.at. ') for f in s['images']))
+        self.assertEqual([f['path'] for f in s['images_instagram']], bc.set_paths('ig'))
+        self.assertEqual(list(s)[:9], ['id', 'updated', 'post_id', 'post_updated', 'image', 'image_instagram',
+                                       'image_instagram_story', 'images', 'images_instagram'])
+        first = (self.dir / 'social.json').read_bytes()
+        self.run_step(env={})
+        self.assertEqual((self.dir / 'social.json').read_bytes(), first)
+
+    def test_posts_stay_single_image(self):
+        self.run_step(env={})
+        self.set_posted({'id': 'tag:virenradar.at,2026:post/Abwasser-2026-W49', 'status': 'posted'})
+        fake = FakeXrpc()
+        self.run_step(fake=fake)
+        self.assertEqual(fake.calls, ['createSession', 'listRecords', 'uploadBlob', 'createRecord'])
+        self.assertEqual(len(fake.records[0]['embed']['images']), 1)
+        self.assertEqual(self.social()['posted']['bluesky']['status'], 'posted')
+
+    def test_broken_set_leaves_the_rest(self):
+        (self.dir / 'carousel' / bc.MANIFEST).write_text('{', encoding='utf-8')
+        self.run_step(env={})
+        s = self.social()
+        self.assertNotIn('images', s)
+        self.assertNotIn('images_instagram', s)
+        self.assertEqual(s['image']['path'], 'og.png')
+
+    def test_dry_run_lists_the_images(self):
+        out = self.run_step(env={}, dry_run=True)
+        self.assertIn('carousel/xb-1.png: ', out)
+        self.assertIn(f'/{ps.ALT_LIMIT}): Grafik von virenradar.at. SARI-Spitalsaufnahmen je Woche', out)
+        self.assertFalse((self.dir / 'social.json').exists())
 
 
 class CarouselInStep(unittest.TestCase):

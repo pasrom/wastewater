@@ -103,7 +103,8 @@ time of the oldest feed entry with that week), the post text per platform (`text
 300 graphemes, `text.x` at most 280 weighted characters: twitter-text v3 after NFC, the link
 `https://virenradar.at` counted as 23), `x_thread`, the alt text,
 og.png's size and SHA-256 (`image`), ig.jpg's (`image_instagram`), ig_story.jpg's
-(`image_instagram_story`), the Instagram caption
+(`image_instagram_story`), the carousel sets when usable (`images`: xb-1…4, `images_instagram`:
+ig-1…4; see Carousel below), the Instagram caption
 (`text.instagram`, at most 2200 characters and 5 hashtags; "Link im Profil", since caption links
 are not clickable) and `posted.bluesky` / `posted.instagram` / `posted.instagram_story`. The text
 starts with `week_summary` from build_feed, as in the feed and the image, followed by a Sentinel and
@@ -315,7 +316,21 @@ line each, chart margins grow with the numbers, and a chart whose values all sta
 (Sentinel 6 %, SARI 15) gets that fixed scale. Limits: 1 MB per PNG (Bluesky), 8 MB per JPEG.
 `--promote` re-verifies the rendered set, removes the old manifest first and writes the new one last,
 all in place (no temporary files for `git add -A` to find), so an interrupted promotion leaves an
-unusable, stale set. fetch-data.yml runs it as "Render carousel"
+unusable, stale set. social.json lists a set (`images` for xb,
+`images_instagram` for ig: per slide `path`, `sha256`, `bytes`, `width`, `height`, `alt`) only when
+it is fresh and complete: manifest of the current fingerprint, exactly the four paths in order, four
+distinct files each matching hash, size, type and dimensions, every alt text at most `ALT_LIMIT`.
+`carousel_sets` in post_social.py does all of that, importing build_carousel lazily, inside one
+`try`: any error is the warning "Carousel unavailable" (exception type only) and no set, so the
+single image and the texts never depend on it. Nothing posts the sets yet. Alt texts (`alt_texts`,
+the same for both sets) start "Grafik von virenradar.at.": 1 the Wochensatz, the Sentinel sentence
+without tail, the long SARI sentence and the map's counts per class; 2 the newest Viruslast per
+virus and the Wochensatz; 3 the Sentinel shares, Einsendungen and weeks; 4 the SARI admissions of
+the final week and the provisional weeks. A posting job outside this repository (X) reads
+`social.json` and the images at the commit that last changed `social.json`, never the branch URL
+(cached per file, so revisions could mix), verifies every `sha256`, attaches the four `images` in
+order with their `alt`, falls back to `image` (og.png, verified too) on any failure, and posts each
+`post_id` once. fetch-data.yml runs it as "Render carousel"
 between "Fetch all data" and "Commit and push data" (main only, `continue-on-error`, 8 min): `--check`,
 and only when stale the hashed `requirements-smoke.txt` (Playwright), the Chromium headless shell
 (`--only-shell`, no browser cache), `--render` into `$RUNNER_TEMP` and `--promote`. The data commit
