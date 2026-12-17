@@ -824,6 +824,68 @@ class Request(unittest.TestCase):
         self.assertEqual((cm.exception.status, cm.exception.error), ('-', 'IncompleteRead'))
 
 
+class Uncertain(unittest.TestCase):
+    """PostError.uncertain: whether a failed publishing call may have posted anyway."""
+
+    def failure(self, step, side_effect):
+        with mock.patch('urllib.request.urlopen', side_effect=side_effect), self.assertRaises(ps.PostError) as cm:
+            ps.request(step, 'POST', 'https://bsky.social/x', body={})
+        return cm.exception
+
+    def http_error(self, code, body=b'{"error": "InvalidRequest"}'):
+        return urllib.error.HTTPError('https://bsky.social/x', code, 'x', {}, io.BytesIO(body))
+
+    def test_timeout(self):
+        for step in ps.PUBLISH_STEPS:
+            self.assertTrue(self.failure(step, TimeoutError('timed out')).uncertain)
+
+    def test_network_error(self):
+        self.assertTrue(self.failure('createRecord', urllib.error.URLError('reset')).uncertain)
+        self.assertTrue(self.failure('mediaPublish', http.client.RemoteDisconnected('gone')).uncertain)
+
+    def test_server_error(self):
+        self.assertTrue(self.failure('createRecord', self.http_error(503)).uncertain)
+        self.assertTrue(self.failure('mediaPublish', self.http_error(500, b'{}')).uncertain)
+
+    def test_answer_without_id(self):
+        def call(step, *a, **kw):
+            return {'createSession': {'accessJwt': JWT, 'did': 'did:plc:test'}, 'listRecords': {'records': []},
+                    'uploadBlob': {'blob': {}}, 'createRecord': {'cid': 'bafy'}}[step]
+        with self.assertRaises(ps.PostError) as cm:
+            ps.post_bluesky('h', 'p', 'x virenradar.at', 'alt', tiny_png(), {'width': 1, 'height': 1}, NOW, call)
+        self.assertEqual(str(cm.exception), 'createRecord: HTTP 2xx answer without uri')
+        self.assertTrue(cm.exception.uncertain)
+
+        def ig_call(step, *a, **kw):
+            return {'createContainer': {'id': 'c1'}, 'containerStatus': {'status_code': 'FINISHED'},
+                    'mediaPublish': []}[step]
+        with self.assertRaises(ps.PostError) as cm:
+            ps.publish_container(IG_TOKEN, IG_ID, {}, ig_call, lambda s: None)
+        self.assertEqual(str(cm.exception), 'mediaPublish: HTTP 2xx answer without id')
+        self.assertTrue(cm.exception.uncertain)
+
+    def test_refusal(self):
+        for step in ps.PUBLISH_STEPS:
+            self.assertFalse(self.failure(step, self.http_error(400)).uncertain)
+        # A 4xx without an error token is not known to be a refusal
+        self.assertTrue(self.failure('createRecord', self.http_error(400, b'<html>')).uncertain)
+
+    def test_other_steps_never_uncertain(self):
+        for step in ('createSession', 'listRecords', 'uploadBlob', 'createContainer', 'containerStatus'):
+            self.assertFalse(self.failure(step, TimeoutError('timed out')).uncertain)
+            self.assertFalse(self.failure(step, self.http_error(503)).uncertain)
+
+    def test_only_logged(self):
+        with mock.patch.dict('os.environ', {}, clear=True):  # no job summary
+            for err, unknown in ((ps.PostError('createRecord', '-', 'TimeoutError'), True),
+                                 (ps.PostError('createRecord', 400, 'InvalidRequest'), False)):
+                posted, out = {}, io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    ps.handle('bluesky', 'post', {'id': POST_ID}, posted, lambda: None, mock.Mock(side_effect=err))
+                self.assertEqual(posted['bluesky'], {'id': POST_ID, 'status': 'failed'})
+                self.assertEqual('outcome unknown' in out.getvalue(), unknown)
+
+
 class FlowBase(unittest.TestCase):
     """run() end to end on a temporary data dir, with week_summary, newest_weeks
     and the Sentinel and SARI facts patched (self.facts['sentinel'|'sari'])."""

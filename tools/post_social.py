@@ -344,10 +344,32 @@ def decide(posted, entry, configured, post_current, now):
 
 # ---------- HTTP ----------
 
+PUBLISH_STEPS = ('createRecord', 'mediaPublish')  # the calls that publish a post
+
+
 class PostError(Exception):
+    """A failed call: step, HTTP status ('-' without an answer) and a short
+    error token. `uncertain` is true at a call that publishes when the post
+    may have gone out anyway: a timeout or network error, a 5xx, or a 2xx
+    answer without an id. A 4xx with an error token is a refusal.
+
+    Open before anything acts on the flag (the Instagram fallback of stage 2):
+    the Graph API sends transient errors (codes 1 and 2, `is_transient`) as
+    HTTP 400 with an error token, which this counts as a refusal."""
+
     def __init__(self, step, status, error):
         super().__init__(f'{step}: HTTP {status} {error}')
         self.step, self.status, self.error = step, status, error
+        self.uncertain = step in PUBLISH_STEPS and not (isinstance(status, int) and 400 <= status < 500 and error)
+
+
+def published_id(step, answer, key):
+    """`key` of a call's answer that publishes; a 2xx answer without it is an
+    uncertain PostError, since the post may exist."""
+    value = answer.get(key) if isinstance(answer, dict) else None
+    if not value:
+        raise PostError(step, '2xx', f'answer without {key}')
+    return value
 
 
 def error_token(answer):
@@ -438,7 +460,7 @@ def post_bluesky(handle, password, text, alt, png, image, now, call=request, hea
     attempt()
     created = call('createRecord', 'POST', xrpc + 'com.atproto.repo.createRecord',
                    body={'repo': did, 'collection': 'app.bsky.feed.post', 'record': record}, token=token)
-    return {'uri': created['uri']}
+    return {'uri': published_id('createRecord', created, 'uri')}
 
 
 # ---------- Instagram ----------
@@ -516,8 +538,8 @@ def publish_container(token, ig_id, body, call=request, sleep=time.sleep, attemp
     else:
         raise PostError('containerStatus', '-', f'not finished after {tries} checks')
     attempt()
-    media_id = call('mediaPublish', 'POST', f'{IG_GRAPH}/{ig_id}/media_publish', token=token,
-                    body={'creation_id': container})['id']
+    media_id = published_id('mediaPublish', call('mediaPublish', 'POST', f'{IG_GRAPH}/{ig_id}/media_publish',
+                                                  token=token, body={'creation_id': container}), 'id')
     # Published: from here on nothing may turn this into a failure, or the next
     # run would post the week a second time
     try:
@@ -672,6 +694,9 @@ def handle(platform, decision, target, posted, save, post):
                 title = STORY_REFUSED_TITLE
             elif platform == 'instagram_story' and reason.startswith('recentStories:'):
                 title = STORY_CHECK_TITLE
+            # Only logged: the write-ahead heads and the backstop of the next run settle it
+            if getattr(e, 'uncertain', False):
+                reason += ' – outcome unknown; the next run checks for the post first'
             print(f'::warning title={title}::{reason}')
             summary_line(f'{label}: post failed, retried next run ({reason})')
             return

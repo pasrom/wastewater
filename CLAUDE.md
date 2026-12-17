@@ -146,7 +146,12 @@ keeps them (also a missing image, and `skipped-old` after 72 hours, so a later `
 still finds the post), a success drops them, and the backstops match every stored head
 too, so a Wochensatz that itself changed before the retry (revised Abwasser data) is still
 recognised. Not covered: a revised Wochensatz after a lost state push, which loses the heads too.
-The story keeps no heads (its backstop goes by time). The first run
+The story keeps no heads (its backstop goes by time). A failure at `createRecord` or `media_publish`
+whose outcome is unknown (`PostError.uncertain`: a timeout or network error, a 5xx, a 2xx answer
+without an id; a 4xx with an error token is a refusal) adds "outcome unknown" to its warning; it is
+only logged, the heads and the next run's backstop settle it. Open before anything acts on the
+flag: Graph transient errors (codes 1 and 2, `is_transient`) can come as HTTP 400 with an error
+token, which it counts as a refusal. The first run
 with secrets records the current post id without posting (dispatch input `post_current` overrides,
 also for an old one, but never posts one twice); a post id older than 72 hours is skipped; a failed
 post is recorded as `failed` and retried by the next
