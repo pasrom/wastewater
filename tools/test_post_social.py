@@ -822,8 +822,12 @@ class FlowBase(unittest.TestCase):
         (self.dir / 'ig_story.jpg').write_bytes(TINY_STORY)
         self.write_feed([{'id': ENTRY_ID, 'title': 't', 'updated': UPDATED, 'summary': 's'}])
         self.facts = {'sentinel': SENT, 'sari': SARI}
+        # The data's newest weeks; a test that writes a feed entry for another
+        # Abwasser week sets them to match, as fetch_all_data.py does
+        self.weeks = WEEKS
+        self.assertEqual(ps.abwasser_week(ENTRY_ID), bf.week_key(WEEKS['Abwasser']))
         patches = [mock.patch.object(ps, 'week_summary', return_value=TODAY),
-                   mock.patch.object(ps, 'newest_weeks', return_value=WEEKS),
+                   mock.patch.object(ps, 'newest_weeks', side_effect=lambda d: self.weeks),
                    mock.patch.object(bf, 'sentinel_facts', side_effect=lambda d, a: self.load('sentinel', a)),
                    mock.patch.object(bf, 'sari_facts', side_effect=lambda d, a: self.load('sari', a))]
         for p in patches:
@@ -832,7 +836,7 @@ class FlowBase(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def load(self, name, abwasser):
-        self.assertEqual(abwasser, WEEKS['Abwasser'])
+        self.assertEqual(abwasser, self.weeks['Abwasser'])
         fact = self.facts[name]
         if isinstance(fact, Exception):
             raise fact
@@ -971,6 +975,7 @@ class Flow(FlowBase):
         # A new Abwasser week posts again
         week51 = 'tag:virenradar.at,2026:stand/Abwasser-2026-W51/SARI-2026-W50/Sentinel-2026-W50'
         self.write_feed([{'id': week51, 'title': 't', 'updated': '2026-12-18T12:17:00Z', 'summary': 's'}])
+        self.weeks = {**WEEKS, 'Abwasser': dt.date(2026, 12, 14)}
         fake = FakeXrpc()
         self.run_step(fake=fake, now=dt.datetime(2026, 12, 18, 13, tzinfo=dt.timezone.utc))
         self.assertEqual(fake.calls[-1], 'createRecord')
@@ -1019,6 +1024,43 @@ class Flow(FlowBase):
         fake = FakeXrpc(existing_text=old.replace('niedrig', 'stabil'))
         self.run_step(fake=fake)
         self.assertEqual(fake.calls[-1], 'createRecord')
+
+    def test_feed_behind_data_posts_nothing(self):
+        # og.png failed in the run that brought W51, so the feed still ends at W50
+        self.weeks = {**WEEKS, 'Abwasser': dt.date(2026, 12, 14)}
+        for state, current in (({'id': POST_ID, 'status': 'failed'}, False),
+                               ({'id': POST_ID.replace('W50', 'W49'), 'status': 'posted'}, False),
+                               ({'id': POST_ID, 'status': 'baseline'}, True)):
+            with self.subTest(state=state, current=current):
+                (self.dir / 'social.json').write_text(json.dumps({'posted': {p: state for p in ps.PLATFORMS}}),
+                                                      encoding='utf-8')
+                before = (self.dir / 'social.json').read_bytes()
+                fake = FakeGraph()
+                out = self.run_step(env=ENV_IG, post_current=current, fake=fake)
+                self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+                self.assertEqual((self.dir / 'social.json').read_bytes(), before)
+                self.assertIn(f'::warning title={ps.FEED_WEEK_TITLE}::feed Abwasser 2026-W50 '
+                              'but data Abwasser 2026-W51; nothing written or posted', out)
+        self.assertNotIn(',', ps.FEED_WEEK_TITLE)
+        # A dry run says why it shows nothing
+        out = self.run_step(env=ENV_IG, fake=fake, dry_run=True)
+        self.assertIn('Dry run: no texts shown', out)
+        self.assertNotIn('---- text', out)
+        # AGES withdrew a week: the feed is ahead of the data
+        self.weeks = {**WEEKS, 'Abwasser': dt.date(2026, 11, 30)}
+        fake = FakeGraph()
+        out = self.run_step(env=ENV_IG, post_current=True, fake=fake)
+        self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+        self.assertEqual((self.dir / 'social.json').read_bytes(), before)
+        self.assertIn('feed Abwasser 2026-W50 but data Abwasser 2026-W49', out)
+        self.weeks = {**WEEKS, 'Abwasser': dt.date(2026, 12, 14)}
+        # Once the feed has the W51 entry, the week is posted
+        week51 = 'tag:virenradar.at,2026:stand/Abwasser-2026-W51/SARI-2026-W49/Sentinel-2026-W49'
+        self.write_feed([{'id': week51, 'title': 't', 'updated': '2026-12-11T12:00:00Z', 'summary': 's'}])
+        fake = FakeXrpc()
+        self.run_step(fake=fake, platforms=('bluesky',))
+        self.assertEqual(fake.calls[-1], 'createRecord')
+        self.assertEqual(self.social()['posted']['bluesky']['id'], POST_ID.replace('W50', 'W51'))
 
     def test_list_records_hit_skips_create(self):
         text = ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['bluesky']

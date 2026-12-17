@@ -13,6 +13,9 @@ secrets, an Instagram story (ig_story.jpg, no caption). Each platform keeps its
 own state in `posted`, so one never reposts because of the other. A post goes
 out only when the Abwasser week moves (`post_id`): one post per Abwasser week,
 so a Sentinel- or SARI-only entry changes the stored texts but posts nothing.
+While the newest feed entry's Abwasser week differs from the data's (the feed
+skips a run whose og.png failed, or AGES withdrew a week), nothing is written
+or posted.
 Nothing in social.json depends on the run time, so a run without a new entry
 leaves the file byte for byte unchanged.
 
@@ -47,7 +50,7 @@ import urllib.request
 from pathlib import Path
 
 from build_feed import (FEED_FILE, glance_facts, kw, newest_weeks, read_entries, sari_sentence, sentinel_sentence,
-                        week_summary)
+                        week_key, week_summary)
 
 SOCIAL_FILE = 'social.json'
 OG_FILE = 'og.png'
@@ -85,6 +88,7 @@ STORY_REFUSED_RE = re.compile(r'createContainer: HTTP \d+ OAuthException-10(-|$)
 STORY_REFUSED_TITLE = ('Instagram story refused (code 10) – possibly a Creator account; '
                        'check CLAUDE.md before changing the account type')
 STORY_CHECK_TITLE = 'Instagram story /stories check refused – story cannot post until resolved; see CLAUDE.md'
+FEED_WEEK_TITLE = 'Feed and data weeks differ'
 
 # Instagram API with Unified Login: Facebook Graph, system-user token, no Facebook Page.
 # Pinned version: an unversioned call uses the app's default version. A version expires
@@ -673,10 +677,22 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
         print('Social: newest entry has no Abwasser week, nothing to do')
         return 0
     entry = entries[0]
+    # The feed skips a run's entry when og.png failed (or keeps a week AGES has
+    # withdrawn), while the texts below come from the current data: a retry
+    # would post one week's text under another week's post id. So nothing is
+    # written or posted until feed and data name the same Abwasser week.
+    weeks = newest_weeks(data_dir)
+    feed_week = abwasser_week(entry['id'])
+    data_week = week_key(weeks['Abwasser']) if 'Abwasser' in weeks else None
+    if feed_week != data_week:
+        print(f'::warning title={FEED_WEEK_TITLE}::feed Abwasser {feed_week} but data Abwasser {data_week}; '
+              f'nothing written or posted')
+        if dry_run:
+            print('Dry run: no texts shown, since feed and data name different Abwasser weeks')
+        return 0
     png = og.read_bytes()
     jpegs = {platform: (data_dir / name).read_bytes() if (data_dir / name).exists() else None
              for platform, name in IG_IMAGES.items()}
-    weeks = newest_weeks(data_dir)
     composed = compose_texts(summary, weeks, **glance_facts(data_dir, weeks.get('Abwasser')))
     text = composed['text']
     path = data_dir / SOCIAL_FILE

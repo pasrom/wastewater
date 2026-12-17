@@ -143,7 +143,12 @@ post is recorded as `failed` and retried by the next
 run within those 72 hours, and never fails the job (warning annotation and job summary).
 `tools/test_post_social.py` runs first in the same job; if it fails, nothing is written or posted.
 fetch_all_data.py builds og.png before the feed and adds a feed entry only when the image
-succeeded, so a new text never pairs with last week's image. `python3 tools/post_social.py --data-dir
+succeeded, so a new text never pairs with last week's image. The texts, though, come from the
+current data: so post_social.py writes and posts nothing while the newest feed entry's Abwasser week
+differs from the data's newest one (warning "Feed and data weeks differ"; also when the feed is
+ahead, after AGES withdrew a week; a dry run then shows no texts), or a retry or a `post_current`
+dispatch would post one week's text under another week's `post_id`; the next run whose image
+succeeds adds the entry and posts. `python3 tools/post_social.py --data-dir
 <data checkout> --dry-run` prints what would be posted without any network call.
 
 Instagram (Instagram API with Unified Login: `graph.facebook.com`, pinned to `v27.0` in `IG_GRAPH`,
