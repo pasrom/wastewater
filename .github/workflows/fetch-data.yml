@@ -15,6 +15,10 @@ on:
         description: 'Post the current data state to Bluesky, Instagram and the Instagram story even if it is the first or an old one (a platform that already posted it is skipped)'
         type: boolean
         default: false
+      probe_instagram_carousel:
+        description: 'Create the Instagram carousel containers of this data state without publishing them, and log what the Graph API accepted (alt_text on children, children as array or comma string)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -205,6 +209,22 @@ jobs:
           git add social.json
           git diff --staged --quiet -- social.json || git commit -m "chore: update post state (Instagram story)" -- social.json
           git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git data
+
+      # Learns, before any carousel is posted, how the Graph API takes one: four
+      # children (alt_text or not), the parent (children as array or comma
+      # string) and their processing, against the files of the data commit pushed
+      # above. It stops before media_publish and writes nothing; Meta lets
+      # unpublished containers expire. Only on request (workflow_dispatch).
+      - name: Probe Instagram carousel
+        if: (success() || failure()) && inputs.probe_instagram_carousel && steps.push.outcome == 'success' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        # A 240 s budget for URL checks, containers and polls, plus the slide data
+        timeout-minutes: 6
+        working-directory: main/tools
+        env:
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+        run: python post_social.py --data-dir ../../data --probe-instagram-carousel --data-rev "${{ steps.push.outputs.sha }}"
 
       # Every data commit stays in the history of the data branch, images
       # included. GitHub recommends repositories stay below 1 GB; this only

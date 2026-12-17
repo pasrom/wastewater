@@ -32,10 +32,13 @@ repository; nothing here posts to X.
 A fresh carousel (build_carousel, carousel/ on the data branch) is listed in
 social.json as `images` (X/Bluesky) and `images_instagram`, with an alt text
 per slide; carousel_sets checks it in isolation, so a broken set only means
-the single image. Nothing posts the carousel yet.
+the single image. Nothing posts the carousel yet; --probe-instagram-carousel
+creates its Instagram containers without publishing, to learn what the Graph
+API accepts before it does.
 
 Usage: python3 tools/post_social.py --data-dir <checkout of the data branch> [--data-rev <sha>]
        [--dry-run] [--post-current]
+       python3 tools/post_social.py --data-dir <...> --data-rev <sha> --probe-instagram-carousel
 """
 
 import argparse
@@ -113,6 +116,8 @@ IG_CREDITS = ('Quellen: AGES (Abwasser), MedUni Wien (Sentinel), '
               'Dachverband der Sozialversicherungsträger (SARI)')
 IG_POLL = (6, 10)                       # container status: tries, seconds apart
 IG_IMAGE_TRIES = (3, 20)                # image URL check: tries, seconds apart
+IG_CAROUSEL_BUDGET = 240                # seconds for the carousel's URL checks, containers and polls
+PROBE_CAPTION = 'virenradar.at: Test eines Karussells, wird nicht veröffentlicht.'
 JPEG_MAGIC = b'\xff\xd8\xff'
 # Pinned to the data commit: the branch URL is cached for five minutes and
 # could hand Meta last week's image right after the push
@@ -423,7 +428,7 @@ def error_token(answer):
     return re.sub(r'[^\w.-]', '', str(error or ''))[:64]
 
 
-def request(step, method, url, *, body=None, data=None, content_type=None, token=None, raw=False):
+def request(step, method, url, *, body=None, data=None, content_type=None, token=None, raw=False, timeout=TIMEOUT):
     """One HTTP call; returns the JSON answer, or with `raw` the status, content
     type and body bytes. On failure raises PostError with only the HTTP status
     and a short error token, never URLs, headers or bodies."""
@@ -436,7 +441,7 @@ def request(step, method, url, *, body=None, data=None, content_type=None, token
         headers['Authorization'] = f'Bearer {token}'
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             if raw:
                 return {'status': resp.status, 'content_type': resp.headers.get('Content-Type', ''),
                         'body': resp.read()}
@@ -607,6 +612,141 @@ def check_image_url(image_url, jpeg, name, call=request, sleep=time.sleep):
             if i == tries - 1:
                 raise
             sleep(pause)
+
+
+# ---------- Instagram carousel probe ----------
+
+class Deadline:
+    """One time budget for a sequence of calls and pauses: left() before and after
+    each call, and a call's timeout never runs past it. The clock is injectable."""
+
+    def __init__(self, seconds, clock=time.monotonic):
+        self.clock, self.end = clock, clock() + seconds
+
+    def left(self, step):
+        """Seconds left; PostError at `step` once the budget is spent."""
+        left = self.end - self.clock()
+        if left <= 0:
+            raise PostError(step, '-', 'deadline')
+        return left
+
+
+def probe_instagram_carousel(token, ig_id, images, data_dir, image_url, call=request, sleep=time.sleep,
+                             clock=time.monotonic):
+    """Find out how the Graph API takes a carousel without publishing one: the
+    four children (with alt_text, else without), their processing, the parent
+    with `children` as an array (else as a comma string) and its processing.
+    Never calls media_publish and writes no file; unpublished containers expire
+    at Meta. Returns the findings as {'child_alt', 'children', 'child_polls',
+    'parent_polls'}; a PostError for anything that leaves them open."""
+    deadline = Deadline(IG_CAROUSEL_BUDGET, clock)
+
+    def timed(step, method, url, **kw):
+        answer = call(step, method, url, timeout=min(TIMEOUT, deadline.left(step)), **kw)
+        # An answer that arrives after the budget is inconclusive too, the last one included
+        deadline.left(step)
+        return answer
+
+    def pause(step, seconds):
+        sleep(min(seconds, deadline.left(step)))
+
+    def refused_100(e):
+        return isinstance(e, PostError) and e.status == 400 and re.match(r'OAuthException-100(-|$)', e.error)
+
+    def poll(container):
+        """Status checks until FINISHED; how many it took."""
+        n = 0
+        while True:
+            n += 1
+            status = timed('containerStatus', 'GET', f'{IG_GRAPH}/{container}?fields=status_code',
+                           token=token).get('status_code')
+            if status == 'FINISHED':
+                return n
+            if status in ('ERROR', 'EXPIRED'):
+                raise PostError('containerStatus', '-', status)
+            pause('containerStatus', IG_POLL[1])
+
+    for f in images:
+        jpeg = (Path(data_dir) / f['path']).read_bytes()
+        check_jpeg(jpeg)
+        check_image_url(image_url(f['path']), jpeg, f['path'], timed, lambda s: pause('imageUrl', s))
+    print(f'Probe: imageUrl ok ({len(images)} files at the data commit)')
+
+    found, children = {'child_alt': True}, []
+    for f in images:
+        body = {'image_url': image_url(f['path']), 'is_carousel_item': True}
+        try:
+            created = timed('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media', token=token,
+                            body={**body, 'alt_text': f['alt']} if found['child_alt'] else body)
+        except PostError as e:
+            if not (children == [] and found['child_alt'] and refused_100(e)):
+                raise
+            print(f'Probe: child with alt_text refused ({e})')
+            found['child_alt'] = False
+            created = timed('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media', token=token, body=body)
+        children.append(published_id('createContainer', created, 'id'))
+    print(f"Probe: {len(children)} children created {'with' if found['child_alt'] else 'without'} alt_text")
+    found['child_polls'] = [poll(c) for c in children]
+    print(f"Probe: children FINISHED after {found['child_polls']} status checks")
+
+    parent = None
+    for form, value in (('array', children), ('comma', ','.join(children))):
+        try:
+            parent = timed('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media', token=token,
+                           body={'media_type': 'CAROUSEL', 'children': value, 'caption': PROBE_CAPTION})
+        except PostError as e:
+            if not refused_100(e):
+                raise
+            print(f'Probe: parent with children as {form} refused ({e})')
+            continue
+        found['children'] = form
+        break
+    if parent is None:
+        found['children'] = None
+        return found
+    found['parent_polls'] = poll(published_id('createContainer', parent, 'id'))
+    print(f"Probe: parent (children as {found['children']}) FINISHED after {found['parent_polls']} status checks")
+    return found
+
+
+def probe(data_dir, data_rev, env=None, call=request, sleep=time.sleep, clock=time.monotonic):
+    """--probe-instagram-carousel: the probe on this data state's Instagram set at
+    data_rev, its findings as the stage 2 constants. Returns 0 when conclusive,
+    1 when not (no set, no secrets, token, URL check, deadline)."""
+    env = os.environ if env is None else env
+    token, ig_id = env.get('INSTAGRAM_ACCESS_TOKEN', ''), env.get('INSTAGRAM_USER_ID', '').strip()
+    if not token or not IG_USER_ID_RE.fullmatch(ig_id) or not data_rev:
+        print('Probe: needs INSTAGRAM_ACCESS_TOKEN, a numeric INSTAGRAM_USER_ID and --data-rev; nothing done')
+        return 1
+    data_dir = Path(data_dir)
+    summary = week_summary(data_dir)
+    weeks = newest_weeks(data_dir)
+    images = summary and carousel_sets(data_dir, summary, glance_facts(data_dir, weeks.get('Abwasser'))).get(
+        'images_instagram')
+    if not images:
+        print('Probe: no usable Instagram carousel set in this data state; nothing done')
+        return 1
+    repo = env.get('GITHUB_REPOSITORY') or DEFAULT_REPO
+    try:
+        found = probe_instagram_carousel(token, ig_id, images, data_dir,
+                                         lambda path: IG_IMAGE_URL.format(repo=repo, rev=data_rev, file=path),
+                                         call, sleep, clock)
+    except Exception as e:  # noqa: BLE001 - only step names and error tokens reach the log
+        reason = reason_of(e)
+        title = ('Instagram token invalid or expired or revoked – generate a new one' if TOKEN_INVALID_RE.search(reason)
+                 else 'Instagram carousel probe inconclusive')
+        print(f'::warning title={title}::{reason}')
+        summary_line(f'Instagram carousel probe: inconclusive ({reason})')
+        return 1
+    if found['children'] is None:
+        line = (f"Probe result: IG_CHILD_ALT = {found['child_alt']}; parent refused with children as array and as "
+                'comma string – the Instagram carousel commit does not merge')
+    else:
+        line = (f"Probe result: IG_CHILD_ALT = {found['child_alt']}, IG_CHILDREN = '{found['children']}'; "
+                f"child status checks {found['child_polls']}, parent {found['parent_polls']}; nothing published")
+    print(line)
+    summary_line(line)
+    return 0
 
 
 # ---------- main ----------
@@ -895,9 +1035,14 @@ def main(argv=None):
                          '(a platform that already posted it is skipped)')
     ap.add_argument('--platform', choices=tuple(PLATFORMS),
                     help='post to this platform only (default: all); the shared texts are written either way')
+    ap.add_argument('--probe-instagram-carousel', action='store_true',
+                    help='create the Instagram carousel containers of this data state without publishing them, '
+                         'to learn what the Graph API accepts; writes nothing (needs --data-rev)')
     ap.add_argument('--data-rev', help='commit of the data branch that holds ig.jpg and ig_story.jpg '
                                        '(default: the branch name, enough for a dry run)')
     a = ap.parse_args(argv)
+    if a.probe_instagram_carousel:
+        return probe(a.data_dir, a.data_rev)
     return run(a.data_dir, a.dry_run, a.post_current, data_rev=a.data_rev,
                platforms=(a.platform,) if a.platform else tuple(PLATFORMS))
 

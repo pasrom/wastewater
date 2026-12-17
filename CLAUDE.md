@@ -247,6 +247,24 @@ missing story.
 The alt text (Bluesky and the feed post; the story has none) starts "Grafik von virenradar.at.";
 no duplicate check or decision looks at it.
 
+Instagram carousel probe (`--probe-instagram-carousel`, workflow_dispatch input
+`probe_instagram_carousel`; its own step after the data push and the post steps, main only,
+`continue-on-error`, 6 min). Before a carousel is ever posted it learns what the Graph API accepts,
+on this data state's `images_instagram` set at the pushed data commit (`--data-rev`): the same image
+URL check per file, four children `POST /<id>/media` with `image_url`, `is_carousel_item: true` and
+`alt_text` (on `OAuthException-100` for the first child: again without `alt_text`), status polls per
+child, the parent with `media_type: CAROUSEL`, `children` as a JSON array (on code 100: as a comma
+string) and a fixed caption that says it is a test, and its status poll. It stops there: it never
+calls `media_publish` (a test asserts it) and writes no file; Meta lets unpublished containers
+expire. Everything shares one 240 s budget (`IG_CAROUSEL_BUDGET`, a call's timeout never runs past
+it). The log has only step names and error tokens, ending in "Probe result: IG_CHILD_ALT = …,
+IG_CHILDREN = '…'; child status checks […], parent …" (exit 0); both parent forms refused means the
+Instagram carousel commit does not merge (Bluesky may), and a token error (190), a failed URL check,
+a container `ERROR` or the deadline (also an answer arriving after it) is inconclusive (exit 1: fix and rerun). Locally:
+`INSTAGRAM_ACCESS_TOKEN=… INSTAGRAM_USER_ID=… python tools/post_social.py --data-dir <data checkout>
+--data-rev <data sha> --probe-instagram-carousel`. The commit that posts carousels sets both
+constants from the probe's output and quotes it.
+
 Meta setup (owner, by hand; labels as in Meta's English UI, which changes often):
 1. The Meta app belongs to the business portfolio and has the use case "Manage messaging & content
    on Instagram". Adding the Instagram account to the portfolio under Business settings is not
