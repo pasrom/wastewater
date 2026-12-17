@@ -92,6 +92,12 @@ TOKEN_INVALID_RE = re.compile(r'-190(-|$)')  # Graph OAuthException code 190: to
 # Graph error codes for a temporary condition or rate limit (Graph API error handling docs);
 # the carousel probe never reads them as a refusal
 GRAPH_TRANSIENT_CODES = {1, 2, 4, 17, 32, 341, 613}
+# Graph (code, error_subcode) pairs Meta lists as a definitive refusal of the media (Instagram Graph
+# API error codes): 36000/2207004 image too large, 36003/2207009 aspect ratio not supported. Only these
+# count as `refused` (error_class); every other Graph error, the temporary ones Meta also sends as
+# HTTP 400 (-1/2207001, 24/2207008, 9007/2207027) included, is `unknown`.
+IG_REFUSED = {(36000, 2207004), (36003, 2207009)}
+XRPC_STEPS = ('createSession', 'listRecords', 'uploadBlob', 'createRecord')  # Bluesky's calls
 # Code 10 (a generic permission error) on creating a story container; one unofficial report
 # ties it to Creator accounts ("not an Instagram Business"), see CLAUDE.md
 STORY_REFUSED_RE = re.compile(r'createContainer: HTTP \d+ OAuthException-10(-|$)')
@@ -398,24 +404,42 @@ PUBLISH_STEPS = ('createRecord', 'mediaPublish')  # the calls that publish a pos
 
 class PostError(Exception):
     """A failed call: step, HTTP status ('-' without an answer) and a short
-    error token. `uncertain` is true at a call that publishes when the post
-    may have gone out anyway: a timeout or network error, a 5xx, or a 2xx
-    answer without an id. A 4xx with an error token is a refusal.
-
-    Open before anything acts on the flag (the Instagram fallback of stage 2):
-    the Graph API sends transient errors (codes 1 and 2, `is_transient`) as
-    HTTP 400 with an error token, which this counts as a refusal.
+    error token. `uncertain` is true at a call that publishes unless
+    error_class() calls the failure `refused`: only a listed refusal is known
+    to have published nothing; a timeout, a network error, a 5xx, a 2xx answer
+    without an id and every other error may have posted anyway.
 
     `title` is the Graph error's sanitised `error_user_title`, kept out of the
     text; only the carousel probe logs it. `code`, `subcode` (ints or None) and
     `transient` are the Graph error's `code`, `error_subcode` and
-    `is_transient`; only the carousel probe decides on them."""
+    `is_transient`, for error_class() and the carousel probe."""
 
     def __init__(self, step, status, error, title='', code=None, subcode=None, transient=False):
         super().__init__(f'{step}: HTTP {status} {error}')
         self.step, self.status, self.error, self.title = step, status, error, title
         self.code, self.subcode, self.transient = code, subcode, transient
-        self.uncertain = step in PUBLISH_STEPS and not (isinstance(status, int) and 400 <= status < 500 and error)
+        self.uncertain = step in PUBLISH_STEPS and error_class(self) != 'refused'
+
+
+def error_class(e):
+    """What a failure means for the next call: 'token' (Graph code 190),
+    'blocked' (Graph 200/5258005, Meta blocked the app), 'refused' (known to be
+    definitive: on Graph an HTTP 400, not `is_transient`, with a (code,
+    subcode) in IG_REFUSED; on Bluesky an HTTP 400 with an error token) or
+    'unknown' (everything else: no answer, a 5xx, a 429, a missing or string
+    code, any other Graph code, a deadline, an exception that is no PostError).
+    Only `refused` may lead to another variant of the same post."""
+    if not isinstance(e, PostError):
+        return 'unknown'
+    if e.step in XRPC_STEPS:
+        return 'refused' if e.status == 400 and e.error else 'unknown'
+    if e.code == 190:
+        return 'token'
+    if (e.code, e.subcode) == (200, 5258005):
+        return 'blocked'
+    if e.status == 400 and not e.transient and (e.code, e.subcode) in IG_REFUSED:
+        return 'refused'
+    return 'unknown'
 
 
 def published_id(step, answer, key):
@@ -439,7 +463,7 @@ def error_token(answer):
 
 def graph_fields(answer):
     """The Graph error's `code` and `error_subcode` (ints, else None) and
-    `is_transient` (True only when true); for the carousel probe's decisions."""
+    `is_transient` (True only when true); for error_class() and the carousel probe."""
     error = answer.get('error') if isinstance(answer, dict) else None
     error = error if isinstance(error, dict) else {}
     code, subcode = (v if isinstance(v, int) and not isinstance(v, bool) else None

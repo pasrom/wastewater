@@ -34,7 +34,7 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
 │   │   ├── carousel.html   # Slide template (ECharts from the pinned jsDelivr URL, data, logo and font embedded by build_carousel.py)
 │   │   └── fonts/          # InterVariable.woff2 (Inter 4.1, rsms/inter release) and its LICENSE.txt (SIL OFL 1.1)
 │   ├── post_social.py      # Post texts for a new data state (social.json on data), the Bluesky and Instagram posts and the Instagram story (--platform), run by fetch-data.yml
-│   ├── test_post_social.py # Unit checks: Wochensatz on real data, Sentinel/SARI sentences, lengths and ladder, X thread, facet byte offsets, state decisions, all three post flows (run before posting)
+│   ├── test_post_social.py # Unit checks: Wochensatz on real data, Sentinel/SARI sentences, lengths and ladder, X thread, facet byte offsets, state decisions, all three post flows (run before posting; never imports build_carousel, checked in a fresh interpreter)
 │   ├── test_carousel_data.py # Unit checks of the carousel files, the slide template, the post flow with a carousel present, the Instagram carousel probe and the carousel workflow steps (stdlib); kept out of the posting gate (test_post_social.py never imports build_carousel), run by smoke-test.yml
 │   ├── testdata/           # Trimmed real data for the unit checks (ages/*.json: data branch of 2026-12-15, samples from 2025-08)
 │   ├── test_carousel.py    # Carousel render checks: today's data and edge cases through Chromium and the layout gate (Playwright + Pillow), run by smoke-test.yml
@@ -157,11 +157,16 @@ still finds the post), a success drops them, and the backstops match every store
 too, so a Wochensatz that itself changed before the retry (revised Abwasser data) is still
 recognised. Not covered: a revised Wochensatz after a lost state push, which loses the heads too.
 The story keeps no heads (its backstop goes by time). A failure at `createRecord` or `media_publish`
-whose outcome is unknown (`PostError.uncertain`: a timeout or network error, a 5xx, a 2xx answer
-without an id; a 4xx with an error token is a refusal) adds "outcome unknown" to its warning; it is
-only logged, the heads and the next run's backstop settle it. Open before anything acts on the
-flag: Graph transient errors (codes 1 and 2, `is_transient`) can come as HTTP 400 with an error
-token, which it counts as a refusal. The first run
+whose outcome is unknown (`PostError.uncertain`: anything `error_class` does not call `refused`)
+adds "outcome unknown" to its warning; it is only logged, the heads and the next run's backstop
+settle it. `error_class` sorts a failure into `token` (Graph code 190), `blocked` (Graph
+200/5258005), `refused` and `unknown`. Only `refused` is known to be definitive: on Bluesky an
+HTTP 400 with an error token, on Graph an HTTP 400, not `is_transient`, whose (code, subcode) is in
+`IG_REFUSED` (36000/2207004 image too large, 36003/2207009 aspect ratio, from Meta's error code
+list). Everything else is `unknown`: no answer, a 5xx, a 429, a missing or string code, and every
+other Graph code, since Meta also sends temporary errors as HTTP 400 (-1/2207001, 24/2207008,
+9007/2207027). Add a pair to `IG_REFUSED` only from Meta's list and only for a refusal that no
+retry can change. The first run
 with secrets records the current post id without posting (dispatch input `post_current` overrides,
 also for an old one, but never posts one twice); a post id older than 72 hours is skipped; a failed
 post is recorded as `failed` and retried by the next

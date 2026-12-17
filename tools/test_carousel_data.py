@@ -22,7 +22,6 @@ import struct
 import sys
 import tempfile
 import unittest
-import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -30,7 +29,7 @@ import build_carousel as bc
 import build_feed as bf
 import post_social as ps
 from test_post_social import (DATA_REV, ENV, ENV_IG, IG_ID, IG_TOKEN, NBSP, REAL_WEEKS, SARI_WORST, SENT_WORST,
-                              TESTDATA, TODAY, WORST, FakeXrpc, FlowBase, fixture_dir, tiny_png)
+                              TESTDATA, TODAY, WORST, FakeXrpc, FlowBase, fixture_dir, graph_error, tiny_png)
 
 
 def tiny_jpeg(width=1080, height=1350, salt=b''):
@@ -477,6 +476,8 @@ class CarouselSets(DataCopy):
 class CarouselFlow(FlowBase):
     """run() on real data with a fresh carousel: social.json lists both sets, posts stay single-image."""
 
+    real_carousel = True  # FlowBase patches carousel_sets away for the posting gate
+
     def setUp(self):
         super().setUp()
         shutil.copytree(TESTDATA, self.dir, dirs_exist_ok=True)
@@ -608,14 +609,7 @@ class WorkflowSteps(unittest.TestCase):
 
 def graph_refusal(step, error, status=400):
     """The PostError request() raises for an HTTP `status` answer with this Graph error object."""
-    body = io.BytesIO(json.dumps({'error': error}).encode())
-    with mock.patch('urllib.request.urlopen',
-                    side_effect=urllib.error.HTTPError('https://graph.facebook.com/', status, 'Error', {}, body)):
-        try:
-            ps.request(step, 'POST', 'https://graph.facebook.com/')
-        except ps.PostError as e:
-            return e
-    raise AssertionError('no PostError')
+    return graph_error(step, status, **error)
 
 
 class FakeProbe:

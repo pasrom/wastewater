@@ -14,8 +14,11 @@ import datetime as dt
 import io
 import http.client
 import json
+import os
 import re
 import struct
+import subprocess
+import sys
 import tempfile
 import unicodedata
 import unittest
@@ -963,10 +966,18 @@ class Uncertain(unittest.TestCase):
         self.assertTrue(cm.exception.uncertain)
 
     def test_refusal(self):
-        for step in ps.PUBLISH_STEPS:
-            self.assertFalse(self.failure(step, self.http_error(400)).uncertain)
-        # A 4xx without an error token is not known to be a refusal
+        # Bluesky: an HTTP 400 with an error token; Graph: only a listed (code, subcode)
+        self.assertFalse(self.failure('createRecord', self.http_error(400)).uncertain)
+        too_large = b'{"error": {"type": "OAuthException", "code": 36000, "error_subcode": 2207004}}'
+        self.assertFalse(self.failure('mediaPublish', self.http_error(400, too_large)).uncertain)
+        # A 4xx without an error token is not known to be a refusal, nor another 4xx
         self.assertTrue(self.failure('createRecord', self.http_error(400, b'<html>')).uncertain)
+        self.assertTrue(self.failure('createRecord', self.http_error(401)).uncertain)
+        # A Graph error outside IG_REFUSED, also a temporary one Meta sends as HTTP 400
+        for body in (b'{"error": "InvalidRequest"}',
+                     b'{"error": {"type": "OAuthException", "code": -1, "error_subcode": 2207001}}',
+                     b'{"error": {"type": "OAuthException", "code": 100}}'):
+            self.assertTrue(self.failure('mediaPublish', self.http_error(400, body)).uncertain, body)
 
     def test_other_steps_never_uncertain(self):
         for step in ('createSession', 'listRecords', 'uploadBlob', 'createContainer', 'containerStatus'):
@@ -984,9 +995,66 @@ class Uncertain(unittest.TestCase):
                 self.assertEqual('outcome unknown' in out.getvalue(), unknown)
 
 
+def graph_error(step, status, **error):
+    """The PostError request() raises for an HTTP `status` answer with this Graph error object."""
+    body = io.BytesIO(json.dumps({'error': error}).encode())
+    with mock.patch('urllib.request.urlopen',
+                    side_effect=urllib.error.HTTPError('https://graph.facebook.com/', status, 'Error', {}, body)):
+        try:
+            ps.request(step, 'POST', 'https://graph.facebook.com/')
+        except ps.PostError as e:
+            return e
+    raise AssertionError('no PostError')
+
+
+class ErrorClass(unittest.TestCase):
+    """error_class: only a listed refusal is `refused`; the rest of the Graph errors stay `unknown`."""
+
+    def test_graph(self):
+        cases = {  # (status, error object): class
+            (400, (('code', 36000), ('error_subcode', 2207004))): 'refused',
+            (400, (('code', 36003), ('error_subcode', 2207009))): 'refused',
+            # Meta's temporary errors sent as HTTP 400
+            (400, (('code', -1), ('error_subcode', 2207001))): 'unknown',
+            (400, (('code', 24), ('error_subcode', 2207008))): 'unknown',
+            (400, (('code', 9007), ('error_subcode', 2207027))): 'unknown',
+            # A listed pair that is transient, comes as another status or without its subcode
+            (400, (('code', 36000), ('error_subcode', 2207004), ('is_transient', True))): 'unknown',
+            (500, (('code', 36000), ('error_subcode', 2207004))): 'unknown',
+            (400, (('code', 36001),)): 'unknown',
+            (400, (('code', 36000),)): 'unknown',
+            (400, (('code', '36000'), ('error_subcode', 2207004))): 'unknown',
+            (400, (('error_subcode', 2207004),)): 'unknown',
+            (400, ()): 'unknown',
+            (400, (('code', 190), ('error_subcode', 463))): 'token',
+            (400, (('code', 200), ('error_subcode', 5258005))): 'blocked',
+            (403, (('code', 200), ('error_subcode', 5258005))): 'blocked',
+            (400, (('code', 200),)): 'unknown',
+        }
+        for (status, error), want in cases.items():
+            with self.subTest(status=status, error=error):
+                e = graph_error('createContainer', status, type='OAuthException', **dict(error))
+                self.assertEqual(ps.error_class(e), want)
+                self.assertEqual(ps.PostError('mediaPublish', e.status, e.error, '', e.code, e.subcode,
+                                              e.transient).uncertain, want != 'refused')
+
+    def test_bluesky_and_others(self):
+        self.assertEqual(ps.error_class(ps.PostError('uploadBlob', 400, 'InvalidRequest')), 'refused')
+        self.assertEqual(ps.error_class(ps.PostError('uploadBlob', 400, '')), 'unknown')
+        self.assertEqual(ps.error_class(ps.PostError('uploadBlob', 413, 'PayloadTooLarge')), 'unknown')
+        self.assertEqual(ps.error_class(ps.PostError('uploadBlob', '-', 'TimeoutError')), 'unknown')
+        self.assertEqual(ps.error_class(ps.PostError('createContainer', '-', 'deadline')), 'unknown')
+        self.assertEqual(ps.error_class(RuntimeError('x')), 'unknown')
+
+
 class FlowBase(unittest.TestCase):
     """run() end to end on a temporary data dir, with week_summary, newest_weeks
-    and the Sentinel and SARI facts patched (self.facts['sentinel'|'sari'])."""
+    and the Sentinel and SARI facts patched (self.facts['sentinel'|'sari']).
+    carousel_sets is patched too (self.carousel, {} unless a test lists a set),
+    so this file, the posting gate, never imports build_carousel;
+    test_carousel_data.py's CarouselFlow sets real_carousel for the real one."""
+
+    real_carousel = False
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -1004,6 +1072,9 @@ class FlowBase(unittest.TestCase):
                    mock.patch.object(ps, 'newest_weeks', side_effect=lambda d: self.weeks),
                    mock.patch.object(bf, 'sentinel_facts', side_effect=lambda d, a: self.load('sentinel', a)),
                    mock.patch.object(bf, 'sari_facts', side_effect=lambda d, a: self.load('sari', a))]
+        self.carousel = {}
+        if not self.real_carousel:
+            patches.append(mock.patch.object(ps, 'carousel_sets', side_effect=lambda d, s, f: dict(self.carousel)))
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
@@ -1892,6 +1963,34 @@ class LiveStateAll(FlowBase):
         first = (self.dir / 'social.json').read_bytes()
         self.run_step(env=ENV_IG, fake=fake)
         self.assertEqual((self.dir / 'social.json').read_bytes(), first)
+
+
+class GateImports(unittest.TestCase):
+    """The posting gate runs without build_carousel: in a fresh interpreter whose
+    import of build_carousel fails, this whole file still passes and never asks for it."""
+
+    CHILD = 'POST_SOCIAL_GATE_CHILD'
+
+    def test_suite_never_imports_build_carousel(self):
+        if os.environ.get(self.CHILD):
+            self.skipTest('inside the guarded run')
+        guard = (
+            'import sys, unittest\n'
+            'asked = []\n'
+            'class Guard:\n'
+            '    def find_spec(self, name, path=None, target=None):\n'
+            '        if name.split(".")[0] == "build_carousel":\n'
+            '            asked.append(name)\n'
+            '            raise ImportError("build_carousel is not for the posting gate")\n'
+            'sys.meta_path.insert(0, Guard())\n'
+            'import test_post_social\n'
+            'suite = unittest.defaultTestLoader.loadTestsFromModule(test_post_social)\n'
+            'result = unittest.TextTestRunner(stream=open("/dev/null", "w")).run(suite)\n'
+            'print(result.testsRun, len(result.failures), len(result.errors), asked)\n'
+            'sys.exit(0 if result.wasSuccessful() and not asked and "build_carousel" not in sys.modules else 1)\n')
+        done = subprocess.run([sys.executable, '-c', guard], cwd=Path(__file__).parent, capture_output=True,
+                              text=True, env={**os.environ, self.CHILD: '1'}, timeout=120)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr[-2000:])
 
 
 if __name__ == '__main__':
