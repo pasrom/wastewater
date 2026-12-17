@@ -201,11 +201,17 @@ ig.jpg counts as a failed post, so the week is retried rather than baselined. Me
 itself, from `raw.githubusercontent.com/<repo>/<data commit>/ig.jpg` (`--data-rev`, the commit the
 data step pushed): the branch URL is cached for five minutes and could serve last week's image right
 after the push. If Meta ever refuses that host (error 9004), `IG_IMAGE_URL` can point to jsDelivr's
-`gh/<repo>@<sha>`. The token does not expire, so there is no refresh; Graph error code 190 gives
-the warning "Instagram token invalid or expired or revoked" (no comma: the runner cuts
+`gh/<repo>@<sha>`. The token does not expire, so there is no refresh; Graph error code 190 (the int
+`code`, `error_class`; a subcode 190 is not) gives the warning "Instagram token invalid or expired or revoked" (no comma: the runner cuts
 warning titles at the first comma): generate a new token and run `gh secret set
 INSTAGRAM_ACCESS_TOKEN`. Code 100, 10 or 200 at `recentMedia` (the first call): check
-`INSTAGRAM_USER_ID` and that the account is still assigned to the app. Graph errors reach the log
+`INSTAGRAM_USER_ID` and that the account is still assigned to the app. `OAuthException-200-5258005`
+(any step, the probe too) is an app block, not a refusal: on 2026-12-17 Meta blocked every call of
+the app until the owner confirmed the developer account (developers.facebook.com/apps showed a
+checkpoint "confirm your profile on Meta for Developers"); the token stayed valid and calls worked
+again minutes after the confirmation. The feed post and the probe give it the warning "Instagram app
+blocked by Meta (200-5258005)" and make no further call; the story keeps its own titles (its
+`recentStories` check title, else "Instagram story post failed"). Graph errors reach the log
 only as type, code and subcode, never the message. Two signatures would mean the request format
 is wrong rather than the token, since the docs show Bearer header and JSON body only in shared
 examples: `OAuthException-2500` or `-190` already at `recentMedia` with a fresh token (header not
@@ -261,8 +267,8 @@ URL check per file, four children `POST /<id>/media` with `image_url`, `is_carou
 means HTTP 400 or 403 with an int Graph `code` (a missing or string code is inconclusive), decided
 on that `code` and `is_transient`, which request() keeps on PostError with `error_subcode`: not code 190, not a
 transient or rate-limit code (`GRAPH_TRANSIENT_CODES`: 1, 2, 4, 17, 32, 341, 613), not
-`is_transient`; the first live run on 2026-12-17 got `OAuthException-200-5258005`, a
-permissions code with an undocumented subcode, for a child with `alt_text`), status polls per
+`is_transient`, and not the app block 200/5258005, which the first live run on 2026-12-17 got for
+a child with `alt_text`: it ends the probe with its own warning), status polls per
 child, the parent with `media_type: CAROUSEL`, `children` as a JSON array (on a definitive HTTP 400 with code
 100, not transient: as a comma string) and a fixed caption that says it is a test, and its status poll. It stops there: it never
 calls `media_publish` (a test asserts it) and writes no file; Meta lets unpublished containers

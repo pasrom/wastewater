@@ -186,7 +186,11 @@ class FakeGraph:
         if step == self.crash_at:
             raise RuntimeError('boom')
         if step == self.fail_at:
-            raise ps.PostError(step, 400, self.error)
+            if isinstance(self.error, ps.PostError):
+                raise self.error
+            # The Graph error's code and subcode as request() keeps them: OAuthException-200-5258005
+            codes = [int(c) for c in self.error.split('-')[1:3]]
+            raise ps.PostError(step, 400, self.error, '', *codes)
         if step == 'imageUrl':
             assert method == 'GET' and token is None and raw
             if url == ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=DATA_REV, file='ig_story.jpg'):
@@ -1588,6 +1592,28 @@ class InstagramFlow(FlowBase):
         # Code 190 only, not a code that merely contains 190
         out = self.ig_step(FakeGraph(fail_at='recentMedia', error='OAuthException-1901'))
         self.assertIn('::warning title=Instagram post failed::', out)
+        # By the int code (error_class): a bare {"code": 190} counts, code 100 with subcode 190 does not
+        for error, title in ((ps.PostError('recentMedia', 400, '', '', 190), 'Instagram token invalid'),
+                             (ps.PostError('recentMedia', 400, 'OAuthException-100-190', '', 100, 190),
+                              'Instagram post failed::')):
+            with self.subTest(error=str(error)):
+                fake = FakeGraph(fail_at='recentMedia', error=error)
+                out = self.ig_step(fake)
+                self.assertEqual(fake.calls, ['recentMedia'])
+                self.assertIn(f'::warning title={title}', out)
+
+    def test_app_block_has_its_own_warning(self):
+        for step in ('recentMedia', 'createContainer', 'mediaPublish'):
+            with self.subTest(step=step):
+                fake = FakeGraph(fail_at=step, error='OAuthException-200-5258005')
+                out = self.ig_step(fake, post_current=True)
+                self.assertEqual(fake.calls[-1], step)
+                self.assertIn(f'::warning title={ps.IG_BLOCKED_TITLE}::{step}: HTTP 400 OAuthException-200-5258005',
+                              out)
+                self.assertEqual(self.social()['posted']['instagram']['status'], 'failed')
+        # Another subcode under code 200 is a plain failure
+        out = self.ig_step(FakeGraph(fail_at='recentMedia', error='OAuthException-200-2207050'))
+        self.assertIn('::warning title=Instagram post failed::', out)
 
     def test_user_id_required(self):
         for user_id in ('', '1784/../me', 'abc', '\u0661\u0667\u0668\u0664\u0661\u0664'):  # last: Arabic-Indic digits
@@ -1832,6 +1858,15 @@ class InstagramStoryFlow(FlowBase):
         out = self.run_step(env=ENV_IG, fake=FakeGraph(fail_at='createContainer', error='OAuthException-10'),
                             post_current=True, platforms=('instagram',))
         self.assertIn('Instagram: entry already handled (posted)', out)
+
+    def test_app_block_keeps_the_story_titles(self):
+        # The story's warnings stay as they were: its own check title, else the plain failure
+        blocked = 'OAuthException-200-5258005'
+        for fail_at, title in (('recentStories', ps.STORY_CHECK_TITLE), ('createContainer', 'Instagram story post failed')):
+            with self.subTest(fail_at=fail_at):
+                out = self.story_step(FakeGraph(fail_at=fail_at, error=blocked), post_current=True)
+                self.assertIn(f'::warning title={title}::{fail_at}: HTTP 400 {blocked}', out)
+                self.assertNotIn(ps.IG_BLOCKED_TITLE, out)
 
     def test_skipped_after_72_hours(self):
         self.set_posted({'id': POST_ID.replace('W50', 'W49'), 'status': 'posted'}, 'instagram_story')

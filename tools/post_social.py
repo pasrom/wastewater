@@ -106,6 +106,8 @@ STORY_REFUSED_TITLE = ('Instagram story refused (code 10) – possibly a Creator
                        'check CLAUDE.md before changing the account type')
 STORY_CHECK_TITLE = 'Instagram story /stories check refused – story cannot post until resolved; see CLAUDE.md'
 FEED_WEEK_TITLE = 'Feed and data weeks differ'
+# Graph 200/5258005: Meta blocked the whole app until the owner confirms the developer account
+IG_BLOCKED_TITLE = 'Instagram app blocked by Meta (200-5258005) – see CLAUDE.md'
 
 # Instagram API with Unified Login: Facebook Graph, system-user token, no Facebook Page.
 # Pinned version: an unversioned call uses the app's default version. A version expires
@@ -722,11 +724,11 @@ def probe_instagram_carousel(token, ig_id, images, data_dir, image_url, call=req
 
     def refused(e):
         """A definitive refusal: HTTP 400 or 403 with an int Graph `code` that is
-        not the token error (190) nor a transient or rate-limit code, and not
-        `is_transient`. A missing or non-int code, 429, a 5xx and those leave the
-        probe inconclusive."""
-        return (e.status in (400, 403) and e.code is not None and not e.transient and e.code != 190
-                and e.code not in GRAPH_TRANSIENT_CODES)
+        not the token error (190), not the app block (200/5258005) nor a transient
+        or rate-limit code, and not `is_transient`. A missing or non-int code,
+        429, a 5xx and those leave the probe inconclusive."""
+        return (e.status in (400, 403) and e.code is not None and not e.transient
+                and error_class(e) not in ('token', 'blocked') and e.code not in GRAPH_TRANSIENT_CODES)
 
     def refused_100(e):
         return refused(e) and e.status == 400 and e.code == 100
@@ -757,8 +759,7 @@ def probe_instagram_carousel(token, ig_id, images, data_dir, image_url, call=req
             created = timed('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media', token=token,
                             body={**body, 'alt_text': f['alt']} if found['child_alt'] else body)
         except PostError as e:
-            # Any definitive refusal of the first child: the first live run got OAuthException-200-5258005
-            # with alt_text
+            # Any definitive refusal of the first child gets one try without alt_text
             if not (children == [] and found['child_alt'] and refused(e)):
                 raise
             print(f'Probe: child with alt_text refused ({with_title(e)})')
@@ -800,12 +801,6 @@ def with_title(e):
     return f'{e} "{e.title}"' if e.title else str(e)
 
 
-def token_invalid(exc):
-    """The probe's token error: an int Graph `code` 190, so a bare {"code": 190}
-    counts and a subcode 190 or a code "190" does not."""
-    return isinstance(exc, PostError) and exc.code == 190
-
-
 def probe(data_dir, data_rev, env=None, call=request, sleep=time.sleep, clock=time.monotonic):
     """--probe-instagram-carousel: the probe on this data state's Instagram set at
     data_rev, its findings as the stage 2 constants. Returns 0 when conclusive,
@@ -831,8 +826,9 @@ def probe(data_dir, data_rev, env=None, call=request, sleep=time.sleep, clock=ti
                                          call, sleep, clock)
     except Exception as e:  # noqa: BLE001 - only step names and error tokens reach the log
         reason = reason_of(e)
-        title = ('Instagram token invalid or expired or revoked – generate a new one' if token_invalid(e)
-                 else 'Instagram carousel probe inconclusive')
+        # The token error by its int Graph `code` 190: a bare {"code": 190} counts, a subcode 190 or a code "190" not
+        title = {'token': 'Instagram token invalid or expired or revoked – generate a new one',
+                 'blocked': IG_BLOCKED_TITLE}.get(error_class(e), 'Instagram carousel probe inconclusive')
         print(f'::warning title={title}::{with_title(e) if isinstance(e, PostError) else reason}')
         summary_line(f'Instagram carousel probe: inconclusive ({reason})')
         return 1
@@ -979,8 +975,12 @@ def handle(platform, decision, target, posted, save, post):
             posted[platform] = failed_state(posted.get(platform), target['id'])
             save()
             title = f'{label} post failed'
-            if TOKEN_INVALID_RE.search(reason):
+            # The feed post by its int Graph code 190 (error_class: a bare {"code": 190} counts, a
+            # subcode 190 does not); the story keeps its text match
+            if error_class(e) == 'token' if platform == 'instagram' else TOKEN_INVALID_RE.search(reason):
                 title = f'{label} token invalid or expired or revoked – generate a new one'
+            elif platform == 'instagram' and error_class(e) == 'blocked':
+                title = IG_BLOCKED_TITLE
             elif platform == 'instagram_story' and STORY_REFUSED_RE.match(reason):
                 title = STORY_REFUSED_TITLE
             elif platform == 'instagram_story' and reason.startswith('recentStories:'):

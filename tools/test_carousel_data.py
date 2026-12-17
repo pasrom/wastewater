@@ -713,9 +713,9 @@ class InstagramProbe(DataCopy):
         self.assertIn("IG_CHILD_ALT = False, IG_CHILDREN = 'array'", out)
 
     def test_any_child_refusal_retries_without_alt(self):
-        """The first live run's refusal (code 200, undocumented subcode) gets the retry too,
-        with Meta's error_user_title on one line and its texts for the user never logged."""
-        refusal = {'type': 'OAuthException', 'code': 200, 'error_subcode': 5258005, 'fbtrace_id': 'TRACE',
+        """A definitive refusal other than code 100 gets the retry too, with Meta's
+        error_user_title on one line and its texts for the user never logged."""
+        refusal = {'type': 'OAuthException', 'code': 200, 'error_subcode': 2207050, 'fbtrace_id': 'TRACE',
                    'message': 'SECRET-MESSAGE', 'error_user_msg': 'SECRET-USER-MSG',
                    'error_user_title': '  Cannot create,\n\tcarousel  '}
         fake = FakeProbe(self.dir, refuse={'child_alt'}, refusal=refusal)
@@ -725,30 +725,42 @@ class InstagramProbe(DataCopy):
         self.assertNotIn('alt_text', fake.bodies[1])
         title = 'Cannot create, carousel'
         self.assertIn(f'Probe: child with alt_text refused (createContainer: HTTP 400 '
-                      f'OAuthException-200-5258005 "{title}")\n', out)
+                      f'OAuthException-200-2207050 "{title}")\n', out)
         self.assertIn("Probe result: IG_CHILD_ALT = False, IG_CHILDREN = 'array'", out)
         for secret in ('SECRET', 'TRACE', 'graph.facebook.com'):
             self.assertNotIn(secret, out)
 
     def test_children_refused_with_and_without_alt(self):
-        fake = FakeProbe(self.dir, refuse={'child'},
-                         refusal={'type': 'OAuthException', 'code': 200, 'error_subcode': 5258005})
+        fake = FakeProbe(self.dir, refuse={'child'}, refusal={'type': 'OAuthException', 'code': 10})
         code, out = self.probe(fake)
         self.assertEqual(code, 1)
         self.assertEqual(fake.calls, ['imageUrl'] * 4 + ['createContainer'] * 2)
-        self.assertIn('Probe: child with alt_text refused (createContainer: HTTP 400 OAuthException-200-5258005)', out)
-        self.assertIn('Probe: child without alt_text refused (createContainer: HTTP 400 OAuthException-200-5258005)',
-                      out)
+        self.assertIn('Probe: child with alt_text refused (createContainer: HTTP 400 OAuthException-10)', out)
+        self.assertIn('Probe: child without alt_text refused (createContainer: HTTP 400 OAuthException-10)', out)
         self.assertTrue(out.endswith('::warning title=Instagram carousel children refused::Probe result: children '
                                      'refused with and without alt_text – this account or app may not be allowed '
                                      'to create carousels\n'), out)
         self.assertEqual(self.summary, 'Probe result: children refused with and without alt_text – this account or '
                                        'app may not be allowed to create carousels\n')
 
+    def test_app_block_is_not_retried(self):
+        """200/5258005 blocks the whole app (Meta's developer account check), so it is no
+        finding about carousels: no retry, its own warning, inconclusive."""
+        for status in (400, 403):
+            with self.subTest(status=status):
+                fake = FakeProbe(self.dir, script={1: (status, {'type': 'OAuthException', 'code': 200,
+                                                                'error_subcode': 5258005})})
+                code, out = self.probe(fake)
+                self.assertEqual((code, fake.calls.count('createContainer')), (1, 1))
+                self.assertIn(f'::warning title={ps.IG_BLOCKED_TITLE}::createContainer: HTTP {status} '
+                              'OAuthException-200-5258005\n', out)
+                self.assertNotIn('Probe result', out)
+                self.assertNotIn('refused', out)
+
     def test_definitive_refusals_only(self):
         """Only a 400 or 403 that is no token, transient or rate-limit error retries the
         first child or counts as refused; anything else leaves the probe inconclusive."""
-        definitive = (400, {'type': 'OAuthException', 'code': 200, 'error_subcode': 5258005})
+        definitive = (400, {'type': 'OAuthException', 'code': 10})
         cases = {'429': (429, {'type': 'OAuthException', 'code': 4}),
                  '5xx': (500, {'type': 'OAuthException', 'code': 200}),
                  'code 2': (400, {'type': 'OAuthException', 'code': 2}),
@@ -782,7 +794,7 @@ class InstagramProbe(DataCopy):
     def test_refusal_past_the_deadline_is_inconclusive(self):
         """A refusal that ends past the budget is the deadline, never a finding: the retry
         refused at 246 s, and the first child refused at 245 s (no retry)."""
-        definitive = (400, {'type': 'OAuthException', 'code': 200, 'error_subcode': 5258005})
+        definitive = (400, {'type': 'OAuthException', 'code': 10})
         for costs, creates in (({6: 241}, 2), ({5: 241}, 1)):
             with self.subTest(costs=costs):
                 fake = FakeProbe(self.dir, script={1: definitive, 2: definitive}, costs=costs)
