@@ -36,7 +36,7 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
     ├── dependabot.yml      # Weekly grouped updates: SHA-pinned actions, tools/requirements*.txt (uv); not ECharts
     └── workflows/
         ├── deploy.yml      # GitHub Pages deployment on push to main
-        ├── fetch-data.yml  # Data fetch every six hours (commits only new data)
+        ├── fetch-data.yml  # Data fetch every six hours (commits only new data), posts, repository size warning
         └── smoke-test.yml  # After each successful deploy (and on demand): tools/smoke_test.py against the live page
 ```
 
@@ -259,6 +259,12 @@ users, assigned the app and the Instagram account (Assign assets), with Generate
 expiry Never and the same two permissions. Whether an app in development mode may publish to an
 account of its own portfolio without App Review is not settled by the docs: the first
 `post_current` dispatch shows it.
+
+Repository size: every data commit stays in the `data` branch's history, the images included.
+The last step of `fetch-data.yml` reads the size from the REST API (`gh api repos/<repo> --jq
+.size`, in kB, updated with some delay) and above 1 048 576 kB (1 GB, GitHub's recommended limit)
+gives the warning "Repository above 1 GB" (a failed API call gives "Repository size check failed"). It only warns (`continue-on-error`), never fails the run;
+what to do then (e.g. squashing the `data` branch history) is decided when it shows.
 
 ## Development
 ```bash

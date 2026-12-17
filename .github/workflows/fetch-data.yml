@@ -183,3 +183,23 @@ jobs:
           git add social.json
           git diff --staged --quiet -- social.json || git commit -m "chore: update post state (Instagram story)" -- social.json
           git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git data
+
+      # Every data commit stays in the history of the data branch, images
+      # included. GitHub recommends repositories stay below 1 GB; this only
+      # warns, so a growing history is noticed before it becomes a problem.
+      - name: Check repository size
+        if: success() || failure()
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # The REST API reports the size in kB (it lags pushes by a while)
+          size=$(gh api "repos/$GITHUB_REPOSITORY" --jq .size) && [[ "$size" =~ ^[0-9]+$ ]] || {
+            echo "::warning title=Repository size check failed::gh api gave no size in kB; see the step log"
+            exit 0
+          }
+          echo "Repository size: $size kB"
+          if [ "$size" -gt 1048576 ]; then
+            echo "::warning title=Repository above 1 GB::$size kB reported by the GitHub API; see CLAUDE.md (Repository size)"
+          fi
