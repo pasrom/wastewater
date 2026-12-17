@@ -99,10 +99,13 @@ def week_key(day):
     return f'{year}-W{week:02d}'
 
 
-def week_summary(data_dir):
-    """The page's weekSummary(): per virus the Österreich trend at its newest
-    sample week, for a rising or falling virus how many plants with a trend
-    move the same way; viruses without a count that share a word are grouped."""
+def virus_weeks(data_dir):
+    """Per virus with an Österreich series, in VIRUSES order: its newest sample
+    week (a Monday), the Österreich trend class there and its word, for a rising
+    or falling virus how many plants with a trend move the same way (`count`:
+    same, with a trend, 'steigend'/'sinkend'), and the Österreich samples.
+    Plant trends are computed only for a rising or falling virus, as before, so
+    a malformed plant sample of another virus cannot break the Wochensatz."""
     items = []
     for key, name in VIRUSES.items():
         path = data_dir / 'ages' / f'{key}.json'
@@ -117,11 +120,18 @@ def week_summary(data_dir):
         count = None
         if cls in SAME:
             plants = [trend(s, week.isoformat())[0] for n, s in series.items() if n != 'Österreich']
-            plants = [c for c in plants if c != 'none']
-            count = (sum(c in SAME[cls] for c in plants), len(plants), 'sinkend' if cls == 'down' else 'steigend')
-        items.append({'name': name, 'week': week, 'label': LABELS[cls], 'count': count})
-    if not items:
-        return None
+            with_trend = [c for c in plants if c != 'none']
+            count = (sum(c in SAME[cls] for c in with_trend), len(with_trend), 'sinkend' if cls == 'down' else 'steigend')
+        items.append({'key': key, 'name': name, 'week': week, 'cls': cls, 'label': LABELS[cls], 'count': count,
+                      'series': at})
+    return items
+
+
+def week_groups(items):
+    """The groups of the page's weekSummary() from virus_weeks(): viruses
+    without a count that share a word (and, unless every virus has the same
+    week, that week) form one group. Each group has `names`, `label`, `count`,
+    `week` and `shared` (whether every virus has the same week); [] without data."""
     shared = len({i['week'] for i in items}) == 1
     groups = []
     for it in items:
@@ -130,15 +140,40 @@ def week_summary(data_dir):
         if g:
             g['names'].append(it['name'])
         else:
-            groups.append({**it, 'names': [it['name']]})
-    join = lambda names: f"{', '.join(names[:-1])} und {names[-1]}" if len(names) > 1 else names[0]
+            groups.append({'names': [it['name']], 'label': it['label'], 'count': it['count'], 'week': it['week'],
+                           'shared': shared})
+    return groups
+
+
+def group_parts(groups, short=False):
+    """(head, parenthesis or None) per group: the head is '{names} {label}'; the
+    parenthesis holds the plant count and, when the weeks differ, the week.
+    `short` keeps only the week."""
+    join = lambda names: f"{', '.join(names[:-1])} und {names[-1]}" if len(names) > 1 else names[0]  # noqa: E731
     parts = []
     for g in groups:
-        extra = [f'{g["count"][0]} von {g["count"][1]} Kläranlagen {g["count"][2]}' if g['count'] and g['count'][1] else None,
-                 None if shared else kw(g['week'])]
+        extra = [None if short or not (g['count'] and g['count'][1])
+                 else f'{g["count"][0]} von {g["count"][1]} Kläranlagen {g["count"][2]}',
+                 None if g['shared'] else kw(g['week'])]
         extra = [e for e in extra if e]
-        parts.append(f"{join(g['names'])} {g['label']}" + (f" ({', '.join(extra)})" if extra else ''))
-    return f"Abwasser{' ' + kw(items[0]['week']) if shared else ''}: {', '.join(parts)}."
+        parts.append((f"{join(g['names'])} {g['label']}", ', '.join(extra) or None))
+    return parts
+
+
+def join_parts(parts):
+    """'head (parenthesis), head' from group_parts()."""
+    return ', '.join(head + (f' ({extra})' if extra else '') for head, extra in parts)
+
+
+def week_summary(data_dir):
+    """The page's weekSummary(): per virus the Österreich trend at its newest
+    sample week, for a rising or falling virus how many plants with a trend
+    move the same way; viruses without a count that share a word are grouped."""
+    groups = week_groups(virus_weeks(data_dir))
+    if not groups:
+        return None
+    shared = groups[0]['shared']
+    return f"Abwasser{' ' + kw(groups[0]['week']) if shared else ''}: {join_parts(group_parts(groups))}."
 
 
 def newest_weeks(data_dir):

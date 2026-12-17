@@ -753,37 +753,80 @@ def fixture_dir(tmp, last=None, **per_virus):
 
 # The Wochensatz on real data (testdata/ages: the data branch of 2026-12-15, samples
 # from 2025-08 on, one trace per name, hover text cut to its limit marker), cut at
-# other weeks. Recorded from week_summary before it was split into week_groups.
+# other weeks: (cut, Wochensatz, short form). The Wochensätze were recorded from
+# week_summary before it was split into week_groups.
 REAL_WEEKS = {
-    'today': ({}, TODAY),
+    'today': ({}, TODAY, 'SARS-CoV-2 steigt, Influenza und RSV niedrig'),
     'strong': ({'last': '2026-11-30'}, 'Abwasser KW 49/2026: SARS-CoV-2 steigt stark (20 von 20 Kläranlagen steigend), '
-                                       'Influenza und RSV niedrig.'),
+                                       'Influenza und RSV niedrig.',
+               'SARS-CoV-2 steigt stark, Influenza und RSV niedrig'),
     'falling': ({'last': '2026-11-02'}, 'Abwasser KW 45/2026: SARS-CoV-2 sinkt (9 von 20 Kläranlagen sinkend), '
-                                        'Influenza und RSV niedrig.'),
+                                        'Influenza und RSV niedrig.',
+                'SARS-CoV-2 sinkt, Influenza und RSV niedrig'),
     'two falling': ({'last': '2026-03-16'}, 'Abwasser KW 12/2026: SARS-CoV-2 sinkt (17 von 20 Kläranlagen sinkend), '
-                                            'Influenza niedrig, RSV sinkt (5 von 20 Kläranlagen sinkend).'),
-    'stable': ({'last': '2026-10-12'}, 'Abwasser KW 42/2026: SARS-CoV-2 stabil, Influenza und RSV niedrig.'),
+                                            'Influenza niedrig, RSV sinkt (5 von 20 Kläranlagen sinkend).',
+                    'SARS-CoV-2 sinkt, Influenza niedrig, RSV sinkt'),
+    'stable': ({'last': '2026-10-12'}, 'Abwasser KW 42/2026: SARS-CoV-2 stabil, Influenza und RSV niedrig.',
+               'SARS-CoV-2 stabil, Influenza und RSV niedrig'),
     'mixed weeks': ({'rsv': '2026-11-30'}, 'Abwasser: SARS-CoV-2 steigt (20 von 20 Kläranlagen steigend, KW 50/2026), '
-                                           'Influenza niedrig (KW 50/2026), RSV niedrig (KW 49/2026).'),
+                                           'Influenza niedrig (KW 50/2026), RSV niedrig (KW 49/2026).',
+                    'SARS-CoV-2 steigt (KW 50/2026), Influenza niedrig (KW 50/2026), RSV niedrig (KW 49/2026)'),
     'mixed weeks grouped': ({'influenza': '2026-11-30', 'rsv': '2026-11-30'},
                             'Abwasser: SARS-CoV-2 steigt (20 von 20 Kläranlagen steigend, KW 50/2026), '
-                            'Influenza und RSV niedrig (KW 49/2026).'),
+                            'Influenza und RSV niedrig (KW 49/2026).',
+                            'SARS-CoV-2 steigt (KW 50/2026), Influenza und RSV niedrig (KW 49/2026)'),
     'missing virus': ({'influenza': None}, 'Abwasser KW 50/2026: SARS-CoV-2 steigt (20 von 20 Kläranlagen steigend), '
-                                           'RSV niedrig.'),
+                                           'RSV niedrig.',
+                      'SARS-CoV-2 steigt, RSV niedrig'),
 }
 
 
+def short_form(data_dir):
+    """The headline form of the Wochensatz: its groups without plant counts (group_parts(short=True))."""
+    return bf.join_parts(bf.group_parts(bf.week_groups(bf.virus_weeks(data_dir)), short=True))
+
+
 class WochensatzOnRealData(unittest.TestCase):
-    """week_summary on real files; the other tests patch it."""
+    """week_summary and its short form on real files; the other tests patch them."""
 
     def test_recorded_sentences(self):
-        for name, (cut, want) in REAL_WEEKS.items():
+        for name, (cut, long, short) in REAL_WEEKS.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
-                self.assertEqual(bf.week_summary(fixture_dir(tmp, **cut)), want)
+                self.assertEqual(bf.week_summary(fixture_dir(tmp, **cut)), long)
+                self.assertEqual(short_form(fixture_dir(tmp, **cut)), short)
 
     def test_no_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertIsNone(bf.week_summary(Path(tmp)))
+
+    def test_malformed_plant_date_of_a_low_virus(self):
+        """Plant trends are only computed for a rising or falling virus: a broken
+        date in an Influenza plant trace leaves the Wochensatz as it was."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = fixture_dir(tmp) / 'ages' / 'influenza.json'
+            data = json.loads(path.read_text(encoding='utf-8'))
+            plant = next(t for t in data['data'] if t['name'] != 'Österreich')
+            plant['x'][-1] = '2026-13-45'
+            path.write_text(json.dumps(data), encoding='utf-8')
+            self.assertEqual(bf.week_summary(Path(tmp)), TODAY)
+
+    def test_worst_case_groups(self):
+        """The 211-character Wochensatz (all three counted, three weeks) from its groups."""
+        groups = [{'names': [name], 'label': 'steigt stark', 'count': (n, 20, 'steigend'), 'week': week,
+                   'shared': False}
+                  for name, n, week in (('SARS-CoV-2', 18, dt.date(2026, 12, 7)), ('Influenza', 11, dt.date(2026, 11, 30)),
+                                        ('RSV', 14, dt.date(2026, 11, 23)))]
+        self.assertEqual(f'Abwasser: {bf.join_parts(bf.group_parts(groups))}.', WORST)
+        self.assertEqual(len(WORST), 211)
+        self.assertEqual(bf.join_parts(bf.group_parts(groups, short=True)),
+                         'SARS-CoV-2 steigt stark (KW 50/2026), Influenza steigt stark (KW 49/2026), '
+                         'RSV steigt stark (KW 48/2026)')
+
+    def test_count_without_plants_has_no_clause(self):
+        groups = bf.week_groups([{'name': 'SARS-CoV-2', 'week': dt.date(2026, 12, 7), 'label': 'steigt',
+                                  'count': (0, 0, 'steigend')},
+                                 {'name': 'RSV', 'week': dt.date(2026, 12, 7), 'label': 'steigt', 'count': None}])
+        self.assertEqual(bf.group_parts(groups), [('SARS-CoV-2 steigt', None), ('RSV steigt', None)])
 
 
 class Facet(unittest.TestCase):
