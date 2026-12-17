@@ -169,13 +169,16 @@ jobs:
       - name: Post new data state (Instagram)
         if: (success() || failure()) && steps.social-test.outcome == 'success'
         continue-on-error: true
-        # 30 s per call, image URL retries, container polling and the state push
-        timeout-minutes: 10
+        # 30 s per call: the backstop and the pending check (60 s), the carousel's
+        # 240 s budget, then a single image after a refusal (450 s) and the state
+        # push (60 s): 810 s at worst
+        timeout-minutes: 15
         working-directory: main/tools
         env:
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOCIAL_CAROUSEL: ${{ vars.SOCIAL_CAROUSEL }}
         run: >-
           python post_social.py --data-dir ../../data --platform instagram
           --data-rev "${{ steps.push.outputs.sha }}" --push-state

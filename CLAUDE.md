@@ -351,8 +351,10 @@ code, a failed URL check, a container `ERROR` or the deadline is inconclusive (e
 rerun). Any call that ends past the budget, with an answer or an error, is the deadline, never a
 finding. Locally:
 `INSTAGRAM_ACCESS_TOKEN=… INSTAGRAM_USER_ID=… python tools/post_social.py --data-dir <data checkout>
---data-rev <data sha> --probe-instagram-carousel`. The commit that posts carousels sets both
-constants from the probe's output and quotes it.
+--data-rev <data sha> --probe-instagram-carousel`. The live probe of 2026-12-17 (after the app
+block above was lifted) gave "IG_CHILD_ALT = True, IG_CHILDREN = 'array'; child status checks [1,
+1, 1, 1], parent 2"; `IG_CHILD_ALT` and `IG_CHILDREN` in post_social.py hold that, and the carousel
+post uses them. Probe again before changing either.
 
 Meta setup (owner, by hand; labels as in Meta's English UI, which changes often):
 1. The Meta app belongs to the business portfolio and has the use case "Manage messaging & content
@@ -441,8 +443,7 @@ and only when stale the hashed `requirements-smoke.txt` (Playwright), the Chromi
 carries the set, so there is one push and one `--data-rev`; a failed render never blocks that commit,
 and a set that is not fresh is never posted. A set the gate rejects stays stale, so every later run (every six hours)
 installs Chromium and tries again until the data changes: about 1–2 minutes and one "Carousel not
-rendered" warning per run; the posts are not affected. The Instagram steps keep their 10-minute
-timeout until carousels are posted. Keep in step: the template's ECharts URL and
+rendered" warning per run; the posts are not affected. Keep in step: the template's ECharts URL and
 SRI, `VIRUS`/`MEDUNI`/`TREND` with `SARI_COLORS`/`SENTINEL_COLORS`/`MAP_PALETTE.light.trend` in
 index.html, and the byte limits with post_social.py (test_carousel_data.py checks all of them).
 `tools/test_carousel.py` renders `tools/testdata` and synthetic edge cases built from it (the
@@ -486,6 +487,54 @@ post, without a flag. That includes every `createRecord` failure, a 400 too, sin
 key may answer that way: the post is failed with its heads and "outcome unknown", the next run's
 `getRecord` finds the record or tries the carousel again. Worst case 9 calls of 30 s
 (with the single image after a refused upload), inside the step's 5 minutes.
+
+Instagram carousel (feed post only; the story is unchanged). After `check_jpeg(ig.jpg)`, the
+`recentMedia` backstop (once) and the `pending` check (both as above, so also with the switch off
+and on a `post_current` dispatch), inside one `Deadline(IG_CAROUSEL_BUDGET)` of 240 s
+(`carousel_container`): per file the byte-for-byte URL check of `carousel/ig-N.jpg` at the data
+commit, four children `{image_url, is_carousel_item: true, alt_text}`, each polled until
+`FINISHED`, the parent `{media_type: CAROUSEL, children: [ids], caption}` and its poll; then the
+write-ahead (pushed, `pending` = the parent), `media_publish` of the parent only and the
+best-effort permalink. A call's timeout never runs past the budget, and only a spent budget
+before a call or pause is the `deadline`; an error a call raises keeps its class, also past the
+budget, except a failed URL check: once the budget is spent it is the `deadline` (a timeout cut short
+by the budget says nothing about the file), so it never leads to the single image. What happens on a failure:
+
+| Failure | `fallback` | Then |
+|---|---|---|
+| `recentMedia`, `pendingStatus`, the state push | no | failed post |
+| `blocked` or `token`, up to `media_publish` | no | failed post with its own warning, no further call |
+| a carousel file (local hash and type, or its URL check within the budget) | no | single image in the same run |
+| a `refused` child or parent container | yes, saved first | single image in the same run, no second `recentMedia` |
+| any `unknown` before the write-ahead (5xx, temporary 400, container `ERROR`, deadline, also a budget spent during the URL checks) | no | failed; the carousel again next run |
+| a `refused` `media_publish` | yes, `pending` dropped | failed; the single image next run |
+| any other `media_publish` failure | no, `pending` kept | failed; the next run settles the container first |
+| the permalink | – | posted, as for the single image |
+
+Consequence of that rule (an owner decision, kept on purpose): an `unknown` carousel failure
+withholds the single image too. While it repeats, say a child container that keeps answering
+`ERROR` or processing slower than the budget every run, the week gets no Instagram post at all,
+until the 72 hours are over or the owner removes `instagram` from `SOCIAL_CAROUSEL` (the next run,
+or a `post_current` dispatch, then posts the single image). The same holds for Bluesky's
+`unknown` failures. Watch the "Instagram post failed" warnings while the switch is on.
+
+Worst case 30 + 30 + 240 s, a single image after a refusal (450 s) and the state push (60 s), so
+the feed step has 15 minutes; the story keeps 10. Slow processing at Meta or a failed data push
+is a failed run, not a single image. Unverified, checked at rollout: that the media edge lists a
+carousel with its caption (`GET /v27.0/<id>/media?fields=id,caption,media_type&limit=3`; if it
+does not, the caption backstop misses it and only `pending` and the heads protect the week), and
+that a published container keeps answering `PUBLISHED`. A `media_publish` that completes at Meta
+late is covered: a stored `pending` that answers `FINISHED` holds the post until `PUBLISHED` or
+`EXPIRED`. Rollout (the owner decides): merge with the variable
+unset, then `gh variable set SOCIAL_CAROUSEL --body bluesky` before AGES publishes and watch that
+run and the post; a week later `--body bluesky,instagram` and check the media edge as above (if
+the carousel is not listed with its caption: back to `bluesky`). Also by hand, right after the
+first carousel post and again a day later: read the published parent's `GET
+/v27.0/<parent id>?fields=status_code` (the id is `pending` in that run's "chore: record Instagram
+attempt" commit on `data`); both must answer `PUBLISHED`. An `EXPIRED` there would
+let the `pending` check take a landed carousel for unpublished and post the week again when the
+caption backstop misses it: back to `bluesky` until that is understood. Rollback: `gh variable delete
+SOCIAL_CAROUSEL`, or revert the carousel commits; the record key and the pushed write-ahead stay.
 
 X posting job (outside this repository, private). It reads `social.json` and every image at the
 commit that last changed `social.json`, never the branch URL (cached per file, so revisions could

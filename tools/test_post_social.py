@@ -21,6 +21,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 import unittest
 import urllib.error
@@ -191,12 +192,15 @@ class FakeGraph:
 
     def __init__(self, xrpc=None, fail_at=None, crash_at=None, kill_at=None, error='OAuthException-2',
                  statuses=('FINISHED',), existing_caption=None, served=TINY_JPEG, existing_story=None,
-                 served_story=TINY_STORY, lose_at=None, pending_status='FINISHED'):
+                 served_story=TINY_STORY, lose_at=None, pending_status='FINISHED', files=None, script=None):
         self.xrpc = xrpc or FakeXrpc()
         self.fail_at, self.crash_at, self.kill_at, self.error = fail_at, crash_at, kill_at, error
         self.lose_at = lose_at  # the step succeeds, but its answer is lost (a timeout)
         self.statuses, self.existing_caption = list(statuses), existing_caption
         self.pending_status = pending_status  # the answer about the container of an earlier attempt
+        self.files = files or {}  # carousel files served at the data commit, by path
+        self.script = script or {}  # (step, n-th call of it from 1): the exception it raises
+        self.timeouts = []
         self.existing_story = existing_story  # timestamp of a story already on the account
         self.story_id = 's-old'
         # One answer per image URL try; the last one repeats
@@ -207,10 +211,14 @@ class FakeGraph:
     def sleep(self, seconds):
         self.sleeps.append(seconds)
 
-    def __call__(self, step, method, url, *, body=None, data=None, content_type=None, token=None, raw=False):
+    def __call__(self, step, method, url, *, body=None, data=None, content_type=None, token=None, raw=False,
+                 timeout=None):
         if step not in self.STEPS:
             return self.xrpc(step, method, url, body=body, data=data, content_type=content_type, token=token)
         self.calls.append(step)
+        self.timeouts.append(timeout)
+        if (step, self.calls.count(step)) in self.script:
+            raise self.script[step, self.calls.count(step)]
         assert IG_TOKEN not in url  # the token travels in the Authorization header only
         if step == self.kill_at:
             raise KeyboardInterrupt  # stands in for the runner killing the step
@@ -226,11 +234,16 @@ class FakeGraph:
             assert method == 'GET' and token is None and raw
             if url == ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=DATA_REV, file='ig_story.jpg'):
                 return {'status': 200, 'content_type': 'image/jpeg', 'body': self.served_story}
+            prefix = ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=DATA_REV, file='')
+            if url[len(prefix):] in self.files:
+                return {'status': 200, 'content_type': 'image/jpeg', 'body': self.files[url[len(prefix):]]}
             assert url == ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=DATA_REV, file='ig.jpg'), url
             body = self.served.pop(0) if len(self.served) > 1 else self.served[0]
             return {'status': 200, 'content_type': 'image/jpeg', 'body': body}
-        assert token == IG_TOKEN and (method, url) == (self.PATHS[step][0],
-                                                       'https://graph.facebook.com/v27.0' + self.PATHS[step][1]), url
+        path = self.PATHS[step][1]
+        if step == 'containerStatus' and re.fullmatch(r'.*/k\d\?fields=status_code', url):
+            path = url[url.rindex('/'):]  # a carousel child
+        assert token == IG_TOKEN and (method, url) == (self.PATHS[step][0], 'https://graph.facebook.com/v27.0' + path), url
         if step == 'recentMedia':
             if hasattr(self, 'media_answer'):
                 return self.media_answer
@@ -241,9 +254,17 @@ class FakeGraph:
                     'permalink': 'https://www.instagram.com/stories/old/'}]
             return {'data': old if self.existing_story else []}
         if step == 'createContainer':
+            self.containers.append(body)
+            if body.get('is_carousel_item'):
+                # A carousel child; the parent then gets c1 like a single image
+                assert set(body) == {'image_url', 'is_carousel_item', 'alt_text'}, body
+                return {'id': f"k{sum(bool(c.get('is_carousel_item')) for c in self.containers)}"}
+            if body.get('media_type') == 'CAROUSEL':
+                assert set(body) == {'media_type', 'caption', 'children'}, body
+                assert body['children'] == ['k1', 'k2', 'k3', 'k4'], body
+                return {'id': 'c1'}
             # A feed post, or a story: image and media type only
             assert set(body) == {'image_url', 'caption', 'alt_text'} or set(body) == {'image_url', 'media_type'}, body
-            self.containers.append(body)
             return {'id': 'c1'}
         if step == 'containerStatus':
             return {'status_code': self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]}
@@ -1149,7 +1170,7 @@ class FlowBase(unittest.TestCase):
                 mock.patch.dict('os.environ', {'GITHUB_STEP_SUMMARY': str(summary)}, clear=True):
             code = ps.run(self.dir, dry_run=dry_run, post_current=post_current, env=env, now=now,
                           call=fake, data_rev=DATA_REV, sleep=getattr(fake, 'sleep', lambda s: None),
-                          platforms=platforms, push=push)
+                          platforms=platforms, push=push, clock=getattr(fake, 'clock', time.monotonic))
         self.assertEqual(code, 0)
         return out.getvalue() + summary.read_text(encoding='utf-8')
 
@@ -1659,6 +1680,12 @@ class BlueskyCarousel(FlowBase):
         self.set_posted({'id': POST_ID, 'status': 'failed'})
         self.step(FakeXrpc(script={('uploadBlob', 1): self.refused('uploadBlob'),
                                    ('uploadBlob', 2): RuntimeError('boom')}))
+        self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'failed', 'fallback': True})
+        # Saved at once: a step killed at the next call keeps it
+        self.set_posted({'id': POST_ID, 'status': 'failed'})
+        with self.assertRaises(KeyboardInterrupt):
+            self.step(FakeXrpc(script={('uploadBlob', 1): self.refused('uploadBlob'),
+                                       ('uploadBlob', 2): KeyboardInterrupt()}))
         self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'failed', 'fallback': True})
         fake = FakeXrpc()
         self.step(fake)
@@ -2430,6 +2457,264 @@ class PushState(unittest.TestCase):
             self.assertIsNone(run.call_args.kwargs['push'])
             ps.main(['--data-dir', 'd', '--push-state', '--dry-run'])
             self.assertIsNone(run.call_args.kwargs['push'])
+
+
+class Slow:
+    """A FakeGraph whose calls each take `cost` seconds of a fake clock; pauses advance it too."""
+
+    def __init__(self, fake, cost):
+        self.fake, self.cost, self.now = fake, cost, 0.0
+        self.xrpc, self.calls = fake.xrpc, fake.calls
+
+    def clock(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+    def __call__(self, *a, **kw):
+        self.now += self.cost
+        return self.fake(*a, **kw)
+
+
+class InstagramCarousel(FlowBase):
+    """The feed post with SOCIAL_CAROUSEL=instagram and a listed ig set; each test retries a failed week."""
+
+    ENV_ON = {**ENV_IG, 'SOCIAL_CAROUSEL': 'instagram'}
+    BUILD = ['imageUrl'] * 4 + ['createContainer'] * 4 + ['containerStatus'] * 4 + ['createContainer', 'containerStatus']
+    CAROUSEL = ['recentMedia'] + BUILD + ['mediaPublish', 'permalink']
+    TOO_LARGE = ps.PostError('createContainer', 400, 'OAuthException-36000-2207004', '', 36000, 2207004)
+
+    def setUp(self):
+        super().setUp()
+        self.listed = self.list_set('images_instagram')
+        self.run_step(env={})
+        self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+
+    def fake(self, **kw):
+        return FakeGraph(files={f['path']: (self.dir / f['path']).read_bytes() for f in self.listed}, **kw)
+
+    def step(self, fake, env=ENV_ON, **kw):
+        return self.run_step(env=env, fake=fake, platforms=('instagram',), **kw)
+
+    def state(self):
+        return self.social()['posted']['instagram']
+
+    def test_carousel(self):
+        pushed = []
+        fake = self.fake()
+        out = self.step(fake, push=lambda: pushed.append((list(fake.calls), self.state())))
+        self.assertEqual(fake.calls, self.CAROUSEL)
+        children, parent = fake.containers[:4], fake.containers[4]
+        self.assertEqual([c['image_url'] for c in children],
+                         [ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=DATA_REV, file=f['path']) for f in self.listed])
+        self.assertEqual([c['alt_text'] for c in children], [f['alt'] for f in self.listed])
+        self.assertEqual(parent, {'media_type': 'CAROUSEL', 'children': ['k1', 'k2', 'k3', 'k4'],
+                                  'caption': self.social()['text']['instagram']})
+        # The write-ahead names the parent and reaches the branch before media_publish
+        self.assertEqual(pushed, [(self.CAROUSEL[:-2], IG_ATTEMPTED)])
+        self.assertEqual(self.state(), {**IG_POSTED, 'variant': 'carousel'})
+        self.assertTrue(all(0 < t <= ps.TIMEOUT for t in fake.timeouts[1:15]))
+        self.assertIn('Instagram: posted https://www.instagram.com/p/new/', out)
+        self.assertNotIn('::warning', out)
+
+    def test_single_image_without_switch_set_or_matching_files(self):
+        def corrupt():
+            (self.dir / self.listed[2]['path']).write_bytes(TINY_JPEG + b'other')
+
+        cases = {'switch off': (ENV_IG, None), 'switch names bluesky': ({**ENV_IG, 'SOCIAL_CAROUSEL': 'bluesky'}, None),
+                 'no set listed': (self.ENV_ON, lambda: self.carousel.clear()),
+                 'missing file': (self.ENV_ON, lambda: (self.dir / self.listed[3]['path']).unlink()),
+                 'hash differs': (self.ENV_ON, corrupt),
+                 'flagged': (self.ENV_ON, lambda: self.set_posted({'id': POST_ID, 'status': 'failed', 'fallback': True},
+                                                                   'instagram'))}
+        for name, (env, change) in cases.items():
+            with self.subTest(name):
+                self.listed = self.list_set('images_instagram')
+                self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+                if change:
+                    change()
+                fake = self.fake() if name != 'missing file' else FakeGraph()
+                self.step(fake, env=env)
+                self.assertEqual(fake.calls, IG_FLOW)
+                self.assertEqual(self.state(), IG_POSTED)
+
+    def test_url_check_failure_posts_the_single_image_at_once(self):
+        fake = self.fake()
+        fake.files[self.listed[1]['path']] = TINY_JPEG + b'last week'
+        out = self.step(fake)
+        self.assertEqual(fake.calls, ['recentMedia'] + ['imageUrl'] * (1 + ps.IG_IMAGE_TRIES[0]) + IG_FLOW[1:])
+        self.assertIn('Instagram: carousel image URL check failed (imageUrl: HTTP 200 content differs from '
+                      'carousel/ig-2.jpg), single image', out)
+        self.assertEqual(self.state(), IG_POSTED)
+        # No flag: when the single image then fails too, the next run tries the carousel again
+        self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+        fake = self.fake(script={('createContainer', 1): ps.PostError('createContainer', 503, 'x')})
+        fake.files[self.listed[1]['path']] = TINY_JPEG + b'last week'
+        self.step(fake)
+        self.assertEqual(self.state(), {'id': POST_ID, 'status': 'failed'})
+        fake = self.fake()
+        self.step(fake)
+        self.assertEqual(fake.calls, self.CAROUSEL)
+
+    def test_refused_container_posts_the_single_image_at_once(self):
+        for n, error in ((2, self.TOO_LARGE),
+                         (5, ps.PostError('createContainer', 400, 'x', '', 36003, 2207009))):
+            with self.subTest(n=n):
+                self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+                fake = self.fake(script={('createContainer', n): error})
+                out = self.step(fake)
+                build = self.BUILD[:4 + n] if n < 5 else self.BUILD[:-1]
+                self.assertEqual(fake.calls, ['recentMedia'] + build + IG_FLOW[1:])
+                self.assertIn(f'Instagram: carousel refused ({error}), single image', out)
+                self.assertEqual(self.state(), IG_POSTED)
+        # The flag is saved before the single image is tried: a crash there keeps it
+        self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+        fake = self.fake(script={('createContainer', 1): self.TOO_LARGE, ('createContainer', 2): RuntimeError('boom')})
+        self.step(fake)
+        self.assertEqual(self.state(), {'id': POST_ID, 'status': 'failed', 'fallback': True})
+        # Saved at once: a step killed right after the refusal (the single image's URL check) keeps it
+        self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+        fake = self.fake(script={('createContainer', 1): self.TOO_LARGE, ('imageUrl', 5): KeyboardInterrupt()})
+        with self.assertRaises(KeyboardInterrupt):
+            self.step(fake)
+        self.assertEqual(self.state(), {'id': POST_ID, 'status': 'failed', 'fallback': True})
+        fake = self.fake()
+        self.step(fake)
+        self.assertEqual(fake.calls, IG_FLOW)
+
+    def test_unknown_failure_tries_the_carousel_again(self):
+        def graph(code, subcode=None, status=400, transient=False):
+            return ps.PostError('createContainer', status, 'x', '', code, subcode, transient)
+        cases = {'5xx': {('createContainer', 3): graph(None, status=500)},
+                 'temporary -1/2207001': {('createContainer', 1): graph(-1, 2207001)},
+                 'temporary 9007/2207027': {('createContainer', 5): graph(9007, 2207027)},
+                 'listed but transient': {('createContainer', 1): graph(36000, 2207004, transient=True)},
+                 'string code': {('createContainer', 1): graph(None)},
+                 'no answer': {('containerStatus', 2): ps.PostError('containerStatus', '-', 'TimeoutError')}}
+        for name, script in cases.items():
+            with self.subTest(name):
+                self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+                fake = self.fake(script=script)
+                out = self.step(fake)
+                self.assertNotIn('mediaPublish', fake.calls)
+                self.assertNotIn('single image', out)
+                self.assertIn('::warning title=Instagram post failed::', out)
+                self.assertEqual(self.state(), {'id': POST_ID, 'status': 'failed'})
+                fake = self.fake()
+                self.step(fake)
+                self.assertEqual(fake.calls, self.CAROUSEL)
+        # A container that errors is not known to be a refusal either
+        self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+        fake = self.fake(statuses=('FINISHED', 'ERROR'))
+        self.step(fake)
+        self.assertEqual(fake.calls[-1], 'containerStatus')
+        self.assertEqual(self.state(), {'id': POST_ID, 'status': 'failed'})
+
+    def test_token_and_app_block_stop_at_once(self):
+        for error, title in (('OAuthException-200-5258005', ps.IG_BLOCKED_TITLE),
+                             ('OAuthException-190-460', 'Instagram token invalid or expired or revoked')):
+            for step in ('createContainer', 'containerStatus', 'mediaPublish'):
+                with self.subTest(error=error, step=step):
+                    self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+                    fake = self.fake(fail_at=step, error=error)
+                    out = self.step(fake)
+                    self.assertEqual(fake.calls[-1], step)
+                    self.assertEqual(fake.calls.count(step), 1)
+                    self.assertIn(f'::warning title={title}', out)
+                    self.assertNotIn('fallback', self.state())
+
+    def test_refused_publish_posts_the_single_image_next_run(self):
+        fake = self.fake(script={('mediaPublish', 1): ps.PostError('mediaPublish', 400, 'x', '', 36003, 2207009)})
+        out = self.step(fake)
+        self.assertEqual(fake.calls, self.CAROUSEL[:-1])
+        self.assertNotIn('outcome unknown', out)
+        self.assertEqual(self.state(), {**ATTEMPTED, 'fallback': True})
+        fake = self.fake()
+        self.step(fake)
+        self.assertEqual(fake.calls, IG_FLOW)
+        self.assertEqual(self.state(), IG_POSTED)
+
+    def test_unknown_publish_keeps_pending(self):
+        fake = self.fake(lose_at='mediaPublish')
+        out = self.step(fake)
+        self.assertIn('outcome unknown', out)
+        self.assertEqual(self.state(), IG_ATTEMPTED)
+        # The media edge may not list a carousel, and the Wochensatz may have been revised:
+        # the container settles it, with the switch on or off
+        for env in (self.ENV_ON, ENV_IG):
+            with self.subTest(env=env), mock.patch.object(ps, 'week_summary', return_value=REVISED):
+                self.set_posted(IG_ATTEMPTED, 'instagram')
+                fake = self.fake(pending_status='PUBLISHED')
+                self.step(fake, env=env, post_current=True)
+                self.assertEqual(fake.calls, ['recentMedia', 'pendingStatus'])
+                self.assertEqual(self.state()['status'], 'posted')
+        # Never published: the carousel goes on
+        self.set_posted(IG_ATTEMPTED, 'instagram')
+        fake = self.fake(pending_status='EXPIRED')
+        self.step(fake)
+        self.assertEqual(fake.calls, ['recentMedia', 'pendingStatus'] + self.CAROUSEL[1:])
+
+    def test_deadline(self):
+        # Slow processing: the budget runs out while polling; unknown, no flag
+        fake = Slow(self.fake(statuses=('IN_PROGRESS',)), 1)
+        out = self.step(fake)
+        self.assertIn('::warning title=Instagram post failed::containerStatus: HTTP - deadline', out)
+        self.assertLessEqual(fake.now, ps.IG_CAROUSEL_BUDGET + ps.TIMEOUT)
+        self.assertNotIn('mediaPublish', fake.calls)
+        self.assertEqual(self.state(), {'id': POST_ID, 'status': 'failed'})
+        # An error that ends past the budget keeps its class: 190, 5258005 and a 5xx stay
+        # what they are (no fallback), a listed refusal stays a refusal
+        for error, want in ((ps.PostError('createContainer', 400, 'OAuthException-190', '', 190), 'token invalid'),
+                            (ps.PostError('createContainer', 400, 'OAuthException-200-5258005', '', 200, 5258005),
+                             ps.IG_BLOCKED_TITLE),
+                            (ps.PostError('createContainer', 503, 'x'), 'Instagram post failed::createContainer: HTTP 503'),
+                            (self.TOO_LARGE, 'Instagram: carousel refused')):
+            with self.subTest(error=str(error)):
+                self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+                fake = Slow(self.fake(script={('createContainer', 1): error}), 50)
+                out = self.step(fake)
+                self.assertGreater(fake.now, ps.IG_CAROUSEL_BUDGET)
+                self.assertIn(want, out)
+                self.assertNotIn('deadline', out)
+                # The refusal: the single image in the same run; the others: failed, no flag
+                self.assertEqual(self.state(), IG_POSTED if error is self.TOO_LARGE
+                                 else {'id': POST_ID, 'status': 'failed'})
+
+    def test_budget_spent_in_url_checks(self):
+        # Each call takes 110 s: the budget (from 110 s to 350 s) ends in the URL checks. Each
+        # call's timeout is what is left of it, at most TIMEOUT; a spent budget is a failed run
+        # (the carousel next time), never the single image, and sets no flag
+        fake = Slow(self.fake(), 110)
+        out = self.step(fake)
+        self.assertEqual(fake.calls, ['recentMedia'] + ['imageUrl'] * 3)
+        self.assertEqual(fake.fake.timeouts[1:], [ps.TIMEOUT, ps.TIMEOUT, 20])
+        self.assertIn('::warning title=Instagram post failed::imageUrl: HTTP - deadline', out)
+        self.assertNotIn('single image', out)
+        self.assertEqual(self.state(), {'id': POST_ID, 'status': 'failed'})
+
+    def test_url_check_failing_at_the_budget_is_the_deadline(self):
+        # Each call takes 70 s: the third try's timeout ends past the budget (310 s). That is the
+        # deadline, not a file failing its check, so no single image; the same failure within the
+        # budget is the file's, and the single image goes out
+        timeout = ps.PostError('imageUrl', '-', 'TimeoutError')
+        fake = Slow(self.fake(script={('imageUrl', n): timeout for n in (1, 2, 3)}), 70)
+        out = self.step(fake)
+        self.assertEqual(fake.calls, ['recentMedia'] + ['imageUrl'] * 3)
+        self.assertGreater(fake.now, 70 + ps.IG_CAROUSEL_BUDGET)
+        self.assertIn('::warning title=Instagram post failed::imageUrl: HTTP - deadline', out)
+        self.assertNotIn('single image', out)
+        self.assertEqual(self.state(), {'id': POST_ID, 'status': 'failed'})
+        fake = Slow(self.fake(script={('imageUrl', n): timeout for n in (1, 2, 3)}), 1)
+        out = self.step(fake)
+        self.assertIn('carousel image URL check failed (imageUrl: HTTP - TimeoutError), single image', out)
+        self.assertEqual(self.state(), IG_POSTED)
+
+    def test_dry_run_names_the_variant(self):
+        fake = self.fake()
+        out = self.step(fake, dry_run=True)
+        self.assertIn('Instagram variant: carousel', out)
+        self.assertEqual(fake.calls, [])
 
 
 class InstagramStoryFlow(FlowBase):

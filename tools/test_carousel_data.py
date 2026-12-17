@@ -29,7 +29,8 @@ import build_carousel as bc
 import build_feed as bf
 import post_social as ps
 from test_post_social import (DATA_REV, ENV, ENV_IG, IG_ID, IG_TOKEN, NBSP, REAL_WEEKS, SARI_WORST, SENT_WORST,
-                              TESTDATA, TODAY, WORST, FakeXrpc, FlowBase, fixture_dir, graph_error, tiny_png)
+                              TESTDATA, TODAY, WORST, FakeGraph, FakeXrpc, FlowBase, fixture_dir, graph_error,
+                              tiny_png)
 
 
 def tiny_jpeg(width=1080, height=1350, salt=b''):
@@ -518,6 +519,16 @@ class CarouselFlow(FlowBase):
                 self.assertTrue(all(i['aspectRatio'] == {'width': 1200, 'height': 1200} for i in images))
                 self.assertEqual(posted['variant'], 'carousel')
 
+    def test_instagram_posts_the_real_set_when_switched_on(self):
+        self.run_step(env={})
+        self.set_posted({'id': 'tag:virenradar.at,2026:post/Abwasser-2026-W49', 'status': 'posted'}, 'instagram')
+        listed = self.social()['images_instagram']
+        fake = FakeGraph(files={f['path']: (self.dir / f['path']).read_bytes() for f in listed})
+        self.run_step(env={**ENV_IG, 'SOCIAL_CAROUSEL': 'bluesky,instagram'}, fake=fake, platforms=('instagram',))
+        self.assertEqual(fake.calls.count('createContainer'), 5)
+        self.assertEqual([c['alt_text'] for c in fake.containers[:4]], [f['alt'] for f in listed])
+        self.assertEqual(self.social()['posted']['instagram']['variant'], 'carousel')
+
     def test_broken_set_leaves_the_rest(self):
         (self.dir / 'carousel' / bc.MANIFEST).write_text('{', encoding='utf-8')
         self.run_step(env={})
@@ -582,9 +593,10 @@ class WorkflowSteps(unittest.TestCase):
     def test_instagram_steps_pin_the_data_commit(self):
         """Meta fetches the images at the data commit pushed above, which carries the carousel too."""
         steps = self.steps()
-        for name in ('Post new data state (Instagram)', 'Post new data state (Instagram story)'):
+        # The feed post: the carousel's budget and a single image after it; the story as before
+        for name, minutes in (('Post new data state (Instagram)', 15), ('Post new data state (Instagram story)', 10)):
             self.assertIn('--data-rev "${{ steps.push.outputs.sha }}"', steps[name], name)
-            self.assertIn('timeout-minutes: 10', steps[name], name)
+            self.assertIn(f'\n        timeout-minutes: {minutes}\n', steps[name], name)
 
     def test_state_push_on_the_feed_step_only(self):
         """The feed post pushes its write-ahead itself (GITHUB_TOKEN, --push-state); no other step does."""
@@ -603,7 +615,7 @@ class WorkflowSteps(unittest.TestCase):
     def test_carousel_switch(self):
         """SOCIAL_CAROUSEL reaches the post steps that can post a carousel, as a repository variable."""
         steps = self.steps()
-        for name in ('Post new data state (Bluesky)',):
+        for name in ('Post new data state (Bluesky)', 'Post new data state (Instagram)'):
             self.assertIn('\n          SOCIAL_CAROUSEL: ${{ vars.SOCIAL_CAROUSEL }}\n', steps[name], name)
         self.assertNotIn('SOCIAL_CAROUSEL', steps['Post new data state (Instagram story)'])
 

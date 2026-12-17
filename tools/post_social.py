@@ -127,7 +127,7 @@ IG_STORY_FILE = 'ig_story.jpg'
 IG_IMAGES = {'instagram': IG_FILE, 'instagram_story': IG_STORY_FILE}  # image per Instagram platform
 CAROUSEL_KEYS = {'xb': 'images', 'ig': 'images_instagram'}  # social.json key per carousel set
 CAROUSEL_SWITCH = 'SOCIAL_CAROUSEL'     # env: comma list of the platforms that post their carousel set
-CAROUSEL_SETS = {'bluesky': 'images'}   # social.json key of the set a platform posts
+CAROUSEL_SETS = {'bluesky': 'images', 'instagram': 'images_instagram'}  # social.json key of the set a platform posts
 IG_GRAPH = 'https://graph.facebook.com/v27.0'
 IG_USER_ID_RE = re.compile(r'[0-9]{5,25}')  # goes into URL paths: ASCII digits only
 IG_CAPTION_LIMIT = 2200                 # characters
@@ -139,6 +139,10 @@ IG_CREDITS = ('Quellen: AGES (Abwasser), MedUni Wien (Sentinel), '
 IG_POLL = (6, 10)                       # container status: tries, seconds apart
 IG_IMAGE_TRIES = (3, 20)                # image URL check: tries, seconds apart
 IG_CAROUSEL_BUDGET = 240                # seconds for the carousel's URL checks, containers and polls
+# What the Graph API takes for a carousel, from the probe (run 50177707362, 2026-12-17): "Probe result:
+# IG_CHILD_ALT = True, IG_CHILDREN = 'array'; child status checks [1, 1, 1, 1], parent 2; nothing published"
+IG_CHILD_ALT = True                     # alt_text on each child container
+IG_CHILDREN = 'array'                   # the parent's `children` as a JSON array ('comma': a comma string)
 CONTAINER_ID_RE = re.compile(r'\w{1,64}', re.ASCII)  # a stored container id goes into a URL path
 STATE_PUSH_TIMEOUT = 60                 # seconds for committing and pushing the write-ahead state
 PROBE_CAPTION = 'virenradar.at: Test eines Karussells, wird nicht veröffentlicht.'
@@ -740,14 +744,23 @@ def check_jpeg(jpeg):
 
 
 def post_instagram(token, ig_id, caption, alt, jpeg, image_url, call=request, sleep=time.sleep, heads=(),
-                   attempt=lambda container: None, pending=None, expired=lambda: None):
+                   attempt=lambda container: None, pending=None, carousel=None, file_url=None, flag=lambda: None,
+                   clock=time.monotonic, expired=lambda: None):
     """Publish ig.jpg (fetched by Meta from image_url) with caption and alt text
     on the Instagram professional account ig_id; returns {'media_id', 'uri'}
     where uri is the permalink, '' if unknown. The token goes in the
     Authorization header, never into a URL. `heads` as for post_bluesky;
     `attempt(container)` records the container about to be published;
     `pending` is the container an earlier attempt recorded (pending_published);
-    `expired()` drops it from the state once it is known never to have published."""
+    `expired()` drops it from the state once it is known never to have published.
+
+    With `carousel` ([(bytes, listing)], carousel_files; Meta fetches each
+    from file_url(path)) it publishes the four slides as one carousel instead,
+    and the result carries `variant: carousel`. Before the write-ahead, a file
+    that fails its URL check means the single image in the same run, and a
+    refused container (error_class) calls `flag` (saved) and does the same; a
+    refused media_publish calls it and fails, so the next run posts the single
+    image. Anything else fails the run, and the next one tries the carousel again."""
     check_jpeg(jpeg)
     # Backstop for a post whose answer or state push got lost: the same caption,
     # or the same Wochensatz, among the newest media counts as posted. As on Bluesky
@@ -764,6 +777,24 @@ def post_instagram(token, ig_id, caption, alt, jpeg, image_url, call=request, sl
         if pending_published(token, pending, call):
             return {'container': pending, 'uri': '', 'existing': True}
         expired()  # settled: a later failure must not leave it to be checked again
+    if carousel:
+        try:
+            parent = carousel_container(token, ig_id, caption, carousel, file_url, call, sleep, clock)
+        except PostError as e:
+            if e.step == 'imageUrl' and e.error != 'deadline':
+                print(f'Instagram: carousel image URL check failed ({e}), single image')
+            elif error_class(e) == 'refused':
+                flag()
+                print(f'Instagram: carousel refused ({e}), single image')
+            else:
+                raise
+        else:
+            try:
+                return {**publish(token, ig_id, parent, call, attempt), 'variant': 'carousel'}
+            except PostError as e:
+                if error_class(e) == 'refused':
+                    flag()
+                raise
     check_image_url(image_url, jpeg, IG_FILE, call, sleep)
     return publish_container(token, ig_id, {'image_url': image_url, 'caption': caption, 'alt_text': alt},
                              call, sleep, attempt)
@@ -817,10 +848,57 @@ def post_instagram_story(token, ig_id, jpeg, image_url, since, call=request, sle
     return publish_container(token, ig_id, {'image_url': image_url, 'media_type': 'STORIES'}, call, sleep)
 
 
+def carousel_container(token, ig_id, caption, files, file_url, call=request, sleep=time.sleep, clock=time.monotonic):
+    """The carousel's parent container, processed and ready to publish: per
+    file the byte-for-byte URL check at the data commit, four child containers
+    (alt_text per IG_CHILD_ALT), each polled until FINISHED, then the parent
+    (`children` per IG_CHILDREN) with the caption, polled too. All within one
+    IG_CAROUSEL_BUDGET: a call's timeout never runs past it, and a spent budget
+    raises PostError(step, '-', 'deadline') before the next call or pause; an
+    error a call raises keeps its class (error_class), also past the budget,
+    except a failed URL check, which is the deadline once the budget is spent."""
+    deadline = Deadline(IG_CAROUSEL_BUDGET, clock)
+
+    def timed(step, method, url, **kw):
+        return call(step, method, url, timeout=min(TIMEOUT, deadline.left(step)), **kw)
+
+    def pause(step, seconds):
+        sleep(min(seconds, deadline.left(step)))
+
+    def create(body):
+        return published_id('createContainer', timed('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media',
+                                                      token=token, body=body), 'id')
+
+    def poll(container):
+        while True:
+            status = container_status(token, container, 'containerStatus', timed)
+            if status == 'FINISHED':
+                return
+            if status in ('ERROR', 'EXPIRED'):
+                raise PostError('containerStatus', '-', status)
+            pause('containerStatus', IG_POLL[1])
+
+    for blob, f in files:
+        try:
+            check_image_url(file_url(f['path']), blob, f['path'], timed, lambda s: pause('imageUrl', s))
+        except PostError:
+            # A URL check failing at or after the budget's end (a timeout cut short by it) is the
+            # deadline, never the file's fault: no single-image fallback
+            deadline.left('imageUrl')
+            raise
+    children = [create({'image_url': file_url(f['path']), 'is_carousel_item': True,
+                        **({'alt_text': f['alt']} if IG_CHILD_ALT else {})}) for _, f in files]
+    for child in children:
+        poll(child)
+    parent = create({'media_type': 'CAROUSEL', 'caption': caption,
+                     'children': children if IG_CHILDREN == 'array' else ','.join(children)})
+    poll(parent)
+    return parent
+
+
 def publish_container(token, ig_id, body, call=request, sleep=time.sleep, attempt=lambda container: None):
-    """Create a media container from body, wait until Meta has processed it,
-    publish it (`attempt(container)` right before) and look up its permalink;
-    returns {'media_id', 'uri'}."""
+    """Create a media container from body, wait until Meta has processed it and
+    publish it (publish); returns {'media_id', 'uri'}."""
     container = call('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media', token=token, body=body)['id']
     tries, pause = IG_POLL
     for i in range(tries):
@@ -834,6 +912,12 @@ def publish_container(token, ig_id, body, call=request, sleep=time.sleep, attemp
             sleep(pause)
     else:
         raise PostError('containerStatus', '-', f'not finished after {tries} checks')
+    return publish(token, ig_id, container, call, attempt)
+
+
+def publish(token, ig_id, container, call=request, attempt=lambda container: None):
+    """Publish a processed container (`attempt(container)` right before) and look
+    up its permalink; returns {'media_id', 'uri'}."""
     attempt(container)
     media_id = published_id('mediaPublish', call('mediaPublish', 'POST', f'{IG_GRAPH}/{ig_id}/media_publish',
                                                   token=token, body={'creation_id': container}), 'id')
@@ -1311,7 +1395,7 @@ def write_if_changed(path, text):
 
 
 def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=request,
-        data_rev=None, sleep=time.sleep, platforms=tuple(PLATFORMS), push=None):
+        data_rev=None, sleep=time.sleep, platforms=tuple(PLATFORMS), push=None, clock=time.monotonic):
     """The whole step for the given platforms; returns 0 unless the script itself
     is broken. Every run writes the shared texts; of `posted` it changes only
     the entries of its own platforms. `push` (push_state with --push-state)
@@ -1389,9 +1473,11 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
     if set(IG_IMAGES) & set(platforms) and ig_token and not IG_USER_ID_RE.fullmatch(ig_id):
         print('::warning title=Instagram not configured::INSTAGRAM_USER_ID missing or not a numeric account id')
         ig_token = ''
-    image_urls = {platform: IG_IMAGE_URL.format(repo=env.get('GITHUB_REPOSITORY') or DEFAULT_REPO,
-                                                rev=data_rev or 'data', file=name)
-                  for platform, name in IG_IMAGES.items()}
+    def ig_url(path):
+        """The URL Meta fetches a data file from: pinned to the data commit."""
+        return IG_IMAGE_URL.format(repo=env.get('GITHUB_REPOSITORY') or DEFAULT_REPO, rev=data_rev or 'data', file=path)
+
+    image_urls = {platform: ig_url(name) for platform, name in IG_IMAGES.items()}
     configured = {'bluesky': bool(bsky_handle and password), 'instagram': bool(ig_token),
                   'instagram_story': bool(ig_token)}
     decisions = {}
@@ -1410,7 +1496,7 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
         key = CAROUSEL_SETS[platform]
         if platform not in switch or key not in social or carried(posted.get(platform), target['id']).get('fallback'):
             return None
-        return carousel_files(data_dir, social[key], {'bluesky': check_png}[platform])
+        return carousel_files(data_dir, social[key], {'bluesky': check_png, 'instagram': check_jpeg}[platform])
 
     if dry_run:
         social['posted'] = posted
@@ -1470,7 +1556,8 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
             kept = carried(posted.get('instagram'), target['id'])
             return post_instagram(ig_token, ig_id, text['instagram'], composed['alt'], jpegs['instagram'],
                                   image_urls['instagram'], call, sleep, kept.get('heads', []),
-                                  attempt('instagram', push), kept.get('pending'), expired)
+                                  attempt('instagram', push), kept.get('pending'), carousel('instagram'), ig_url,
+                                  flag('instagram'), clock, expired)
 
         def expired():
             posted['instagram'] = failed_state(posted.get('instagram'), target['id'], pending=None)
