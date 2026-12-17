@@ -83,6 +83,7 @@ PNG_MAGIC = b'\x89PNG\r\n\x1a\n'
 MAX_AGE = dt.timedelta(hours=72)
 TIMEOUT = 30
 PDS = 'https://bsky.social'
+TID_CHARS = '234567abcdefghijklmnopqrstuvwxyz'  # atproto's base32-sortable alphabet
 ABWASSER_RE = re.compile(r'Abwasser-(\d{4}-W\d{2})')
 POST_ID_PREFIX = 'tag:virenradar.at,2026:post/Abwasser-'
 TEXTS = ('bluesky', 'x', 'instagram')   # post texts in social.json
@@ -97,7 +98,10 @@ GRAPH_TRANSIENT_CODES = {1, 2, 4, 17, 32, 341, 613}
 # count as `refused` (error_class); every other Graph error, the temporary ones Meta also sends as
 # HTTP 400 (-1/2207001, 24/2207008, 9007/2207027) included, is `unknown`.
 IG_REFUSED = {(36000, 2207004), (36003, 2207009)}
-XRPC_STEPS = ('createSession', 'listRecords', 'uploadBlob', 'createRecord')  # Bluesky's calls
+XRPC_STEPS = ('createSession', 'listRecords', 'getRecord', 'uploadBlob', 'createRecord')  # Bluesky's calls
+# getRecord's answer for a key without a record: HTTP 400 with this token (the lexicon's error
+# name; the exact answer is unverified, see CLAUDE.md). Any other failure of the check fails closed.
+RECORD_NOT_FOUND = 'RecordNotFound'
 # Code 10 (a generic permission error) on creating a story container; one unofficial report
 # ties it to Creator accounts ("not an Instagram Business"), see CLAUDE.md
 STORY_REFUSED_RE = re.compile(r'createContainer: HTTP \d+ OAuthException-10(-|$)')
@@ -187,8 +191,9 @@ def same_post(remote, text, heads=()):
     Sentinel and SARI sentences after it can change between a post whose
     answer got lost and the retry, and so can the Wochensatz itself (revised
     Abwasser data); the Wochensatz names its Abwasser week, so another week's
-    post never matches. Not covered: a revised Wochensatz after a lost state
-    push, which loses the stored heads too."""
+    post never matches. A revised Wochensatz after a lost state push loses the
+    stored heads too; Bluesky's record key (week_rkey) and Instagram's pushed
+    write-ahead cover that."""
     if same_text(remote, text):
         return True
     remote = normalise(remote)
@@ -371,6 +376,18 @@ def post_target(entries):
     return {'id': POST_ID_PREFIX + week, 'updated': updated}
 
 
+def week_rkey(post_id):
+    """The Bluesky record key of a post id: a TID (atproto: 53 bits of
+    microseconds since the epoch and a 10-bit clock id, 13 characters of
+    TID_CHARS) for Monday 00:00 UTC of its Abwasser week, clock id 0. It
+    depends on the post id alone, and a repository holds one record per key,
+    so a week can never get a second post, whatever got lost in between."""
+    year, week = map(int, abwasser_week(post_id).split('-W'))
+    monday = dt.datetime.combine(dt.date.fromisocalendar(year, week, 1), dt.time(), dt.timezone.utc)
+    value = int(monday.timestamp()) * 1_000_000 << 10
+    return ''.join(TID_CHARS[(value >> 5 * i) & 31] for i in reversed(range(13)))
+
+
 def parse_time(stamp):
     return dt.datetime.strptime(stamp, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
 
@@ -427,14 +444,18 @@ def error_class(e):
     """What a failure means for the next call: 'token' (Graph code 190),
     'blocked' (Graph 200/5258005, Meta blocked the app), 'refused' (known to be
     definitive: on Graph an HTTP 400, not `is_transient`, with a (code,
-    subcode) in IG_REFUSED; on Bluesky an HTTP 400 with an error token) or
+    subcode) in IG_REFUSED; on Bluesky an HTTP 400 with an error token, but
+    never at createRecord, whose taken record key may answer the same) or
     'unknown' (everything else: no answer, a 5xx, a 429, a missing or string
     code, any other Graph code, a deadline, an exception that is no PostError).
     Only `refused` may lead to another variant of the same post."""
     if not isinstance(e, PostError):
         return 'unknown'
     if e.step in XRPC_STEPS:
-        return 'refused' if e.status == 400 and e.error else 'unknown'
+        # createRecord carries the week's record key (week_rkey), and a key already taken may be
+        # answered with HTTP 400 as well (its token unverified): a createRecord failure is never
+        # known to be a refusal, the next run's getRecord settles it
+        return 'refused' if e.status == 400 and e.error and e.step != 'createRecord' else 'unknown'
     if e.code == 190:
         return 'token'
     if (e.code, e.subcode) == (200, 5258005):
@@ -533,28 +554,38 @@ def answer_list(step, answer, key):
 
 # ---------- Bluesky ----------
 
-def post_bluesky(handle, password, text, alt, png, image, now, call=request, heads=(), attempt=lambda: None):
+def post_bluesky(handle, password, text, alt, png, image, now, call=request, heads=(), attempt=lambda: None,
+                 rkey=None):
     """Post text with og.png and a link facet; returns {'uri': the record's at:// URI}.
     `heads` go to the duplicate check (same_post); `attempt` records the
-    attempt in the state right before the call that publishes."""
+    attempt in the state right before the call that publishes; `rkey` is the
+    record key (week_rkey), which the duplicate check matches too."""
     if len(png) > MAX_IMAGE_BYTES:
         raise PostError('image', '-', f'{len(png)} bytes > {MAX_IMAGE_BYTES}')
     xrpc = f'{PDS}/xrpc/'
     session = call('createSession', 'POST', xrpc + 'com.atproto.server.createSession',
                    body={'identifier': handle, 'password': password})
     token, did = session['accessJwt'], session['did']
-    # Backstop for a post whose answer or state push got lost: the same text, or
-    # the same Wochensatz, among the newest records counts as posted. It fails
-    # closed: a failed check raises and the next run retries, since posting
-    # anyway after a lost createRecord answer would be a second post.
+    # Backstop for a post whose answer or state push got lost: the same text, the
+    # same Wochensatz or this week's record key among the newest records counts
+    # as posted, and so does a record under that key (week_record: exact, where ten
+    # newer records hide it from the list). Both fail closed: a failed check raises
+    # and the next run retries, since posting anyway after a lost createRecord answer
+    # would be a second post.
     recent = call('listRecords', 'GET', xrpc + 'com.atproto.repo.listRecords?'
                   + urllib.parse.urlencode({'repo': did, 'collection': 'app.bsky.feed.post', 'limit': 10}),
                   token=token)
     for rec in answer_list('listRecords', recent, 'records'):
-        if same_post((rec.get('value') or {}).get('text'), text, heads):
-            if not rec.get('uri'):
+        uri = rec.get('uri')
+        if same_post((rec.get('value') or {}).get('text'), text, heads) or (
+                rkey and isinstance(uri, str) and uri.endswith('/' + rkey)):
+            if not uri:
                 raise PostError('listRecords', '-', 'record without uri')
-            return {'uri': rec['uri']}
+            return {'uri': uri}
+    if rkey:
+        existing = week_record(call, xrpc, token, did, rkey)
+        if existing:
+            return {'uri': existing}
     blob = call('uploadBlob', 'POST', xrpc + 'com.atproto.repo.uploadBlob',
                 data=png, content_type='image/png', token=token)['blob']
     record = {
@@ -569,8 +600,28 @@ def post_bluesky(handle, password, text, alt, png, image, now, call=request, hea
     }
     attempt()
     created = call('createRecord', 'POST', xrpc + 'com.atproto.repo.createRecord',
-                   body={'repo': did, 'collection': 'app.bsky.feed.post', 'record': record}, token=token)
+                   body={'repo': did, 'collection': 'app.bsky.feed.post', 'record': record,
+                         **({'rkey': rkey} if rkey else {})}, token=token)
     return {'uri': published_id('createRecord', created, 'uri')}
+
+
+def week_record(call, xrpc, token, did, rkey):
+    """The uri of the record under this week's key, None when there is none.
+    Exact where listRecords (the newest ten) can miss the week's record. It
+    fails closed: only getRecord's answer for a missing record (HTTP 400
+    RecordNotFound) means none; any other failure, or a record without uri,
+    raises, and the next run checks again."""
+    try:
+        found = call('getRecord', 'GET', xrpc + 'com.atproto.repo.getRecord?' + urllib.parse.urlencode(
+            {'repo': did, 'collection': 'app.bsky.feed.post', 'rkey': rkey}), token=token)
+    except PostError as e:
+        if e.status == 400 and e.error == RECORD_NOT_FOUND:
+            return None
+        raise
+    uri = found.get('uri') if isinstance(found, dict) else None
+    if not isinstance(uri, str) or not uri:
+        raise PostError('getRecord', '-', 'record without uri')
+    return uri
 
 
 # ---------- Instagram ----------
@@ -1116,7 +1167,7 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
         handle('bluesky', decisions['bluesky'], target, posted, save,
                lambda: post_bluesky(bsky_handle, password, text['bluesky'], composed['alt'], png,
                                     social['image'], now, call, stored_heads(posted.get('bluesky'), target['id']),
-                                    attempt('bluesky')))
+                                    attempt('bluesky'), week_rkey(target['id'])))
     if 'instagram' in decisions:
         handle('instagram', decisions['instagram'], target, posted, save,
                lambda: post_instagram(ig_token, ig_id, text['instagram'], composed['alt'], jpegs['instagram'],

@@ -23,6 +23,7 @@ import tempfile
 import unicodedata
 import unittest
 import urllib.error
+import urllib.parse
 import zlib
 from pathlib import Path
 from unittest import mock
@@ -117,7 +118,11 @@ class FakeXrpc:
     def __init__(self, fail_at=None, existing_text=None, crash_at=None, lose_at=None):
         self.fail_at, self.existing_text, self.crash_at = fail_at, existing_text, crash_at
         self.lose_at = lose_at  # the step succeeds, but its answer is lost (a timeout)
-        self.calls, self.records = [], []
+        self.calls, self.records, self.rkeys = [], [], []
+        self.rkeys_checked = []
+        self.stored = {}  # rkey: uri of a record already in the repository (getRecord finds it)
+        self.get_error = self.create_error = None  # raised by getRecord / createRecord
+        self.get_answer = None  # getRecord's answer instead of the stored record
 
     def __call__(self, step, method, url, *, body=None, data=None, content_type=None, token=None):
         self.calls.append(step)
@@ -134,11 +139,27 @@ class FakeXrpc:
                 return self.list_answer
             recs = [{'uri': 'at://did:plc:test/app.bsky.feed.post/old', 'value': {'text': self.existing_text}}]
             return {'records': recs if self.existing_text else []}
+        if step == 'getRecord':
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+            assert set(query) == {'repo', 'collection', 'rkey'}, query
+            assert (query['repo'], query['collection']) == (['did:plc:test'], ['app.bsky.feed.post']), query
+            self.rkeys_checked.append(query['rkey'][0])
+            if self.get_error:
+                raise self.get_error
+            if self.get_answer is not None:
+                return self.get_answer
+            if query['rkey'][0] in self.stored:
+                return {'uri': self.stored[query['rkey'][0]], 'cid': 'bafy', 'value': {}}
+            raise ps.PostError(step, 400, 'RecordNotFound')
         if step == 'uploadBlob':
             assert content_type == 'image/png' and data.startswith(ps.PNG_MAGIC)
             return {'blob': {'$type': 'blob', 'ref': {'$link': 'bafk'}, 'mimeType': 'image/png', 'size': len(data)}}
         if step == 'createRecord':
+            assert set(body) == {'repo', 'collection', 'record', 'rkey'}, body
             self.records.append(body['record'])
+            self.rkeys.append(body['rkey'])
+            if self.create_error:
+                raise self.create_error
             if step == self.lose_at:
                 raise ps.PostError(step, '-', 'TimeoutError')
             return {'uri': 'at://did:plc:test/app.bsky.feed.post/new', 'cid': 'bafy'}
@@ -954,10 +975,13 @@ class Uncertain(unittest.TestCase):
 
     def test_answer_without_id(self):
         def call(step, *a, **kw):
+            if step == 'getRecord':
+                raise ps.PostError(step, 400, 'RecordNotFound')
             return {'createSession': {'accessJwt': JWT, 'did': 'did:plc:test'}, 'listRecords': {'records': []},
                     'uploadBlob': {'blob': {}}, 'createRecord': {'cid': 'bafy'}}[step]
         with self.assertRaises(ps.PostError) as cm:
-            ps.post_bluesky('h', 'p', 'x virenradar.at', 'alt', tiny_png(), {'width': 1, 'height': 1}, NOW, call)
+            ps.post_bluesky('h', 'p', 'x virenradar.at', 'alt', tiny_png(), {'width': 1, 'height': 1}, NOW, call,
+                            rkey='3n3zzo4rk2222')
         self.assertEqual(str(cm.exception), 'createRecord: HTTP 2xx answer without uri')
         self.assertTrue(cm.exception.uncertain)
 
@@ -970,8 +994,9 @@ class Uncertain(unittest.TestCase):
         self.assertTrue(cm.exception.uncertain)
 
     def test_refusal(self):
-        # Bluesky: an HTTP 400 with an error token; Graph: only a listed (code, subcode)
-        self.assertFalse(self.failure('createRecord', self.http_error(400)).uncertain)
+        # Graph: only a listed (code, subcode). Bluesky's createRecord never: a taken record key
+        # may answer HTTP 400 with an error token too
+        self.assertTrue(self.failure('createRecord', self.http_error(400)).uncertain)
         too_large = b'{"error": {"type": "OAuthException", "code": 36000, "error_subcode": 2207004}}'
         self.assertFalse(self.failure('mediaPublish', self.http_error(400, too_large)).uncertain)
         # A 4xx without an error token is not known to be a refusal, nor another 4xx
@@ -990,8 +1015,10 @@ class Uncertain(unittest.TestCase):
 
     def test_only_logged(self):
         with mock.patch.dict('os.environ', {}, clear=True):  # no job summary
+            too_large = graph_error('mediaPublish', 400, type='OAuthException', code=36000, error_subcode=2207004)
             for err, unknown in ((ps.PostError('createRecord', '-', 'TimeoutError'), True),
-                                 (ps.PostError('createRecord', 400, 'InvalidRequest'), False)):
+                                 (ps.PostError('createRecord', 400, 'InvalidRequest'), True),
+                                 (too_large, False)):
                 posted, out = {}, io.StringIO()
                 with contextlib.redirect_stdout(out):
                     ps.handle('bluesky', 'post', {'id': POST_ID}, posted, lambda: None, mock.Mock(side_effect=err))
@@ -1045,6 +1072,8 @@ class ErrorClass(unittest.TestCase):
     def test_bluesky_and_others(self):
         self.assertEqual(ps.error_class(ps.PostError('uploadBlob', 400, 'InvalidRequest')), 'refused')
         self.assertEqual(ps.error_class(ps.PostError('uploadBlob', 400, '')), 'unknown')
+        # createRecord carries the week's record key; a taken key may answer HTTP 400 too
+        self.assertEqual(ps.error_class(ps.PostError('createRecord', 400, 'InvalidRequest')), 'unknown')
         self.assertEqual(ps.error_class(ps.PostError('uploadBlob', 413, 'PayloadTooLarge')), 'unknown')
         self.assertEqual(ps.error_class(ps.PostError('uploadBlob', '-', 'TimeoutError')), 'unknown')
         self.assertEqual(ps.error_class(ps.PostError('createContainer', '-', 'deadline')), 'unknown')
@@ -1156,7 +1185,7 @@ class Flow(FlowBase):
     def test_success_writes_posted_and_hides_secrets(self):
         fake = FakeXrpc()
         out = self.run_step(post_current=True, fake=fake)
-        self.assertEqual(fake.calls, ['createSession', 'listRecords', 'uploadBlob', 'createRecord'])
+        self.assertEqual(fake.calls, ['createSession', 'listRecords', 'getRecord', 'uploadBlob', 'createRecord'])
         self.assertEqual(self.social()['posted']['bluesky'],
                          {'id': POST_ID, 'status': 'posted', 'uri': 'at://did:plc:test/app.bsky.feed.post/new'})
         rec = fake.records[0]
@@ -1165,6 +1194,8 @@ class Flow(FlowBase):
         self.assertIn(SENT_SHORT, rec['text'])
         self.assertEqual(rec['facets'][0]['index'], {'byteStart': 268, 'byteEnd': 281})
         self.assertEqual(rec['embed']['images'][0]['aspectRatio'], {'width': 1200, 'height': 630})
+        self.assertEqual(fake.rkeys, [ps.week_rkey(POST_ID)])
+        self.assertEqual(fake.rkeys_checked, [ps.week_rkey(POST_ID)])  # getRecord: RecordNotFound
         self.assertTrue(rec['embed']['images'][0]['alt'])
         self.assertNotIn(PASSWORD, out)
         self.assertNotIn(JWT, out)
@@ -1377,6 +1408,101 @@ class Flow(FlowBase):
         self.assertEqual(ps.failed_state({'id': 'B', 'heads': ['h']}, 'B', 'h'), {'id': 'B', 'status': 'failed',
                                                                                   'heads': ['h']})
 
+    def test_week_rkey(self):
+        # Monday 2026-12-07 00:00 UTC, clock id 0; the atproto TID syntax
+        self.assertEqual(ps.week_rkey(POST_ID), '3n3zzo4rk2222')
+        keys = [ps.week_rkey(POST_ID.replace('2026-W50', w)) for w in ('2026-W49', '2026-W50', '2026-W53', '2027-W01')]
+        self.assertEqual(keys, sorted(set(keys)))
+        for key in keys:
+            self.assertRegex(key, r'^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$')
+        # Every entry id of the same Abwasser week gives the same key
+        self.assertEqual(ps.week_rkey(ENTRY_ID), ps.week_rkey(POST_ID))
+
+    def test_record_key_counts_as_posted(self):
+        # A record under this week's key, whatever its text, is this week's post
+        fake = FakeXrpc()
+        fake.list_answer = {'records': [{'uri': f'at://did:plc:test/app.bsky.feed.post/{ps.week_rkey(POST_ID)}',
+                                         'value': {'text': 'anders'}},
+                                        {'uri': 'at://did:plc:test/app.bsky.feed.post/3n3igfokc2222',
+                                         'value': {'text': 'last week'}}]}
+        self.run_step(post_current=True, fake=fake)
+        self.assertEqual(fake.calls, ['createSession', 'listRecords'])
+        self.assertEqual(self.social()['posted']['bluesky']['uri'],
+                         f'at://did:plc:test/app.bsky.feed.post/{ps.week_rkey(POST_ID)}')
+        # Last week's key alone does not count
+        fake = FakeXrpc()
+        fake.list_answer = {'records': [{'uri': 'at://did:plc:test/app.bsky.feed.post/3n3igfokc2222',
+                                         'value': {'text': 'last week'}}]}
+        self.set_posted({'id': POST_ID, 'status': 'failed'})
+        self.run_step(fake=fake)
+        self.assertEqual(fake.calls[-1], 'createRecord')
+
+    def test_get_record_finds_the_week(self):
+        # Ten newer records hide the week's post from listRecords; getRecord on its key finds it
+        uri = f'at://did:plc:test/app.bsky.feed.post/{ps.week_rkey(POST_ID)}'
+        fake = FakeXrpc()
+        fake.list_answer = {'records': [{'uri': f'at://did:plc:test/app.bsky.feed.post/newer{i}',
+                                         'value': {'text': 'reply'}} for i in range(10)]}
+        fake.stored = {ps.week_rkey(POST_ID): uri}
+        self.run_step(env={})
+        self.set_posted({'id': POST_ID, 'status': 'failed'})
+        out = self.run_step(fake=fake)
+        self.assertEqual(fake.calls, ['createSession', 'listRecords', 'getRecord'])
+        self.assertEqual(fake.rkeys_checked, [ps.week_rkey(POST_ID)])
+        self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'posted', 'uri': uri})
+        self.assertNotIn('warning', out)
+
+    def test_get_record_failure_fails_closed(self):
+        # Only HTTP 400 RecordNotFound means "no record"; anything else posts nothing and is retried
+        for err, answer in ((ps.PostError('getRecord', 500, 'InternalServerError'), None),
+                            (ps.PostError('getRecord', 400, 'InvalidRequest'), None),
+                            (ps.PostError('getRecord', 404, 'RecordNotFound'), None),
+                            (ps.PostError('getRecord', '-', 'TimeoutError'), None),
+                            (None, {'cid': 'bafy'}), (None, [])):
+            with self.subTest(err=err, answer=answer):
+                (self.dir / 'social.json').unlink(missing_ok=True)
+                fake = FakeXrpc()
+                fake.get_error, fake.get_answer = err, answer
+                out = self.run_step(post_current=True, fake=fake)
+                self.assertEqual(fake.calls, ['createSession', 'listRecords', 'getRecord'])
+                self.assertIn('::warning title=Bluesky post failed::getRecord: ', out)
+                self.assertNotIn('outcome unknown', out)
+                self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'failed'})
+                fake = FakeXrpc()
+                self.run_step(fake=fake)
+                self.assertEqual(fake.calls[-1], 'createRecord')
+                self.assertEqual(self.social()['posted']['bluesky']['status'], 'posted')
+
+    def test_taken_key_is_outcome_unknown(self):
+        # createRecord refused with HTTP 400 (as a taken key may be): not a refusal, outcome
+        # unknown, heads kept; the next run's getRecord finds the record and posts nothing
+        fake = FakeXrpc()
+        fake.create_error = ps.PostError('createRecord', 400, 'InvalidRequest')
+        out = self.run_step(post_current=True, fake=fake)
+        self.assertIn('outcome unknown', out)
+        state = self.social()['posted']['bluesky']
+        self.assertEqual((state['status'], state['heads']), ('failed', [ps.normalise(TODAY)]))
+        uri = f'at://did:plc:test/app.bsky.feed.post/{fake.rkeys[0]}'
+        fake = FakeXrpc()
+        fake.stored = {ps.week_rkey(POST_ID): uri}
+        self.run_step(fake=fake)
+        self.assertEqual(fake.calls, ['createSession', 'listRecords', 'getRecord'])
+        self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'posted', 'uri': uri})
+
+    def test_lost_push_then_revised_wochensatz_posts_nothing(self):
+        # createRecord landed, its answer and the state push got lost (no heads on the data
+        # branch), then AGES revised the Wochensatz: the record key still finds the post
+        fake = FakeXrpc(lose_at='createRecord')
+        self.run_step(post_current=True, fake=fake)
+        landed = {'uri': f'at://did:plc:test/app.bsky.feed.post/{fake.rkeys[0]}', 'value': fake.records[0]}
+        (self.dir / 'social.json').unlink()
+        with mock.patch.object(ps, 'week_summary', return_value=REVISED):
+            fake = FakeXrpc()
+            fake.list_answer = {'records': [landed]}
+            self.run_step(post_current=True, fake=fake)
+        self.assertEqual(fake.calls, ['createSession', 'listRecords'])
+        self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'posted', 'uri': landed['uri']})
+
     def test_list_records_hit_skips_create(self):
         text = ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['bluesky']
         fake = FakeXrpc(existing_text=text)
@@ -1400,7 +1526,7 @@ class Flow(FlowBase):
                 # The next run posts once
                 fake = FakeXrpc()
                 self.run_step(fake=fake)
-                self.assertEqual(fake.calls, ['createSession', 'listRecords', 'uploadBlob', 'createRecord'])
+                self.assertEqual(fake.calls, ['createSession', 'listRecords', 'getRecord', 'uploadBlob', 'createRecord'])
                 self.assertEqual(self.social()['posted']['bluesky']['status'], 'posted')
 
     def test_idempotent_file(self):

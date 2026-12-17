@@ -500,7 +500,7 @@ class CarouselFlow(FlowBase):
         self.set_posted({'id': 'tag:virenradar.at,2026:post/Abwasser-2026-W49', 'status': 'posted'})
         fake = FakeXrpc()
         self.run_step(fake=fake)
-        self.assertEqual(fake.calls, ['createSession', 'listRecords', 'uploadBlob', 'createRecord'])
+        self.assertEqual(fake.calls, ['createSession', 'listRecords', 'getRecord', 'uploadBlob', 'createRecord'])
         self.assertEqual(len(fake.records[0]['embed']['images']), 1)
         self.assertEqual(self.social()['posted']['bluesky']['status'], 'posted')
 

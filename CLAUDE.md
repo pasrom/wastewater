@@ -140,10 +140,24 @@ Datenstand line never stands next to a sentence (its SARI week is a provisional 
 caption carries both long sentences and no Datenstand. Nothing is ever cut. The same step posts to
 Bluesky (createSession, uploadBlob, createRecord with an image embed and a link facet in UTF-8 byte
 offsets) when the secrets `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD` exist; without them it only
-writes the texts. Before uploading, `listRecords` (the newest 10 posts) is the duplicate check; it
-fails closed on every attempt: a failed check (also an answer without `records`, or a matching
-record without `uri`) is a failed post, retried next run, since posting
-anyway after a lost `createRecord` answer would post the week twice. So a `listRecords` outage
+writes the texts. Every Bluesky post gets the record key `week_rkey(post_id)` in `createRecord`: a
+TID (atproto: 53 bits of microseconds, a 10-bit clock id, 13 base32-sortable characters) for Monday
+00:00 UTC of its Abwasser week with clock id 0, so the key depends on the post id alone and a
+repository holds one record per key: even with the state lost a week cannot get a second record.
+Unverified: whether the PDS refuses or replaces a record under a key already taken (either way no
+second post), and how the AppView treats a key whose time lies days before `createdAt`. Since a
+taken key may be answered with HTTP 400 and an error token, no `createRecord` failure counts as
+`refused`: each is "outcome unknown". Before uploading, two duplicate checks: `listRecords` (the
+newest 10 posts, in key order: unverified), by text, Wochensatz or a `uri` ending in `/` + this
+week's key; then `getRecord` on this week's key (`week_record`), which is exact where ten newer
+records (replies, posts by hand) hide the week's record from the list. A record found there counts
+as posted. Only HTTP 400 with the token `RecordNotFound` (`RECORD_NOT_FOUND`) means "no record";
+that shape is the lexicon's error name and unverified against the live PDS until the first post
+with it: if the PDS answers a missing record otherwise (a 404, another token), every run fails at
+`getRecord` and nothing posts, so adjust `week_record` then. Both checks
+fail closed on every attempt: a failed check (also an answer without `records`, a matching
+record without `uri`, any other `getRecord` failure) is a failed post, retried next run, since posting
+anyway after a lost `createRecord` answer would post the week twice. So a `listRecords` or `getRecord` outage
 delays the post (within the 72 hours below). Once per `post_id`, so only when the Abwasser week moves: one post per Abwasser
 week, so a Sentinel- or SARI-only entry rewrites the stored texts but posts nothing, and a post
 already made is never redone for a changed sentence (`decide` returns `done` before any text is
@@ -155,13 +169,14 @@ the attempted Wochensatz (normalised) appended to `heads`; a later failure for t
 keeps them (also a missing image, and `skipped-old` after 72 hours, so a later `post_current`
 still finds the post), a success drops them, and the backstops match every stored head
 too, so a Wochensatz that itself changed before the retry (revised Abwasser data) is still
-recognised. Not covered: a revised Wochensatz after a lost state push, which loses the heads too.
+recognised. A revised Wochensatz after a lost state push loses the heads too: on Bluesky the record
+key still matches, on Instagram the write-ahead is pushed before publishing (below).
 The story keeps no heads (its backstop goes by time). A failure at `createRecord` or `media_publish`
 whose outcome is unknown (`PostError.uncertain`: anything `error_class` does not call `refused`)
 adds "outcome unknown" to its warning; it is only logged, the heads and the next run's backstop
 settle it. `error_class` sorts a failure into `token` (Graph code 190), `blocked` (Graph
 200/5258005), `refused` and `unknown`. Only `refused` is known to be definitive: on Bluesky an
-HTTP 400 with an error token, on Graph an HTTP 400, not `is_transient`, whose (code, subcode) is in
+HTTP 400 with an error token, except at `createRecord` (above), on Graph an HTTP 400, not `is_transient`, whose (code, subcode) is in
 `IG_REFUSED` (36000/2207004 image too large, 36003/2207009 aspect ratio, from Meta's error code
 list). Everything else is `unknown`: no answer, a 5xx, a 429, a missing or string code, and every
 other Graph code, since Meta also sends temporary errors as HTTP 400 (-1/2207001, 24/2207008,
