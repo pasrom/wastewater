@@ -130,7 +130,11 @@ Datenstand line never stands next to a sentence (its SARI week is a provisional 
 caption carries both long sentences and no Datenstand. Nothing is ever cut. The same step posts to
 Bluesky (createSession, uploadBlob, createRecord with an image embed and a link facet in UTF-8 byte
 offsets) when the secrets `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD` exist; without them it only
-writes the texts. Once per `post_id`, so only when the Abwasser week moves: one post per Abwasser
+writes the texts. Before uploading, `listRecords` (the newest 10 posts) is the duplicate check; it
+fails closed on every attempt: a failed check (also an answer without `records`, or a matching
+record without `uri`) is a failed post, retried next run, since posting
+anyway after a lost `createRecord` answer would post the week twice. So a `listRecords` outage
+delays the post (within the 72 hours below). Once per `post_id`, so only when the Abwasser week moves: one post per Abwasser
 week, so a Sentinel- or SARI-only entry rewrites the stored texts but posts nothing, and a post
 already made is never redone for a changed sentence (`decide` returns `done` before any text is
 looked at). A post that landed but was recorded as `failed` is recognised by the backstops
@@ -162,8 +166,8 @@ reposts to Bluesky. `fetch-data.yml` runs `post_social.py --platform bluesky`, t
 its own push of social.json: each writes the shared texts, each changes only its own entries in
 `posted`, and the state is saved right after each change (before any log line), so a later step's
 hang, timeout or cancel cannot touch the state an earlier one already pushed. Feed post flow: duplicate check `GET /<id>/media?fields=id,caption,permalink` (newest
-first; caption compared after NFC and whitespace collapse, or by its first paragraph as above; unlike Bluesky it fails closed: a failed
-check is a failed post, retried next run), a token-less GET of the image URL that must return this
+first; caption compared after NFC and whitespace collapse, or by its first paragraph as above; like Bluesky's it fails closed: a failed
+check, an answer without `data` or a matching item without `id` is a failed post, retried next run), a token-less GET of the image URL that must return this
 run's ig.jpg byte for byte (3 tries, 20 s apart), `POST /<id>/media` with `image_url`, `caption` and
 `alt_text`, `GET /<container>?fields=status_code` (6 × 10 s), `POST /<id>/media_publish`, then
 `GET /<media>?fields=permalink` (best effort: a failure there still counts as posted). A missing

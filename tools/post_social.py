@@ -382,6 +382,16 @@ def request(step, method, url, *, body=None, data=None, content_type=None, token
         raise PostError(step, '-', type(e).__name__) from None
 
 
+def answer_list(step, answer, key):
+    """The list under `key` in a duplicate check's answer, its items dicts. An
+    answer without it raises, so the check fails closed on a malformed answer
+    as on a failed call."""
+    items = answer.get(key) if isinstance(answer, dict) else None
+    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+        raise PostError(step, '-', f'answer without {key}')
+    return items
+
+
 # ---------- Bluesky ----------
 
 def post_bluesky(handle, password, text, alt, png, image, now, call=request):
@@ -393,16 +403,17 @@ def post_bluesky(handle, password, text, alt, png, image, now, call=request):
                    body={'identifier': handle, 'password': password})
     token, did = session['accessJwt'], session['did']
     # Backstop for a post whose answer or state push got lost: the same text, or
-    # the same Wochensatz, among the newest records counts as posted
-    try:
-        recent = call('listRecords', 'GET', xrpc + 'com.atproto.repo.listRecords?'
-                      + urllib.parse.urlencode({'repo': did, 'collection': 'app.bsky.feed.post', 'limit': 10}),
-                      token=token)
-        for rec in recent.get('records') or []:
-            if same_post((rec.get('value') or {}).get('text'), text) and rec.get('uri'):
-                return {'uri': rec['uri']}
-    except PostError as e:
-        print(f'Bluesky: duplicate check failed ({e}), posting anyway')
+    # the same Wochensatz, among the newest records counts as posted. It fails
+    # closed: a failed check raises and the next run retries, since posting
+    # anyway after a lost createRecord answer would be a second post.
+    recent = call('listRecords', 'GET', xrpc + 'com.atproto.repo.listRecords?'
+                  + urllib.parse.urlencode({'repo': did, 'collection': 'app.bsky.feed.post', 'limit': 10}),
+                  token=token)
+    for rec in answer_list('listRecords', recent, 'records'):
+        if same_post((rec.get('value') or {}).get('text'), text):
+            if not rec.get('uri'):
+                raise PostError('listRecords', '-', 'record without uri')
+            return {'uri': rec['uri']}
     blob = call('uploadBlob', 'POST', xrpc + 'com.atproto.repo.uploadBlob',
                 data=png, content_type='image/png', token=token)['blob']
     record = {
@@ -436,13 +447,15 @@ def post_instagram(token, ig_id, caption, alt, jpeg, image_url, call=request, sl
     Authorization header, never into a URL."""
     check_jpeg(jpeg)
     # Backstop for a post whose answer or state push got lost: the same caption,
-    # or the same Wochensatz, among the newest media counts as posted. Unlike Bluesky this fails closed:
-    # a failed check raises, and the next run retries, since an Instagram
-    # duplicate cannot be deleted through this API.
+    # or the same Wochensatz, among the newest media counts as posted. As on Bluesky
+    # this fails closed: a failed check raises, and the next run retries, since an
+    # Instagram duplicate cannot be deleted through this API.
     # Observed (not documented): the edge lists the newest media first, so its first page is enough
     recent = call('recentMedia', 'GET', f'{IG_GRAPH}/{ig_id}/media?fields=id,caption,permalink', token=token)
-    for m in recent.get('data') or []:
-        if same_post(m.get('caption'), caption) and m.get('id'):
+    for m in answer_list('recentMedia', recent, 'data'):
+        if same_post(m.get('caption'), caption):
+            if not m.get('id'):
+                raise PostError('recentMedia', '-', 'media without id')
             return {'media_id': m['id'], 'uri': m.get('permalink') or '', 'existing': True}
     check_image_url(image_url, jpeg, IG_FILE, call, sleep)
     return publish_container(token, ig_id, {'image_url': image_url, 'caption': caption, 'alt_text': alt},

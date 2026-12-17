@@ -122,6 +122,8 @@ class FakeXrpc:
             return {'accessJwt': JWT, 'refreshJwt': 'r', 'handle': body['identifier'], 'did': 'did:plc:test'}
         assert token == JWT
         if step == 'listRecords':
+            if hasattr(self, 'list_answer'):
+                return self.list_answer
             recs = [{'uri': 'at://did:plc:test/app.bsky.feed.post/old', 'value': {'text': self.existing_text}}]
             return {'records': recs if self.existing_text else []}
         if step == 'uploadBlob':
@@ -184,6 +186,8 @@ class FakeGraph:
         assert token == IG_TOKEN and (method, url) == (self.PATHS[step][0],
                                                        'https://graph.facebook.com/v27.0' + self.PATHS[step][1]), url
         if step == 'recentMedia':
+            if hasattr(self, 'media_answer'):
+                return self.media_answer
             old = [{'id': 'm-old', 'caption': self.existing_caption, 'permalink': 'https://www.instagram.com/p/old/'}]
             return {'data': old if self.existing_caption else []}
         if step == 'recentStories':
@@ -1062,6 +1066,17 @@ class Flow(FlowBase):
         self.assertEqual(fake.calls[-1], 'createRecord')
         self.assertEqual(self.social()['posted']['bluesky']['id'], POST_ID.replace('W50', 'W51'))
 
+    def test_malformed_list_records_fails_closed(self):
+        for answer, reason in (({}, 'answer without records'), ({'records': None}, 'answer without records'),
+                               ({'records': [{'value': {'text': TODAY + '\n\nx'}}]}, 'record without uri')):
+            with self.subTest(answer=answer):
+                fake = FakeXrpc()
+                fake.list_answer = answer
+                out = self.run_step(post_current=True, fake=fake)
+                self.assertEqual(fake.calls, ['createSession', 'listRecords'])
+                self.assertIn(f'::warning title=Bluesky post failed::listRecords: HTTP - {reason}', out)
+                self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'failed'})
+
     def test_list_records_hit_skips_create(self):
         text = ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['bluesky']
         fake = FakeXrpc(existing_text=text)
@@ -1069,11 +1084,24 @@ class Flow(FlowBase):
         self.assertEqual(fake.calls, ['createSession', 'listRecords'])
         self.assertEqual(self.social()['posted']['bluesky']['uri'], 'at://did:plc:test/app.bsky.feed.post/old')
 
-    def test_list_records_failure_still_posts(self):
-        fake = FakeXrpc(fail_at='listRecords')
-        self.run_step(post_current=True, fake=fake)
-        self.assertEqual(fake.calls[-1], 'createRecord')
-        self.assertEqual(self.social()['posted']['bluesky']['status'], 'posted')
+    def test_list_records_failure_fails_closed(self):
+        # On the first attempt too: a lost state push leaves no failed record behind
+        for state in (None, {'id': POST_ID, 'status': 'failed'}):
+            with self.subTest(state=state):
+                (self.dir / 'social.json').unlink(missing_ok=True)
+                if state:
+                    self.run_step(env={})
+                    self.set_posted(state)
+                fake = FakeXrpc(fail_at='listRecords')
+                out = self.run_step(post_current=True, fake=fake)
+                self.assertEqual(fake.calls, ['createSession', 'listRecords'])
+                self.assertIn('::warning title=Bluesky post failed::listRecords: HTTP 500 InternalServerError', out)
+                self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'failed'})
+                # The next run posts once
+                fake = FakeXrpc()
+                self.run_step(fake=fake)
+                self.assertEqual(fake.calls, ['createSession', 'listRecords', 'uploadBlob', 'createRecord'])
+                self.assertEqual(self.social()['posted']['bluesky']['status'], 'posted')
 
     def test_idempotent_file(self):
         self.run_step(env={})
@@ -1201,6 +1229,17 @@ class InstagramFlow(FlowBase):
         fake = FakeGraph(existing_caption=old.replace('niedrig', 'stabil'))
         self.ig_step(fake)
         self.assertEqual(fake.calls, IG_FLOW)
+
+    def test_malformed_duplicate_check_fails_closed(self):
+        for answer, reason in (({}, 'answer without data'), ({'data': 'x'}, 'answer without data'),
+                               ({'data': [{'caption': TODAY + '\n\nx'}]}, 'media without id')):
+            with self.subTest(answer=answer):
+                fake = FakeGraph()
+                fake.media_answer = answer
+                out = self.ig_step(fake, post_current=True)
+                self.assertEqual(fake.calls, ['recentMedia'])
+                self.assertIn(f'::warning title=Instagram post failed::recentMedia: HTTP - {reason}', out)
+                self.assertEqual(self.social()['posted']['instagram'], {'id': POST_ID, 'status': 'failed'})
 
     def test_failed_duplicate_check_fails_closed(self):
         fake = FakeGraph(fail_at='recentMedia')
