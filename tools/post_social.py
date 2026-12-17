@@ -89,6 +89,9 @@ TEXTS = ('bluesky', 'x', 'instagram')   # post texts in social.json
 # Platforms posted to, in this order; the story is a platform of its own (posted.instagram_story)
 PLATFORMS = {'bluesky': 'Bluesky', 'instagram': 'Instagram', 'instagram_story': 'Instagram story'}
 TOKEN_INVALID_RE = re.compile(r'-190(-|$)')  # Graph OAuthException code 190: token invalid, expired or revoked
+# Graph error codes for a temporary condition or rate limit (Graph API error handling docs);
+# the carousel probe never reads them as a refusal
+GRAPH_TRANSIENT_CODES = {1, 2, 4, 17, 32, 341, 613}
 # Code 10 (a generic permission error) on creating a story container; one unofficial report
 # ties it to Creator accounts ("not an Instagram Business"), see CLAUDE.md
 STORY_REFUSED_RE = re.compile(r'createContainer: HTTP \d+ OAuthException-10(-|$)')
@@ -401,11 +404,17 @@ class PostError(Exception):
 
     Open before anything acts on the flag (the Instagram fallback of stage 2):
     the Graph API sends transient errors (codes 1 and 2, `is_transient`) as
-    HTTP 400 with an error token, which this counts as a refusal."""
+    HTTP 400 with an error token, which this counts as a refusal.
 
-    def __init__(self, step, status, error):
+    `title` is the Graph error's sanitised `error_user_title`, kept out of the
+    text; only the carousel probe logs it. `code`, `subcode` (ints or None) and
+    `transient` are the Graph error's `code`, `error_subcode` and
+    `is_transient`; only the carousel probe decides on them."""
+
+    def __init__(self, step, status, error, title='', code=None, subcode=None, transient=False):
         super().__init__(f'{step}: HTTP {status} {error}')
-        self.step, self.status, self.error = step, status, error
+        self.step, self.status, self.error, self.title = step, status, error, title
+        self.code, self.subcode, self.transient = code, subcode, transient
         self.uncertain = step in PUBLISH_STEPS and not (isinstance(status, int) and 400 <= status < 500 and error)
 
 
@@ -428,6 +437,34 @@ def error_token(answer):
     return re.sub(r'[^\w.-]', '', str(error or ''))[:64]
 
 
+def graph_fields(answer):
+    """The Graph error's `code` and `error_subcode` (ints, else None) and
+    `is_transient` (True only when true); for the carousel probe's decisions."""
+    error = answer.get('error') if isinstance(answer, dict) else None
+    error = error if isinstance(error, dict) else {}
+    code, subcode = (v if isinstance(v, int) and not isinstance(v, bool) else None
+                     for v in (error.get('code'), error.get('error_subcode')))
+    return code, subcode, error.get('is_transient') is True
+
+
+# Letters, spaces and ' ( ) -, with . and , only before a space or at the end: no digit, URL,
+# address, id or workflow command
+TITLE_RE = re.compile(r"(?:[^\W\d_]|['() -]|[.,](?= |$))+")
+
+
+def error_title(answer):
+    """The Graph error's `error_user_title` (a short fixed text from Meta),
+    whitespace collapsed, only when it is plain text: TITLE_RE, every word at
+    most 20 characters, the whole at most 120; else ''. Never its message or
+    error_user_msg."""
+    error = answer.get('error') if isinstance(answer, dict) else None
+    title = error.get('error_user_title') if isinstance(error, dict) else None
+    title = ' '.join(title.split()) if isinstance(title, str) else ''
+    if len(title) > 120 or not TITLE_RE.fullmatch(title) or any(len(w) > 20 for w in title.split()):
+        return ''
+    return title
+
+
 def request(step, method, url, *, body=None, data=None, content_type=None, token=None, raw=False, timeout=TIMEOUT):
     """One HTTP call; returns the JSON answer, or with `raw` the status, content
     type and body bytes. On failure raises PostError with only the HTTP status
@@ -448,11 +485,12 @@ def request(step, method, url, *, body=None, data=None, content_type=None, token
             return json.loads(resp.read() or b'{}')
     except urllib.error.HTTPError as e:
         try:
-            error = error_token(json.loads(e.read()))
+            answer = json.loads(e.read())
+            error, title, fields = error_token(answer), error_title(answer), graph_fields(answer)
         except (ValueError, OSError, http.client.HTTPException):
-            error = ''
-        # Only a short token from the server reaches the log
-        raise PostError(step, e.code, error) from None
+            error, title, fields = '', '', (None, None, False)
+        # Only a short token from the server reaches the log (and the probe's title)
+        raise PostError(step, e.code, error, title, *fields) from None
     except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as e:
         raise PostError(step, '-', type(e).__name__) from None
 
@@ -638,11 +676,19 @@ def probe_instagram_carousel(token, ig_id, images, data_dir, image_url, call=req
     with `children` as an array (else as a comma string) and its processing.
     Never calls media_publish and writes no file; unpublished containers expire
     at Meta. Returns the findings as {'child_alt', 'children', 'child_polls',
-    'parent_polls'}; a PostError for anything that leaves them open."""
+    'parent_polls'}, with child_alt None and nothing else when the first child
+    is definitively refused (`refused`) with and without alt_text; a PostError
+    for anything that leaves them open, any call ending past the budget
+    included."""
     deadline = Deadline(IG_CAROUSEL_BUDGET, clock)
 
     def timed(step, method, url, **kw):
-        answer = call(step, method, url, timeout=min(TIMEOUT, deadline.left(step)), **kw)
+        try:
+            answer = call(step, method, url, timeout=min(TIMEOUT, deadline.left(step)), **kw)
+        except Exception:
+            # A failure that ends past the budget is the deadline, never a finding
+            deadline.left(step)
+            raise
         # An answer that arrives after the budget is inconclusive too, the last one included
         deadline.left(step)
         return answer
@@ -650,8 +696,16 @@ def probe_instagram_carousel(token, ig_id, images, data_dir, image_url, call=req
     def pause(step, seconds):
         sleep(min(seconds, deadline.left(step)))
 
+    def refused(e):
+        """A definitive refusal: HTTP 400 or 403 with an int Graph `code` that is
+        not the token error (190) nor a transient or rate-limit code, and not
+        `is_transient`. A missing or non-int code, 429, a 5xx and those leave the
+        probe inconclusive."""
+        return (e.status in (400, 403) and e.code is not None and not e.transient and e.code != 190
+                and e.code not in GRAPH_TRANSIENT_CODES)
+
     def refused_100(e):
-        return isinstance(e, PostError) and e.status == 400 and re.match(r'OAuthException-100(-|$)', e.error)
+        return refused(e) and e.status == 400 and e.code == 100
 
     def poll(container):
         """Status checks until FINISHED; how many it took."""
@@ -679,11 +733,19 @@ def probe_instagram_carousel(token, ig_id, images, data_dir, image_url, call=req
             created = timed('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media', token=token,
                             body={**body, 'alt_text': f['alt']} if found['child_alt'] else body)
         except PostError as e:
-            if not (children == [] and found['child_alt'] and refused_100(e)):
+            # Any definitive refusal of the first child: the first live run got OAuthException-200-5258005
+            # with alt_text
+            if not (children == [] and found['child_alt'] and refused(e)):
                 raise
-            print(f'Probe: child with alt_text refused ({e})')
+            print(f'Probe: child with alt_text refused ({with_title(e)})')
             found['child_alt'] = False
-            created = timed('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media', token=token, body=body)
+            try:
+                created = timed('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media', token=token, body=body)
+            except PostError as e:
+                if not refused(e):
+                    raise
+                print(f'Probe: child without alt_text refused ({with_title(e)})')
+                return {'child_alt': None}
         children.append(published_id('createContainer', created, 'id'))
     print(f"Probe: {len(children)} children created {'with' if found['child_alt'] else 'without'} alt_text")
     found['child_polls'] = [poll(c) for c in children]
@@ -697,7 +759,7 @@ def probe_instagram_carousel(token, ig_id, images, data_dir, image_url, call=req
         except PostError as e:
             if not refused_100(e):
                 raise
-            print(f'Probe: parent with children as {form} refused ({e})')
+            print(f'Probe: parent with children as {form} refused ({with_title(e)})')
             continue
         found['children'] = form
         break
@@ -709,10 +771,22 @@ def probe_instagram_carousel(token, ig_id, images, data_dir, image_url, call=req
     return found
 
 
+def with_title(e):
+    """A PostError's text with Meta's error_user_title, if any; for the probe's log only."""
+    return f'{e} "{e.title}"' if e.title else str(e)
+
+
+def token_invalid(exc):
+    """The probe's token error: an int Graph `code` 190, so a bare {"code": 190}
+    counts and a subcode 190 or a code "190" does not."""
+    return isinstance(exc, PostError) and exc.code == 190
+
+
 def probe(data_dir, data_rev, env=None, call=request, sleep=time.sleep, clock=time.monotonic):
     """--probe-instagram-carousel: the probe on this data state's Instagram set at
     data_rev, its findings as the stage 2 constants. Returns 0 when conclusive,
-    1 when not (no set, no secrets, token, URL check, deadline)."""
+    1 when not (no set, no secrets, token, URL check, transient error, deadline)
+    and when the children are definitively refused with and without alt_text."""
     env = os.environ if env is None else env
     token, ig_id = env.get('INSTAGRAM_ACCESS_TOKEN', ''), env.get('INSTAGRAM_USER_ID', '').strip()
     if not token or not IG_USER_ID_RE.fullmatch(ig_id) or not data_rev:
@@ -733,10 +807,16 @@ def probe(data_dir, data_rev, env=None, call=request, sleep=time.sleep, clock=ti
                                          call, sleep, clock)
     except Exception as e:  # noqa: BLE001 - only step names and error tokens reach the log
         reason = reason_of(e)
-        title = ('Instagram token invalid or expired or revoked – generate a new one' if TOKEN_INVALID_RE.search(reason)
+        title = ('Instagram token invalid or expired or revoked – generate a new one' if token_invalid(e)
                  else 'Instagram carousel probe inconclusive')
-        print(f'::warning title={title}::{reason}')
+        print(f'::warning title={title}::{with_title(e) if isinstance(e, PostError) else reason}')
         summary_line(f'Instagram carousel probe: inconclusive ({reason})')
+        return 1
+    if found['child_alt'] is None:
+        line = ('Probe result: children refused with and without alt_text – this account or app may not be '
+                'allowed to create carousels')
+        print(f'::warning title=Instagram carousel children refused::{line}')
+        summary_line(line)
         return 1
     if found['children'] is None:
         line = (f"Probe result: IG_CHILD_ALT = {found['child_alt']}; parent refused with children as array and as "

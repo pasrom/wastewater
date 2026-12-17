@@ -252,15 +252,29 @@ Instagram carousel probe (`--probe-instagram-carousel`, workflow_dispatch input
 `continue-on-error`, 6 min). Before a carousel is ever posted it learns what the Graph API accepts,
 on this data state's `images_instagram` set at the pushed data commit (`--data-rev`): the same image
 URL check per file, four children `POST /<id>/media` with `image_url`, `is_carousel_item: true` and
-`alt_text` (on `OAuthException-100` for the first child: again without `alt_text`), status polls per
-child, the parent with `media_type: CAROUSEL`, `children` as a JSON array (on code 100: as a comma
-string) and a fixed caption that says it is a test, and its status poll. It stops there: it never
+`alt_text` (on a definitive refusal of the first child: once again without `alt_text`. Definitive
+means HTTP 400 or 403 with an int Graph `code` (a missing or string code is inconclusive), decided
+on that `code` and `is_transient`, which request() keeps on PostError with `error_subcode`: not code 190, not a
+transient or rate-limit code (`GRAPH_TRANSIENT_CODES`: 1, 2, 4, 17, 32, 341, 613), not
+`is_transient`; the first live run on 2026-12-17 got `OAuthException-200-5258005`, a
+permissions code with an undocumented subcode, for a child with `alt_text`), status polls per
+child, the parent with `media_type: CAROUSEL`, `children` as a JSON array (on a definitive HTTP 400 with code
+100, not transient: as a comma string) and a fixed caption that says it is a test, and its status poll. It stops there: it never
 calls `media_publish` (a test asserts it) and writes no file; Meta lets unpublished containers
 expire. Everything shares one 240 s budget (`IG_CAROUSEL_BUDGET`, a call's timeout never runs past
-it). The log has only step names and error tokens, ending in "Probe result: IG_CHILD_ALT = …,
+it). The log has only step names and error tokens, plus in the probe alone Meta's
+`error_user_title` of a Graph error (quoted, whitespace collapsed; only when the whole title is
+letters, spaces and `' ( ) -`, with `.` and `,` only before a space or at the end, no digit, every
+word at most 20 characters and the whole at most 120, else dropped whole, so no workflow command,
+URL, id or token reaches the log; never `message` or `error_user_msg`), ending in "Probe result: IG_CHILD_ALT = …,
 IG_CHILDREN = '…'; child status checks […], parent …" (exit 0); both parent forms refused means the
-Instagram carousel commit does not merge (Bluesky may), and a token error (190), a failed URL check,
-a container `ERROR` or the deadline (also an answer arriving after it) is inconclusive (exit 1: fix and rerun). Locally:
+Instagram carousel commit does not merge (Bluesky may); the first child refused with and without
+`alt_text` ends in "Probe result: children refused with and without alt_text – this account or app
+may not be allowed to create carousels" (warning, exit 1; only when both refusals are definitive);
+a token error (int code 190, also without `type`; a subcode 190 or a code "190" is not), a 429, a 5xx, a transient
+code, a failed URL check, a container `ERROR` or the deadline is inconclusive (exit 1: fix and
+rerun). Any call that ends past the budget, with an answer or an error, is the deadline, never a
+finding. Locally:
 `INSTAGRAM_ACCESS_TOKEN=… INSTAGRAM_USER_ID=… python tools/post_social.py --data-dir <data checkout>
 --data-rev <data sha> --probe-instagram-carousel`. The commit that posts carousels sets both
 constants from the probe's output and quotes it.
