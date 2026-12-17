@@ -139,8 +139,14 @@ week, so a Sentinel- or SARI-only entry rewrites the stored texts but posts noth
 already made is never redone for a changed sentence (`decide` returns `done` before any text is
 looked at). A post that landed but was recorded as `failed` is recognised by the backstops
 (`same_post`) by its exact text or by its first paragraph, the Wochensatz, which names the Abwasser
-week: a Sentinel or SARI sentence that changed before the retry does not let it go out twice. Not
-covered: a Wochensatz that itself changed before the retry (revised Abwasser data). The first run
+week: a Sentinel or SARI sentence that changed before the retry does not let it go out twice. Right
+before the call that publishes (`createRecord`, `media_publish`) the state is saved as `failed` with
+the attempted Wochensatz (normalised) appended to `heads`; a later failure for the same post id
+keeps them (also a missing image, and `skipped-old` after 72 hours, so a later `post_current`
+still finds the post), a success drops them, and the backstops match every stored head
+too, so a Wochensatz that itself changed before the retry (revised Abwasser data) is still
+recognised. Not covered: a revised Wochensatz after a lost state push, which loses the heads too.
+The story keeps no heads (its backstop goes by time). The first run
 with secrets records the current post id without posting (dispatch input `post_current` overrides,
 also for an old one, but never posts one twice); a post id older than 72 hours is skipped; a failed
 post is recorded as `failed` and retried by the next

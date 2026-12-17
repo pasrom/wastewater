@@ -39,6 +39,8 @@ WORST = ('Abwasser: SARS-CoV-2 steigt stark (18 von 20 Kläranlagen steigend, KW
 TWO = ('Abwasser KW 50/2026: SARS-CoV-2 steigt (20 von 20 Kläranlagen steigend), '
        'Influenza steigt stark (11 von 20 Kläranlagen steigend), RSV niedrig.')
 SHORT = 'Abwasser KW 50/2026: SARS-CoV-2, Influenza und RSV stabil.'
+# TODAY after a revision of the Abwasser data, the same week
+REVISED = TODAY.replace('niedrig', 'stabil')
 NBSP = '\u00a0'
 
 
@@ -75,6 +77,8 @@ TINY_JPEG = ps.JPEG_MAGIC + b'\xe0' + b'\0' * 29
 TINY_STORY = ps.JPEG_MAGIC + b'\xe0' + b'\1' * 29
 DATA_REV = '0123456789abcdef0123456789abcdef01234567'
 IG_POSTED = {'id': POST_ID, 'status': 'posted', 'media_id': 'm-new', 'uri': 'https://www.instagram.com/p/new/'}
+# The write-ahead state right before createRecord or mediaPublish, kept by a failure there
+ATTEMPTED = {'id': POST_ID, 'status': 'failed', 'heads': [TODAY]}
 # social.json on the data branch after the first real Bluesky and Instagram posts (2026-12-11)
 LIVE_SOCIAL = {
     'id': ENTRY_ID, 'updated': UPDATED, 'post_id': POST_ID, 'post_updated': UPDATED,
@@ -107,8 +111,9 @@ def tiny_png(width=1200, height=630):
 class FakeXrpc:
     """Stands in for post_social.request; records the steps called."""
 
-    def __init__(self, fail_at=None, existing_text=None, crash_at=None):
+    def __init__(self, fail_at=None, existing_text=None, crash_at=None, lose_at=None):
         self.fail_at, self.existing_text, self.crash_at = fail_at, existing_text, crash_at
+        self.lose_at = lose_at  # the step succeeds, but its answer is lost (a timeout)
         self.calls, self.records = [], []
 
     def __call__(self, step, method, url, *, body=None, data=None, content_type=None, token=None):
@@ -131,6 +136,8 @@ class FakeXrpc:
             return {'blob': {'$type': 'blob', 'ref': {'$link': 'bafk'}, 'mimeType': 'image/png', 'size': len(data)}}
         if step == 'createRecord':
             self.records.append(body['record'])
+            if step == self.lose_at:
+                raise ps.PostError(step, '-', 'TimeoutError')
             return {'uri': 'at://did:plc:test/app.bsky.feed.post/new', 'cid': 'bafy'}
         raise AssertionError(step)
 
@@ -151,9 +158,10 @@ class FakeGraph:
 
     def __init__(self, xrpc=None, fail_at=None, crash_at=None, kill_at=None, error='OAuthException-2',
                  statuses=('FINISHED',), existing_caption=None, served=TINY_JPEG, existing_story=None,
-                 served_story=TINY_STORY):
+                 served_story=TINY_STORY, lose_at=None):
         self.xrpc = xrpc or FakeXrpc()
         self.fail_at, self.crash_at, self.kill_at, self.error = fail_at, crash_at, kill_at, error
+        self.lose_at = lose_at  # the step succeeds, but its answer is lost (a timeout)
         self.statuses, self.existing_caption = list(statuses), existing_caption
         self.existing_story = existing_story  # timestamp of a story already on the account
         self.story_id = 's-old'
@@ -203,6 +211,8 @@ class FakeGraph:
             return {'status_code': self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]}
         if step == 'mediaPublish':
             assert body == {'creation_id': 'c1'}
+            if step == self.lose_at:
+                raise ps.PostError(step, '-', 'TimeoutError')
             return {'id': 'm-new'}
         if step == 'permalink':
             return {'permalink': 'https://www.instagram.com/p/new/'}
@@ -960,7 +970,7 @@ class Flow(FlowBase):
         self.assertNotIn('boom', out)
         s = self.social()
         self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
-        self.assertEqual(s['posted']['bluesky'], {'id': POST_ID, 'status': 'failed'})
+        self.assertEqual(s['posted']['bluesky'], ATTEMPTED)
 
     def test_sentinel_or_sari_only_entry_does_not_repost(self):
         self.run_step(post_current=True)
@@ -1023,7 +1033,8 @@ class Flow(FlowBase):
         self.assertEqual(fake.calls, ['createSession', 'listRecords'])
         self.assertEqual(self.social()['posted']['bluesky'],
                          {'id': POST_ID, 'status': 'posted', 'uri': 'at://did:plc:test/app.bsky.feed.post/old'})
-        # Not covered: a Wochensatz that itself changed before the retry
+        # Not covered: a Wochensatz that changed before the retry when the
+        # state with its heads was lost too (here: a failed state without heads)
         self.set_posted({'id': POST_ID, 'status': 'failed'})
         fake = FakeXrpc(existing_text=old.replace('niedrig', 'stabil'))
         self.run_step(fake=fake)
@@ -1076,6 +1087,60 @@ class Flow(FlowBase):
                 self.assertEqual(fake.calls, ['createSession', 'listRecords'])
                 self.assertIn(f'::warning title=Bluesky post failed::listRecords: HTTP - {reason}', out)
                 self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'failed'})
+
+    def test_lost_answer_then_revised_wochensatz_is_counted(self):
+        fake = FakeXrpc(lose_at='createRecord')
+        out = self.run_step(post_current=True, fake=fake)
+        self.assertIn('::warning title=Bluesky post failed::createRecord: HTTP - TimeoutError', out)
+        self.assertEqual(self.social()['posted']['bluesky'], ATTEMPTED)
+        landed = fake.records[0]['text']
+        with mock.patch.object(ps, 'week_summary', return_value=REVISED):
+            # Failures before and at createRecord keep the heads; a second attempt adds its own
+            self.run_step(fake=FakeXrpc(fail_at='listRecords', existing_text=landed))
+            self.assertEqual(self.social()['posted']['bluesky'], ATTEMPTED)
+            self.run_step(fake=FakeXrpc(fail_at='createRecord'))
+            self.assertEqual(self.social()['posted']['bluesky']['heads'], [TODAY, REVISED])
+            fake = FakeXrpc(existing_text=landed)
+            self.run_step(fake=fake)
+        self.assertEqual(fake.calls, ['createSession', 'listRecords'])
+        self.assertEqual(self.social()['posted']['bluesky'],
+                         {'id': POST_ID, 'status': 'posted', 'uri': 'at://did:plc:test/app.bsky.feed.post/old'})
+
+    def test_heads_survive_skipped_old(self):
+        # post_current, createRecord's answer lost; past 72 hours the week is given up;
+        # the Wochensatz is revised; a second post_current must find the landed post
+        fake = FakeXrpc(lose_at='createRecord')
+        self.run_step(post_current=True, fake=fake)
+        landed = fake.records[0]['text']
+        later = NOW + dt.timedelta(hours=73)
+        self.run_step(fake=FakeXrpc(), now=later)
+        self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'skipped-old', 'heads': [TODAY]})
+        with mock.patch.object(ps, 'week_summary', return_value=REVISED):
+            fake = FakeXrpc(existing_text=landed)
+            self.run_step(post_current=True, fake=fake, now=later)
+        self.assertEqual(fake.calls, ['createSession', 'listRecords'])
+        self.assertEqual(self.social()['posted']['bluesky'],
+                         {'id': POST_ID, 'status': 'posted', 'uri': 'at://did:plc:test/app.bsky.feed.post/old'})
+
+    def test_head_of_normalises(self):
+        text = f'Abwasser{NBSP}KW 50/2026:  SARS-CoV-2 \nsteigt.\n\nSentinel …'
+        self.assertEqual(ps.head_of(text), 'Abwasser KW 50/2026: SARS-CoV-2 steigt.')
+        remote = 'Abwasser KW 50/2026: SARS-CoV-2 steigt.\n\nanders'
+        self.assertTrue(ps.same_post(remote, 'x\n\ny', [ps.head_of(text)]))
+        self.assertTrue(ps.same_post(text, remote))  # the remote side is normalised too
+
+    def test_heads_of_another_week_are_ignored(self):
+        last_week = TODAY.replace('KW 50', 'KW 49')
+        self.run_step(env={})
+        self.set_posted({'id': POST_ID.replace('W50', 'W49'), 'status': 'failed', 'heads': [last_week]})
+        fake = FakeXrpc(existing_text=f'{last_week}\n\nQuellen: …')
+        self.run_step(fake=fake)
+        self.assertEqual(fake.calls[-1], 'createRecord')
+        self.assertEqual(ps.stored_heads({'id': 'A', 'heads': ['h']}, 'B'), [])
+        self.assertEqual(ps.failed_state({'id': 'A', 'heads': ['h']}, 'B', 'g'), {'id': 'B', 'status': 'failed',
+                                                                                  'heads': ['g']})
+        self.assertEqual(ps.failed_state({'id': 'B', 'heads': ['h']}, 'B', 'h'), {'id': 'B', 'status': 'failed',
+                                                                                  'heads': ['h']})
 
     def test_list_records_hit_skips_create(self):
         text = ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['bluesky']
@@ -1192,7 +1257,7 @@ class InstagramFlow(FlowBase):
         fake = FakeGraph(fail_at='mediaPublish')
         self.ig_step(fake, post_current=True)
         self.assertEqual(fake.calls[-1], 'mediaPublish')
-        self.assertEqual(self.social()['posted']['instagram'], {'id': POST_ID, 'status': 'failed'})
+        self.assertEqual(self.social()['posted']['instagram'], ATTEMPTED)
 
     def test_permalink_failure_still_posted(self):
         for kind in ('fail_at', 'crash_at'):
@@ -1224,7 +1289,7 @@ class InstagramFlow(FlowBase):
         self.assertEqual(fake.calls, ['recentMedia'])
         self.assertEqual(self.social()['posted']['instagram']['media_id'], 'm-old')
         self.assertIn('Sentinel KW 50/2026', self.social()['text']['instagram'])
-        # A changed Wochensatz is not recognised
+        # A changed Wochensatz is not recognised without its stored head (see test_lost_answer_*)
         self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
         fake = FakeGraph(existing_caption=old.replace('niedrig', 'stabil'))
         self.ig_step(fake)
@@ -1240,6 +1305,20 @@ class InstagramFlow(FlowBase):
                 self.assertEqual(fake.calls, ['recentMedia'])
                 self.assertIn(f'::warning title=Instagram post failed::recentMedia: HTTP - {reason}', out)
                 self.assertEqual(self.social()['posted']['instagram'], {'id': POST_ID, 'status': 'failed'})
+
+    def test_lost_answer_then_revised_wochensatz_is_counted(self):
+        fake = FakeGraph(lose_at='mediaPublish')
+        self.ig_step(fake, post_current=True)
+        self.assertEqual(self.social()['posted']['instagram'], ATTEMPTED)
+        landed = fake.containers[0]['caption']
+        with mock.patch.object(ps, 'week_summary', return_value=REVISED):
+            self.ig_step(FakeGraph(fail_at='recentMedia', existing_caption=landed))
+            self.assertEqual(self.social()['posted']['instagram'], ATTEMPTED)
+            fake = FakeGraph(existing_caption=landed)
+            self.ig_step(fake)
+        self.assertEqual(fake.calls, ['recentMedia'])
+        self.assertEqual(self.social()['posted']['instagram'],
+                         {'id': POST_ID, 'status': 'posted', 'media_id': 'm-old', 'uri': 'https://www.instagram.com/p/old/'})
 
     def test_failed_duplicate_check_fails_closed(self):
         fake = FakeGraph(fail_at='recentMedia')
@@ -1293,6 +1372,13 @@ class InstagramFlow(FlowBase):
         # Without a token the missing id is no news
         self.assertNotIn('::warning', self.run_step(env=ENV, fake=FakeGraph(), platforms=('instagram',)))
 
+    def test_missing_image_keeps_heads(self):
+        # An attempt whose answer got lost, then a run without ig.jpg: the heads stay
+        self.set_posted(ATTEMPTED, 'instagram')
+        (self.dir / 'ig.jpg').unlink()
+        self.ig_step(FakeGraph())
+        self.assertEqual(self.social()['posted']['instagram'], ATTEMPTED)
+
     def test_missing_image_leaves_bluesky_alone(self):
         (self.dir / 'ig.jpg').unlink()
         (self.dir / 'social.json').unlink()
@@ -1327,11 +1413,12 @@ class InstagramFlow(FlowBase):
         self.run_step(env=ENV_IG, post_current=True, fake=FakeGraph(xrpc=bsky), platforms=('bluesky',))
         self.assertEqual(bsky.calls[-1], 'createRecord')
         pushed = self.social()['posted']
-        for step in ('containerStatus', 'mediaPublish'):
+        # Killed before mediaPublish: no Instagram state; at it: the write-ahead state
+        for step, state in (('containerStatus', {}), ('mediaPublish', {'instagram': ATTEMPTED})):
             with self.subTest(step=step), self.assertRaises(KeyboardInterrupt):
                 self.ig_step(FakeGraph(kill_at=step), post_current=True)
             s = self.social()
-            self.assertEqual(s['posted'], pushed)
+            self.assertEqual(s['posted'], {**pushed, **state})
             self.assertEqual(set(s['text']), {'bluesky', 'x', 'instagram'})
         self.assertFalse((self.dir / 'social.json.tmp').exists())
 

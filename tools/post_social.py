@@ -153,17 +153,24 @@ def same_text(a, b):
     return bool(a) and normalise(a) == normalise(b)
 
 
-def same_post(remote, text):
+def head_of(text):
+    """The first paragraph of a post text, its Wochensatz, after normalise()."""
+    return normalise(text.split('\n\n')[0])
+
+
+def same_post(remote, text, heads=()):
     """Whether a stored post is this week's: the same text, or one that starts
-    with the same Wochensatz (the first paragraph). The Sentinel and SARI
-    sentences after it can change between a post whose answer or state push got
-    lost and the retry; the Wochensatz names its Abwasser week, so another
-    week's post never matches. A Wochensatz that itself changes before the
-    retry (revised Abwasser data) still defeats the check."""
+    with the same Wochensatz (the first paragraph) or with one in `heads`, the
+    Wochensätze of this week's earlier attempts (kept in the state). The
+    Sentinel and SARI sentences after it can change between a post whose
+    answer got lost and the retry, and so can the Wochensatz itself (revised
+    Abwasser data); the Wochensatz names its Abwasser week, so another week's
+    post never matches. Not covered: a revised Wochensatz after a lost state
+    push, which loses the stored heads too."""
     if same_text(remote, text):
         return True
-    head = normalise(text.split('\n\n')[0])
-    return bool(head) and normalise(remote).startswith(head + ' ')
+    remote = normalise(remote)
+    return any(h and remote.startswith(h + ' ') for h in (head_of(text), *heads))
 
 
 # ---------- composition ----------
@@ -394,8 +401,10 @@ def answer_list(step, answer, key):
 
 # ---------- Bluesky ----------
 
-def post_bluesky(handle, password, text, alt, png, image, now, call=request):
-    """Post text with og.png and a link facet; returns {'uri': the record's at:// URI}."""
+def post_bluesky(handle, password, text, alt, png, image, now, call=request, heads=(), attempt=lambda: None):
+    """Post text with og.png and a link facet; returns {'uri': the record's at:// URI}.
+    `heads` go to the duplicate check (same_post); `attempt` records the
+    attempt in the state right before the call that publishes."""
     if len(png) > MAX_IMAGE_BYTES:
         raise PostError('image', '-', f'{len(png)} bytes > {MAX_IMAGE_BYTES}')
     xrpc = f'{PDS}/xrpc/'
@@ -410,7 +419,7 @@ def post_bluesky(handle, password, text, alt, png, image, now, call=request):
                   + urllib.parse.urlencode({'repo': did, 'collection': 'app.bsky.feed.post', 'limit': 10}),
                   token=token)
     for rec in answer_list('listRecords', recent, 'records'):
-        if same_post((rec.get('value') or {}).get('text'), text):
+        if same_post((rec.get('value') or {}).get('text'), text, heads):
             if not rec.get('uri'):
                 raise PostError('listRecords', '-', 'record without uri')
             return {'uri': rec['uri']}
@@ -426,6 +435,7 @@ def post_bluesky(handle, password, text, alt, png, image, now, call=request):
                   'images': [{'alt': alt, 'image': blob,
                               'aspectRatio': {'width': image['width'], 'height': image['height']}}]},
     }
+    attempt()
     created = call('createRecord', 'POST', xrpc + 'com.atproto.repo.createRecord',
                    body={'repo': did, 'collection': 'app.bsky.feed.post', 'record': record}, token=token)
     return {'uri': created['uri']}
@@ -440,11 +450,13 @@ def check_jpeg(jpeg):
         raise PostError('image', '-', f'{len(jpeg)} bytes > {IG_MAX_IMAGE_BYTES}')
 
 
-def post_instagram(token, ig_id, caption, alt, jpeg, image_url, call=request, sleep=time.sleep):
+def post_instagram(token, ig_id, caption, alt, jpeg, image_url, call=request, sleep=time.sleep, heads=(),
+                   attempt=lambda: None):
     """Publish ig.jpg (fetched by Meta from image_url) with caption and alt text
     on the Instagram professional account ig_id; returns {'media_id', 'uri'}
     where uri is the permalink, '' if unknown. The token goes in the
-    Authorization header, never into a URL."""
+    Authorization header, never into a URL. `heads` and `attempt` as for
+    post_bluesky."""
     check_jpeg(jpeg)
     # Backstop for a post whose answer or state push got lost: the same caption,
     # or the same Wochensatz, among the newest media counts as posted. As on Bluesky
@@ -453,13 +465,13 @@ def post_instagram(token, ig_id, caption, alt, jpeg, image_url, call=request, sl
     # Observed (not documented): the edge lists the newest media first, so its first page is enough
     recent = call('recentMedia', 'GET', f'{IG_GRAPH}/{ig_id}/media?fields=id,caption,permalink', token=token)
     for m in answer_list('recentMedia', recent, 'data'):
-        if same_post(m.get('caption'), caption):
+        if same_post(m.get('caption'), caption, heads):
             if not m.get('id'):
                 raise PostError('recentMedia', '-', 'media without id')
             return {'media_id': m['id'], 'uri': m.get('permalink') or '', 'existing': True}
     check_image_url(image_url, jpeg, IG_FILE, call, sleep)
     return publish_container(token, ig_id, {'image_url': image_url, 'caption': caption, 'alt_text': alt},
-                             call, sleep)
+                             call, sleep, attempt)
 
 
 def post_instagram_story(token, ig_id, jpeg, image_url, since, call=request, sleep=time.sleep):
@@ -486,9 +498,10 @@ def post_instagram_story(token, ig_id, jpeg, image_url, since, call=request, sle
     return publish_container(token, ig_id, {'image_url': image_url, 'media_type': 'STORIES'}, call, sleep)
 
 
-def publish_container(token, ig_id, body, call=request, sleep=time.sleep):
+def publish_container(token, ig_id, body, call=request, sleep=time.sleep, attempt=lambda: None):
     """Create a media container from body, wait until Meta has processed it,
-    publish it and look up its permalink; returns {'media_id', 'uri'}."""
+    publish it (`attempt` right before) and look up its permalink; returns
+    {'media_id', 'uri'}."""
     container = call('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media', token=token, body=body)['id']
     tries, pause = IG_POLL
     for i in range(tries):
@@ -502,6 +515,7 @@ def publish_container(token, ig_id, body, call=request, sleep=time.sleep):
             sleep(pause)
     else:
         raise PostError('containerStatus', '-', f'not finished after {tries} checks')
+    attempt()
     media_id = call('mediaPublish', 'POST', f'{IG_GRAPH}/{ig_id}/media_publish', token=token,
                     body={'creation_id': container})['id']
     # Published: from here on nothing may turn this into a failure, or the next
@@ -606,6 +620,20 @@ def print_dry_run(social, composed, decisions, image_urls):
             print(f'{PLATFORMS[platform]} image URL: {image_urls[platform]}')
 
 
+def stored_heads(state, post_id):
+    """The Wochensätze of earlier attempts in a platform's state, for this post id only."""
+    return list(state.get('heads') or []) if state and state.get('id') == post_id else []
+
+
+def failed_state(state, post_id, head=None):
+    """A platform's state after a failed or attempted post: `failed`, keeping
+    the heads stored for the same post id, plus `head` if new."""
+    heads = stored_heads(state, post_id)
+    if head and head not in heads:
+        heads.append(head)
+    return {'id': post_id, 'status': 'failed', **({'heads': heads} if heads else {})}
+
+
 def handle(platform, decision, target, posted, save, post):
     """Carry out one platform's decision. The new state goes into `posted` and is
     saved before anything is printed, so a step killed afterwards keeps it."""
@@ -615,14 +643,17 @@ def handle(platform, decision, target, posted, save, post):
     elif decision == 'done':
         print(f"{label}: entry already handled ({posted[platform].get('status')})")
     elif decision in ('baseline', 'skipped-old'):
-        posted[platform] = {'id': target['id'], 'status': decision}
+        # A week given up after 72 hours keeps its heads: a later post_current
+        # dispatch still finds a post that landed under a since revised Wochensatz
+        heads = stored_heads(posted.get(platform), target['id'])
+        posted[platform] = {'id': target['id'], 'status': decision, **({'heads': heads} if heads else {})}
         save()
         print(f'{label}: {decision}, nothing posted')
     elif decision == 'no-text':
         print(f'{label}: no text fits, nothing posted')
     elif decision == 'no-image':
         # Recorded as failed, so a later run with the image retries instead of baselining
-        posted[platform] = {'id': target['id'], 'status': 'failed'}
+        posted[platform] = failed_state(posted.get(platform), target['id'])
         save()
         print(f'::warning title={label} post failed::{IG_IMAGES[platform]} missing')
         summary_line(f'{label}: {IG_IMAGES[platform]} missing, retried next run')
@@ -632,7 +663,7 @@ def handle(platform, decision, target, posted, save, post):
         except Exception as e:  # noqa: BLE001 - a failed post must never lose the texts
             reason = reason_of(e)
             # Recorded, so the next run retries this entry (within 72 hours) instead of baselining
-            posted[platform] = {'id': target['id'], 'status': 'failed'}
+            posted[platform] = failed_state(posted.get(platform), target['id'])
             save()
             title = f'{label} post failed'
             if TOKEN_INVALID_RE.search(reason):
@@ -752,15 +783,26 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
         out = {**social, 'posted': posted} if posted else social
         written = write_if_changed(path, json.dumps(out, ensure_ascii=False, indent=2) + '\n') or written
 
+    def attempt(platform):
+        """Write-ahead right before the call that publishes: `failed` with this
+        text's Wochensatz added to the heads, so a retry after a lost answer
+        still finds the post when the Wochensatz has been revised meanwhile."""
+        def record():
+            posted[platform] = failed_state(posted.get(platform), target['id'], head_of(text[platform]))
+            save()
+        return record
+
     save()  # the texts first, before any network call
     if 'bluesky' in decisions:
         handle('bluesky', decisions['bluesky'], target, posted, save,
                lambda: post_bluesky(bsky_handle, password, text['bluesky'], composed['alt'], png,
-                                    social['image'], now, call))
+                                    social['image'], now, call, stored_heads(posted.get('bluesky'), target['id']),
+                                    attempt('bluesky')))
     if 'instagram' in decisions:
         handle('instagram', decisions['instagram'], target, posted, save,
                lambda: post_instagram(ig_token, ig_id, text['instagram'], composed['alt'], jpegs['instagram'],
-                                      image_urls['instagram'], call, sleep))
+                                      image_urls['instagram'], call, sleep,
+                                      stored_heads(posted.get('instagram'), target['id']), attempt('instagram')))
     if 'instagram_story' in decisions:
         handle('instagram_story', decisions['instagram_story'], target, posted, save,
                lambda: post_instagram_story(ig_token, ig_id, jpegs['instagram_story'],
