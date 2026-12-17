@@ -12,7 +12,9 @@
    instead of publishing other line breaks */
 :root { --font: 'Inter'; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { background: #8d9198; font-family: var(--font); padding: 40px; display: flex; flex-wrap: wrap; gap: 40px; }
+/* Unhinted glyph advances: Chromium on Linux otherwise rounds every advance to whole pixels
+   (hinting), which made a line up to 7 px wider than on macOS and broke it elsewhere */
+body { background: #8d9198; font-family: var(--font); text-rendering: geometricPrecision; padding: 40px; display: flex; flex-wrap: wrap; gap: 40px; }
 
 /* ---------- One type scale and card style for every image ---------- */
 .slide {
@@ -147,6 +149,8 @@ const INK = '#2c3e50', MUTED = '#666666', RULE = '#e9e7e1';
 const NOTE = 'Rein beschreibend, keine medizinische Beratung.';
 // Every weight the page sets; each must come from the embedded Inter
 const WEIGHTS = [450, 500, 600, 650, 700, 750, 800];
+// Width of this line in Inter 500 at 28 px without hinting, as on macOS and Linux (change with the font)
+const METRICS_REF = { text: 'KW 48, letzte vollständige Woche', width: 424.6875 };
 // As the page's fmtDe: dot grouping, decimal comma, real minus sign
 const fmtDe = (v, d = 0) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).format(v).replace('-', '\u2212');
 // Width of a text in Inter, for chart margins that must hold a long number
@@ -474,6 +478,15 @@ async function boot() {
     // check() alone is true for a family without any face, so the face itself must have loaded
     if (!inter.length || inter.some(f => f.status !== 'loaded') || !WEIGHTS.every(w => document.fonts.check(`${w} 40px Inter`)))
         throw new Error('Inter not loaded');
+    // Same line breaks on every platform: a reference line must have its unhinted width
+    const ref = document.createElement('span');
+    ref.style.cssText = 'position: absolute; white-space: nowrap; font: 500 28px Inter';
+    ref.textContent = METRICS_REF.text;
+    document.body.appendChild(ref);
+    const refWidth = ref.getBoundingClientRect().width;
+    ref.remove();
+    if (Math.abs(refWidth - METRICS_REF.width) > 0.5)
+        throw new Error(`Text metrics differ: reference line ${refWidth} px wide, expected ${METRICS_REF.width}`);
     if (typeof echarts === 'undefined') throw new Error('ECharts not loaded');
     for (const fmt of ['ig', 'xb']) {
         cover(fmt);
