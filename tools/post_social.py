@@ -32,9 +32,9 @@ repository; nothing here posts to X.
 A fresh carousel (build_carousel, carousel/ on the data branch) is listed in
 social.json as `images` (X/Bluesky) and `images_instagram`, with an alt text
 per slide; carousel_sets checks it in isolation, so a broken set only means
-the single image. Nothing posts the carousel yet; --probe-instagram-carousel
-creates its Instagram containers without publishing, to learn what the Graph
-API accepts before it does.
+the single image. The repository variable SOCIAL_CAROUSEL (a comma list of
+bluesky, instagram) lets a platform post its set instead of the single image;
+--probe-instagram-carousel creates the Instagram containers without publishing.
 
 Usage: python3 tools/post_social.py --data-dir <checkout of the data branch> [--data-rev <sha>]
        [--dry-run] [--post-current] [--platform <name>] [--push-state]
@@ -126,6 +126,8 @@ IG_FILE = 'ig.jpg'
 IG_STORY_FILE = 'ig_story.jpg'
 IG_IMAGES = {'instagram': IG_FILE, 'instagram_story': IG_STORY_FILE}  # image per Instagram platform
 CAROUSEL_KEYS = {'xb': 'images', 'ig': 'images_instagram'}  # social.json key per carousel set
+CAROUSEL_SWITCH = 'SOCIAL_CAROUSEL'     # env: comma list of the platforms that post their carousel set
+CAROUSEL_SETS = {'bluesky': 'images'}   # social.json key of the set a platform posts
 IG_GRAPH = 'https://graph.facebook.com/v27.0'
 IG_USER_ID_RE = re.compile(r'[0-9]{5,25}')  # goes into URL paths: ASCII digits only
 IG_CAPTION_LIMIT = 2200                 # characters
@@ -352,6 +354,32 @@ def carousel_sets(data_dir, summary, facts):
     except Exception as e:  # noqa: BLE001 - the carousel must never cost the post
         print(f'::warning title=Carousel unavailable::{type(e).__name__}')
         return {}
+
+
+def carousel_switch(env):
+    """The platforms SOCIAL_CAROUSEL names (of CAROUSEL_SETS; case and spaces
+    ignored); unset or empty: none."""
+    return {p.strip().lower() for p in env.get(CAROUSEL_SWITCH, '').split(',')} & set(CAROUSEL_SETS)
+
+
+def carousel_files(data_dir, listed, check):
+    """[(bytes, listing)] of a listed set's four files when each matches its
+    listed sha256 and bytes and passes `check` (type and byte limit); None,
+    with a log line, for anything else, so the post takes the single image."""
+    try:
+        if not isinstance(listed, list) or len(listed) != 4:
+            raise ValueError('not four files')
+        files = []
+        for f in listed:
+            blob = (Path(data_dir) / f['path']).read_bytes()
+            if len(blob) != f['bytes'] or hashlib.sha256(blob).hexdigest() != f['sha256']:
+                raise ValueError('file differs from its listing')
+            check(blob)
+            files.append((blob, f))
+        return files
+    except (OSError, ValueError, KeyError, TypeError, PostError) as e:
+        print(f'Carousel: set unusable ({type(e).__name__}), single image')
+        return None
 
 
 def jpeg_info(jpeg, path):
@@ -604,14 +632,28 @@ def answer_list(step, answer, key):
 
 # ---------- Bluesky ----------
 
+def check_png(png):
+    if not png.startswith(PNG_MAGIC):
+        raise PostError('image', '-', 'not a PNG')
+    if len(png) > MAX_IMAGE_BYTES:
+        raise PostError('image', '-', f'{len(png)} bytes > {MAX_IMAGE_BYTES}')
+
+
 def post_bluesky(handle, password, text, alt, png, image, now, call=request, heads=(), attempt=lambda: None,
-                 rkey=None):
+                 rkey=None, carousel=None, flag=lambda: None):
     """Post text with og.png and a link facet; returns {'uri': the record's at:// URI}.
     `heads` go to the duplicate check (same_post); `attempt` records the
     attempt in the state right before the call that publishes; `rkey` is the
-    record key (week_rkey), which the duplicate check matches too."""
-    if len(png) > MAX_IMAGE_BYTES:
-        raise PostError('image', '-', f'{len(png)} bytes > {MAX_IMAGE_BYTES}')
+    record key (week_rkey), which the duplicate check matches too.
+
+    With `carousel` ([(bytes, listing)], carousel_files) the record carries
+    the four images instead, with their own alt texts, and the result
+    `variant: carousel`. A refused upload (error_class) calls `flag` (the
+    state's `fallback`, saved) and posts the single image in the same run;
+    any other failure fails, and the next run tries the carousel again. A
+    createRecord failure is never a refusal (error_class: a taken key may
+    answer the same), so it never flags; the next run's getRecord settles it."""
+    check_png(png)
     xrpc = f'{PDS}/xrpc/'
     session = call('createSession', 'POST', xrpc + 'com.atproto.server.createSession',
                    body={'identifier': handle, 'password': password})
@@ -636,23 +678,37 @@ def post_bluesky(handle, password, text, alt, png, image, now, call=request, hea
         existing = week_record(call, xrpc, token, did, rkey)
         if existing:
             return {'uri': existing}
-    blob = call('uploadBlob', 'POST', xrpc + 'com.atproto.repo.uploadBlob',
-                data=png, content_type='image/png', token=token)['blob']
+
+    def upload(blob):
+        return call('uploadBlob', 'POST', xrpc + 'com.atproto.repo.uploadBlob',
+                    data=blob, content_type='image/png', token=token)['blob']
+
+    def embed(blob, alt, width, height):
+        return {'alt': alt, 'image': blob, 'aspectRatio': {'width': width, 'height': height}}
+
+    images = None
+    if carousel:
+        try:
+            images = [embed(upload(blob), f['alt'], f['width'], f['height']) for blob, f in carousel]
+        except PostError as e:
+            if error_class(e) != 'refused':
+                raise
+            flag()
+            print(f'Bluesky: carousel upload refused ({e}), single image')
+    images = images or [embed(upload(png), alt, image['width'], image['height'])]
     record = {
         '$type': 'app.bsky.feed.post',
         'text': text,
         'createdAt': now.strftime('%Y-%m-%dT%H:%M:%S.000Z'),
         'langs': ['de'],
         'facets': [link_facet(text)],
-        'embed': {'$type': 'app.bsky.embed.images',
-                  'images': [{'alt': alt, 'image': blob,
-                              'aspectRatio': {'width': image['width'], 'height': image['height']}}]},
+        'embed': {'$type': 'app.bsky.embed.images', 'images': images},
     }
     attempt()
     created = call('createRecord', 'POST', xrpc + 'com.atproto.repo.createRecord',
                    body={'repo': did, 'collection': 'app.bsky.feed.post', 'record': record,
                          **({'rkey': rkey} if rkey else {})}, token=token)
-    return {'uri': published_id('createRecord', created, 'uri')}
+    return {'uri': published_id('createRecord', created, 'uri'), **({'variant': 'carousel'} if len(images) > 1 else {})}
 
 
 def week_record(call, xrpc, token, did, rkey):
@@ -1319,7 +1375,7 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
     for platform, name in IG_IMAGES.items():
         if jpegs[platform] is not None:
             social['image_' + platform] = jpeg_info(jpegs[platform], name)
-    # Listed only; nothing posts them yet
+    # Posted by the platforms SOCIAL_CAROUSEL names (carousel() below), listed for X either way
     social.update(carousel_sets(data_dir, summary, facts))
     social.update(alt=composed['alt'], text=text)
     if composed['x_thread']:  # social is rebuilt each run, so an old thread never lingers
@@ -1346,9 +1402,22 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
         if d == 'post' and platform in IG_IMAGES and jpegs[platform] is None:
             d = 'no-image'
         decisions[platform] = d
+    switch = carousel_switch(env)
+
+    def carousel(platform):
+        """The platform's set as carousel_files gives it, when it posts the carousel: the switch
+        names it, this run lists its set and no refusal has flagged this post id; else None."""
+        key = CAROUSEL_SETS[platform]
+        if platform not in switch or key not in social or carried(posted.get(platform), target['id']).get('fallback'):
+            return None
+        return carousel_files(data_dir, social[key], {'bluesky': check_png}[platform])
+
     if dry_run:
         social['posted'] = posted
         print_dry_run(social, composed, decisions, image_urls)
+        for platform in CAROUSEL_SETS:
+            if platform in decisions:
+                print(f"{PLATFORMS[platform]} variant: {'carousel' if carousel(platform) else 'single image'}")
         return 0
     if decisions.get('instagram') == 'post' and push is None:
         decisions['instagram'] = 'no-push'  # never publish without the pushed write-ahead
@@ -1382,12 +1451,20 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
                     raise
         return record
 
+    def flag(platform):
+        """The carousel was refused: this post id takes the single image from now on (`fallback`)."""
+        def record():
+            posted[platform] = failed_state(posted.get(platform), target['id'], fallback=True, pending=None)
+            save()
+        return record
+
     save()  # the texts first, before any network call
     if 'bluesky' in decisions:
         handle('bluesky', decisions['bluesky'], target, posted, save,
                lambda: post_bluesky(bsky_handle, password, text['bluesky'], composed['alt'], png,
                                     social['image'], now, call, stored_heads(posted.get('bluesky'), target['id']),
-                                    attempt('bluesky'), week_rkey(target['id'])))
+                                    attempt('bluesky'), week_rkey(target['id']), carousel('bluesky'),
+                                    flag('bluesky')))
     if 'instagram' in decisions:
         def instagram():
             kept = carried(posted.get('instagram'), target['id'])

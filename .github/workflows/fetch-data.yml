@@ -144,6 +144,8 @@ jobs:
         env:
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          # Repository variable: a comma list of the platforms that post the carousel (unset: single image)
+          SOCIAL_CAROUSEL: ${{ vars.SOCIAL_CAROUSEL }}
         run: >-
           python post_social.py --data-dir ../../data --platform bluesky
           ${{ inputs.post_current && '--post-current' || '' }}

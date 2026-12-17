@@ -11,6 +11,7 @@ Standard library only, no network: python3 tools/test_post_social.py
 
 import contextlib
 import datetime as dt
+import hashlib
 import io
 import http.client
 import json
@@ -117,10 +118,11 @@ def tiny_png(width=1200, height=630):
 class FakeXrpc:
     """Stands in for post_social.request; records the steps called."""
 
-    def __init__(self, fail_at=None, existing_text=None, crash_at=None, lose_at=None):
+    def __init__(self, fail_at=None, existing_text=None, crash_at=None, lose_at=None, script=None):
         self.fail_at, self.existing_text, self.crash_at = fail_at, existing_text, crash_at
         self.lose_at = lose_at  # the step succeeds, but its answer is lost (a timeout)
-        self.calls, self.records, self.rkeys = [], [], []
+        self.script = script or {}  # (step, n-th call of it from 1): the exception it raises
+        self.calls, self.records, self.rkeys, self.uploads = [], [], [], []
         self.rkeys_checked = []
         self.stored = {}  # rkey: uri of a record already in the repository (getRecord finds it)
         self.get_error = self.create_error = None  # raised by getRecord / createRecord
@@ -128,6 +130,8 @@ class FakeXrpc:
 
     def __call__(self, step, method, url, *, body=None, data=None, content_type=None, token=None):
         self.calls.append(step)
+        if (step, self.calls.count(step)) in self.script:
+            raise self.script[step, self.calls.count(step)]
         if step == self.crash_at:
             raise RuntimeError('boom')
         if step == self.fail_at:
@@ -155,7 +159,9 @@ class FakeXrpc:
             raise ps.PostError(step, 400, 'RecordNotFound')
         if step == 'uploadBlob':
             assert content_type == 'image/png' and data.startswith(ps.PNG_MAGIC)
-            return {'blob': {'$type': 'blob', 'ref': {'$link': 'bafk'}, 'mimeType': 'image/png', 'size': len(data)}}
+            self.uploads.append(data)
+            return {'blob': {'$type': 'blob', 'ref': {'$link': f'bafk{len(self.uploads)}'}, 'mimeType': 'image/png',
+                             'size': len(data)}}
         if step == 'createRecord':
             assert set(body) == {'repo', 'collection', 'record', 'rkey'}, body
             self.records.append(body['record'])
@@ -1150,6 +1156,21 @@ class FlowBase(unittest.TestCase):
     def social(self):
         return json.loads((self.dir / 'social.json').read_text(encoding='utf-8'))
 
+    def list_set(self, key='images'):
+        """Four distinct files of a carousel set in the data dir, listed as carousel_sets lists them."""
+        name, make, size = {'images': ('xb-{}.png', tiny_png, (1200, 1200)),
+                            'images_instagram': ('ig-{}.jpg', lambda w, h: TINY_JPEG, (1080, 1350))}[key]
+        (self.dir / 'carousel').mkdir(exist_ok=True)
+        listed = []
+        for n in range(1, 5):
+            path = 'carousel/' + name.format(n)
+            blob = make(*size) + path.encode()
+            (self.dir / path).write_bytes(blob)
+            listed.append({'path': path, 'sha256': hashlib.sha256(blob).hexdigest(), 'bytes': len(blob),
+                           'width': size[0], 'height': size[1], 'alt': f'Grafik von virenradar.at. Folie {n}.'})
+        self.carousel[key] = listed
+        return listed
+
     def set_posted(self, value, platform='bluesky'):
         s = self.social()
         s.setdefault('posted', {})[platform] = value
@@ -1556,6 +1577,165 @@ class Flow(FlowBase):
         self.assertFalse((self.dir / 'social.json').exists())
         self.assertIn('Bluesky:  post', out)
         self.assertNotIn(PASSWORD, out)
+
+
+class BlueskyCarousel(FlowBase):
+    """Bluesky with SOCIAL_CAROUSEL=bluesky and a listed xb set; each test retries a failed week."""
+
+    ENV_ON = {**ENV, 'SOCIAL_CAROUSEL': 'bluesky'}
+    CAROUSEL = ['createSession', 'listRecords', 'getRecord'] + ['uploadBlob'] * 4 + ['createRecord']
+    SINGLE = ['createSession', 'listRecords', 'getRecord', 'uploadBlob', 'createRecord']
+
+    def setUp(self):
+        super().setUp()
+        self.listed = self.list_set()
+        self.run_step(env={})
+        self.set_posted({'id': POST_ID, 'status': 'failed'})
+
+    def step(self, fake, env=ENV_ON, **kw):
+        return self.run_step(env=env, fake=fake, platforms=('bluesky',), **kw)
+
+    def refused(self, step):
+        return ps.PostError(step, 400, 'InvalidRequest')
+
+    def test_four_images(self):
+        fake = FakeXrpc()
+        out = self.step(fake)
+        self.assertEqual(fake.calls, self.CAROUSEL)
+        self.assertEqual(fake.uploads, [(self.dir / f['path']).read_bytes() for f in self.listed])
+        images = fake.records[0]['embed']['images']
+        self.assertEqual([i['image']['ref']['$link'] for i in images], ['bafk1', 'bafk2', 'bafk3', 'bafk4'])
+        self.assertEqual([i['alt'] for i in images], [f['alt'] for f in self.listed])
+        self.assertEqual(images[0]['aspectRatio'], {'width': 1200, 'height': 1200})
+        self.assertEqual(fake.rkeys, [ps.week_rkey(POST_ID)])
+        self.assertEqual(fake.records[0]['text'], self.social()['text']['bluesky'])
+        self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'posted', 'variant': 'carousel',
+                                                              'uri': 'at://did:plc:test/app.bsky.feed.post/new'})
+        self.assertNotIn('::warning', out)
+
+    def test_single_image_without_switch_set_or_matching_files(self):
+        def corrupt():
+            (self.dir / self.listed[2]['path']).write_bytes(tiny_png(1200, 1200) + b'other')
+
+        def same_size():
+            path = self.dir / self.listed[0]['path']
+            blob = path.read_bytes()
+            path.write_bytes(blob[:-1] + bytes([blob[-1] ^ 1]))  # still a PNG of the listed size
+
+        def too_large():
+            blob = ps.PNG_MAGIC + b'\0' * ps.MAX_IMAGE_BYTES
+            (self.dir / self.listed[1]['path']).write_bytes(blob)
+            self.listed[1].update(bytes=len(blob), sha256=hashlib.sha256(blob).hexdigest())
+
+        cases = {'switch off': (ENV, None), 'switch names instagram': ({**ENV, 'SOCIAL_CAROUSEL': 'instagram'}, None),
+                 'no set listed': (self.ENV_ON, lambda: self.carousel.clear()),
+                 'missing file': (self.ENV_ON, lambda: (self.dir / self.listed[3]['path']).unlink()),
+                 'hash differs': (self.ENV_ON, corrupt), 'same size other bytes': (self.ENV_ON, same_size),
+                 'over 1 MB': (self.ENV_ON, too_large),
+                 'three listed': (self.ENV_ON, lambda: self.listed.pop())}
+        for name, (env, change) in cases.items():
+            with self.subTest(name):
+                self.listed = self.list_set()
+                self.set_posted({'id': POST_ID, 'status': 'failed'})
+                if change:
+                    change()
+                fake = FakeXrpc()
+                self.step(fake, env=env)
+                self.assertEqual(fake.calls, self.SINGLE)
+                self.assertEqual(fake.uploads, [(self.dir / 'og.png').read_bytes()])
+                self.assertEqual(self.social()['posted']['bluesky'],
+                                 {'id': POST_ID, 'status': 'posted', 'uri': 'at://did:plc:test/app.bsky.feed.post/new'})
+
+    def test_refused_upload_posts_the_single_image_at_once(self):
+        fake = FakeXrpc(script={('uploadBlob', 3): self.refused('uploadBlob')})
+        out = self.step(fake)
+        self.assertEqual(fake.calls, self.CAROUSEL)
+        self.assertEqual(fake.uploads[-1], (self.dir / 'og.png').read_bytes())
+        self.assertEqual(len(fake.records[0]['embed']['images']), 1)
+        self.assertIn('Bluesky: carousel upload refused (uploadBlob: HTTP 400 InvalidRequest), single image', out)
+        self.assertEqual(self.social()['posted']['bluesky']['status'], 'posted')
+        self.assertNotIn('variant', self.social()['posted']['bluesky'])
+        # The flag is saved before the single image is tried: a crash there keeps it
+        self.set_posted({'id': POST_ID, 'status': 'failed'})
+        self.step(FakeXrpc(script={('uploadBlob', 1): self.refused('uploadBlob'),
+                                   ('uploadBlob', 2): RuntimeError('boom')}))
+        self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'failed', 'fallback': True})
+        fake = FakeXrpc()
+        self.step(fake)
+        self.assertEqual(fake.calls, self.SINGLE)
+
+    def test_unknown_upload_failure_tries_the_carousel_again(self):
+        for error in (ps.PostError('uploadBlob', 500, 'InternalServerError'), ps.PostError('uploadBlob', '-', 'x'),
+                      ps.PostError('uploadBlob', 400, ''), ps.PostError('uploadBlob', 413, 'PayloadTooLarge')):
+            with self.subTest(error=str(error)):
+                self.set_posted({'id': POST_ID, 'status': 'failed'})
+                fake = FakeXrpc(script={('uploadBlob', 2): error})
+                out = self.step(fake)
+                self.assertEqual(fake.calls[-1], 'uploadBlob')
+                self.assertIn(f'::warning title=Bluesky post failed::{error}', out)
+                self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'failed'})
+                fake = FakeXrpc()
+                self.step(fake)
+                self.assertEqual(fake.calls, self.CAROUSEL)
+
+    def test_create_record_400_is_outcome_unknown(self):
+        # A taken record key may be answered with HTTP 400 and a token: no refusal, no fallback;
+        # the next run's getRecord settles it, or tries the carousel again
+        fake = FakeXrpc(script={('createRecord', 1): self.refused('createRecord')})
+        out = self.step(fake)
+        self.assertEqual(fake.calls, self.CAROUSEL)
+        self.assertIn('outcome unknown', out)
+        self.assertEqual(self.social()['posted']['bluesky'], ATTEMPTED)
+        fake = FakeXrpc()
+        fake.stored = {ps.week_rkey(POST_ID): 'at://did:plc:test/app.bsky.feed.post/landed'}
+        self.step(fake)
+        self.assertEqual(fake.calls, ['createSession', 'listRecords', 'getRecord'])
+        self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'posted',
+                                                              'uri': 'at://did:plc:test/app.bsky.feed.post/landed'})
+        self.set_posted(ATTEMPTED)
+        fake = FakeXrpc()
+        self.step(fake)
+        self.assertEqual(fake.calls, self.CAROUSEL)
+
+    def test_unknown_create_record_failure_is_settled_by_the_backstop(self):
+        fake = FakeXrpc(lose_at='createRecord')
+        out = self.step(fake)
+        self.assertIn('outcome unknown', out)
+        self.assertEqual(self.social()['posted']['bluesky'], ATTEMPTED)
+        landed = {'uri': f'at://did:plc:test/app.bsky.feed.post/{fake.rkeys[0]}', 'value': fake.records[0]}
+        # Even the switch turned off and a revised Wochensatz post nothing more
+        with mock.patch.object(ps, 'week_summary', return_value=REVISED):
+            fake = FakeXrpc()
+            fake.list_answer = {'records': [landed]}
+            self.step(fake, env=ENV)
+        self.assertEqual(fake.calls, ['createSession', 'listRecords'])
+        self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'posted', 'uri': landed['uri']})
+
+    def test_flag_goes_with_a_new_week(self):
+        self.set_posted({'id': POST_ID.replace('W50', 'W49'), 'status': 'posted', 'fallback': True})
+        fake = FakeXrpc()
+        self.step(fake)
+        self.assertEqual(fake.calls, self.CAROUSEL)
+
+    def test_switch_ignores_case_and_spaces(self):
+        for value, want in (('bluesky', {'bluesky'}), ('Bluesky', {'bluesky'}), (' BLUESKY ,\tInstagram\n', None),
+                            ('', set()), (' , ', set()), ('blue sky', set()), ('x,bluesky', {'bluesky'})):
+            with self.subTest(value=value):
+                want = set(ps.CAROUSEL_SETS) if want is None else want
+                self.assertEqual(ps.carousel_switch({ps.CAROUSEL_SWITCH: value}), want)
+        self.assertEqual(ps.carousel_switch({}), set())
+        fake = FakeXrpc()
+        self.step(fake, env={**ENV, 'SOCIAL_CAROUSEL': ' Bluesky '})
+        self.assertEqual(fake.calls, self.CAROUSEL)
+
+    def test_dry_run_names_the_variant(self):
+        fake = FakeXrpc()
+        out = self.step(fake, dry_run=True)
+        self.assertIn('Bluesky variant: carousel', out)
+        self.set_posted({'id': POST_ID, 'status': 'failed', 'fallback': True})
+        out = self.step(fake, dry_run=True)
+        self.assertIn('Bluesky variant: single image', out)
+        self.assertEqual(fake.calls, [])
 
 
 class InstagramFlow(FlowBase):

@@ -430,15 +430,11 @@ it is fresh and complete: manifest of the current fingerprint, exactly the four 
 distinct files each matching hash, size, type and dimensions, every alt text at most `ALT_LIMIT`.
 `carousel_sets` in post_social.py does all of that, importing build_carousel lazily, inside one
 `try`: any error is the warning "Carousel unavailable" (exception type only) and no set, so the
-single image and the texts never depend on it. Nothing posts the sets yet. Alt texts (`alt_texts`,
+single image and the texts never depend on it. Posting a set: see "Carousel posts" below. Alt texts (`alt_texts`,
 the same for both sets) start "Grafik von virenradar.at.": 1 the Wochensatz, the Sentinel sentence
 without tail, the long SARI sentence and the map's counts per class; 2 the newest Viruslast per
 virus and the Wochensatz; 3 the Sentinel shares, Einsendungen and weeks; 4 the SARI admissions of
-the final week and the provisional weeks. A posting job outside this repository (X) reads
-`social.json` and the images at the commit that last changed `social.json`, never the branch URL
-(cached per file, so revisions could mix), verifies every `sha256`, attaches the four `images` in
-order with their `alt`, falls back to `image` (og.png, verified too) on any failure, and posts each
-`post_id` once. fetch-data.yml runs it as "Render carousel"
+the final week and the provisional weeks. fetch-data.yml runs it as "Render carousel"
 between "Fetch all data" and "Commit and push data" (main only, `continue-on-error`, 8 min): `--check`,
 and only when stale the hashed `requirements-smoke.txt` (Playwright), the Chromium headless shell
 (`--only-shell`, no browser cache), `--render` into `$RUNNER_TEMP` and `--promote`. The data commit
@@ -460,6 +456,46 @@ change to the template belongs there too. Locally (`python -m playwright install
 (`--out` keeps every image for a look by eye), then `uv run --with playwright --with pillow python
 tools/build_carousel.py --data-dir <data checkout> --render --out <dir>`, `--promote <dir>` and
 `python3 tools/post_social.py --data-dir <data checkout> --dry-run`, which lists both sets.
+
+Carousel posts. The repository variable `SOCIAL_CAROUSEL` (`gh variable set SOCIAL_CAROUSEL --body
+bluesky`, later `bluesky,instagram`; `gh variable delete SOCIAL_CAROUSEL` turns it off, an empty
+`--body` would prompt) reaches the post steps as env: a comma list of `bluesky`, `instagram`
+(case and spaces ignored; any other name is ignored too, so check the dry run).
+Unset: every post is the single image, as before. A platform posts its set only when the variable
+names it, this run's social.json lists the set (`images` for Bluesky, `images_instagram` for
+Instagram), the state of this post id has no `fallback`, and each file in the data checkout (the
+pushed data commit) matches its listed `sha256` and `bytes` and passes the platform's type and
+byte check (`carousel_files`); a mismatch is the single image without a flag. `decide()`, the post
+id, the 72 hours and the texts do not change; a carousel post is recorded with `variant:
+"carousel"`. Only a `refused` failure (`error_class`, above) leads to the single image, never an
+`unknown` one: that fails the run, and the next one tries the carousel again (no counter; if a
+carousel keeps failing `unknown`, delete the variable). `fallback: true` in the state (kept by
+`carried` for this post id) makes every later attempt of the week single-image. The single image
+follows in the same run only before the carousel's write-ahead; after it only a `refused` publish
+call sets the flag, for the next run, so a fallback never follows a publish that may have landed. A flag set after
+hour 66 leaves no scheduled run inside the 72 hours: dispatch `post_current` (single image, the same
+checks). `python3 tools/post_social.py --data-dir <data checkout> --dry-run` names the variant per
+platform ("Bluesky variant: carousel").
+
+Bluesky carousel: `createSession`, `listRecords` and `getRecord` (as above, the record key included), four
+`uploadBlob` (`carousel/xb-1…4.png`, at most 1 MB each), the write-ahead, one `createRecord` with
+the record key and four `app.bsky.embed.images` entries (each with its `alt` and the listed
+`aspectRatio`). Four images is Bluesky's limit per post (unverified here). A refused `uploadBlob`
+saves `fallback` first and posts the single image in the same run; any other failure is a failed
+post, without a flag. That includes every `createRecord` failure, a 400 too, since a taken record
+key may answer that way: the post is failed with its heads and "outcome unknown", the next run's
+`getRecord` finds the record or tries the carousel again. Worst case 9 calls of 30 s
+(with the single image after a refused upload), inside the step's 5 minutes.
+
+X posting job (outside this repository, private). It reads `social.json` and every image at the
+commit that last changed `social.json`, never the branch URL (cached per file, so revisions could
+mix); a fetch-data run adds up to four state-only commits. `images`, when present, are four `{path,
+sha256, bytes, width, height, alt}` (`carousel/xb-N.png`, at most 1 MB each): verify each `sha256`
+and attach them in order with their `alt`. No `images`, a hash mismatch or a refused upload: post
+`image` (`og.png`, verified the same way) instead, and decide that before the create call, never
+after it. Text `text.x`, replies `x_thread`; deduplicate on `post_id`. Store the attempt durably
+before each create call, then the id of the head and of every reply as each lands; a retry goes on
+after the last stored reply, and after an unknown outcome it reads the account's recent posts first.
 
 ## Development
 ```bash

@@ -474,7 +474,8 @@ class CarouselSets(DataCopy):
 
 
 class CarouselFlow(FlowBase):
-    """run() on real data with a fresh carousel: social.json lists both sets, posts stay single-image."""
+    """run() on real data with a fresh carousel: social.json lists both sets; a platform posts
+    its set only when SOCIAL_CAROUSEL names it."""
 
     real_carousel = True  # FlowBase patches carousel_sets away for the posting gate
 
@@ -495,14 +496,27 @@ class CarouselFlow(FlowBase):
         self.run_step(env={})
         self.assertEqual((self.dir / 'social.json').read_bytes(), first)
 
-    def test_posts_stay_single_image(self):
-        self.run_step(env={})
-        self.set_posted({'id': 'tag:virenradar.at,2026:post/Abwasser-2026-W49', 'status': 'posted'})
-        fake = FakeXrpc()
-        self.run_step(fake=fake)
-        self.assertEqual(fake.calls, ['createSession', 'listRecords', 'getRecord', 'uploadBlob', 'createRecord'])
-        self.assertEqual(len(fake.records[0]['embed']['images']), 1)
-        self.assertEqual(self.social()['posted']['bluesky']['status'], 'posted')
+    def test_posts_single_image_unless_switched_on(self):
+        for switch, uploads in (('', 1), ('instagram', 1), ('bluesky', 4), (' instagram , bluesky', 4)):
+            with self.subTest(switch=switch):
+                self.run_step(env={})
+                self.set_posted({'id': 'tag:virenradar.at,2026:post/Abwasser-2026-W49', 'status': 'posted'})
+                fake = FakeXrpc()
+                self.run_step(env={**ENV, 'SOCIAL_CAROUSEL': switch}, fake=fake)
+                self.assertEqual(fake.calls, ['createSession', 'listRecords', 'getRecord'] + ['uploadBlob'] * uploads
+                                 + ['createRecord'])
+                images = fake.records[0]['embed']['images']
+                posted = self.social()['posted']['bluesky']
+                self.assertEqual(posted['status'], 'posted')
+                if uploads == 1:
+                    self.assertEqual(images[0]['aspectRatio'], {'width': 1200, 'height': 630})
+                    self.assertNotIn('variant', posted)
+                    continue
+                listed = self.social()['images']
+                self.assertEqual(fake.uploads, [(self.dir / f['path']).read_bytes() for f in listed])
+                self.assertEqual([i['alt'] for i in images], [f['alt'] for f in listed])
+                self.assertTrue(all(i['aspectRatio'] == {'width': 1200, 'height': 1200} for i in images))
+                self.assertEqual(posted['variant'], 'carousel')
 
     def test_broken_set_leaves_the_rest(self):
         (self.dir / 'carousel' / bc.MANIFEST).write_text('{', encoding='utf-8')
@@ -585,6 +599,13 @@ class WorkflowSteps(unittest.TestCase):
         for name in ('Post new data state (Bluesky)', 'Post new data state (Instagram)',
                      'Post new data state (Instagram story)'):
             self.assertIn('\n        continue-on-error: true\n', steps[name], name)
+
+    def test_carousel_switch(self):
+        """SOCIAL_CAROUSEL reaches the post steps that can post a carousel, as a repository variable."""
+        steps = self.steps()
+        for name in ('Post new data state (Bluesky)',):
+            self.assertIn('\n          SOCIAL_CAROUSEL: ${{ vars.SOCIAL_CAROUSEL }}\n', steps[name], name)
+        self.assertNotIn('SOCIAL_CAROUSEL', steps['Post new data state (Instagram story)'])
 
     def test_render_between_fetch_and_data_commit(self):
         """Renders the carousel before the data commit, optional and on main only."""
