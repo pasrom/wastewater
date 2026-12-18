@@ -19,11 +19,15 @@ on:
         description: 'Create the Instagram carousel containers of this data state without publishing them, and log what the Graph API accepted (alt_text on children, children as array or comma string)'
         type: boolean
         default: false
+      probe_instagram_story_video:
+        description: 'Create an Instagram story container from the story video of this Abwasser week without publishing it, from raw.githubusercontent.com and then jsDelivr, and log which host Meta took it from'
+        type: boolean
+        default: false
       # Scheduled runs have no inputs: they take the repository variable and post to every platform
       carousel:
-        description: 'Carousel for this run: switch = the SOCIAL_CAROUSEL variable, off = single image everywhere, or the platforms that post their carousel (bluesky, instagram, both)'
+        description: 'Carousel for this run: switch = the SOCIAL_CAROUSEL variable, off = single image everywhere, or what posts its carousel or video (bluesky, instagram, story, both = bluesky and instagram, all = all three)'
         type: choice
-        options: [switch, 'off', bluesky, instagram, both]
+        options: [switch, 'off', bluesky, instagram, story, both, all]
         default: switch
       platforms:
         description: 'Post steps to run: all, or one platform (the others neither post nor push their state)'
@@ -94,18 +98,28 @@ jobs:
       # a set that is not fresh is simply not used by the posts (single image).
       # Then the story video (ffmpeg from imageio-ffmpeg, no Chromium), only when
       # story.json holds none for the current Abwasser week: once per week, never
-      # for a Sentinel- or SARI-only state. It is made from the promoted ig set,
-      # so a failed carousel render (the step stops there) never gives a video.
+      # for a Sentinel- or SARI-only state, and only when something can use it: the
+      # story switch (SOCIAL_CAROUSEL as the post steps get it) or the story video
+      # probe; switched on later, the next run renders it. It is made from the
+      # promoted ig set, so a failed carousel render (the step stops there) never
+      # gives a video.
       # Runs after a failed fetch too (a stale source exits 1), never on another ref.
       - name: Render carousel
         if: (success() || failure()) && github.ref == 'refs/heads/main'
         continue-on-error: true
         timeout-minutes: 10
         working-directory: main/tools
+        env:
+          SOCIAL_CAROUSEL: ${{ (inputs.carousel == 'off' || inputs.carousel == 'bluesky' || inputs.carousel == 'instagram' || inputs.carousel == 'story') && inputs.carousel || inputs.carousel == 'both' && 'bluesky,instagram' || inputs.carousel == 'all' && 'bluesky,instagram,story' || vars.SOCIAL_CAROUSEL }}
+          PROBE_STORY_VIDEO: ${{ inputs.probe_instagram_story_video && 'true' || '' }}
         run: |
           check=$(python build_carousel.py --data-dir ../../data --check)
           echo "$check"
-          grep -qE '^(story_)?stale=true$' <<<"$check" || exit 0
+          story=false
+          if grep -qx story_stale=true <<<"$check" && { [ -n "$PROBE_STORY_VIDEO" ] || python -c 'import os, sys, post_social; sys.exit("instagram_story" not in post_social.carousel_switch(os.environ))'; }; then
+            story=true
+          fi
+          grep -qx stale=true <<<"$check" || [ "$story" = true ] || exit 0
           pip install --require-hashes -r requirements-smoke.txt
           if grep -qx stale=true <<<"$check"; then
             # Headless shell only: no full Chromium, no browser cache between runs
@@ -113,7 +127,7 @@ jobs:
             python build_carousel.py --data-dir ../../data --render --out "$RUNNER_TEMP/carousel"
             python build_carousel.py --data-dir ../../data --promote "$RUNNER_TEMP/carousel"
           fi
-          if grep -qx story_stale=true <<<"$check"; then
+          if [ "$story" = true ]; then
             python build_carousel.py --data-dir ../../data --render-story --out "$RUNNER_TEMP/story"
             python build_carousel.py --data-dir ../../data --promote-story "$RUNNER_TEMP/story"
           fi
@@ -158,23 +172,24 @@ jobs:
         run: python test_post_social.py || { echo "::warning title=Post tests failed::posting skipped"; exit 1; }
 
       - name: Post new data state (Bluesky)
-        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'bluesky')
+        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'bluesky') && !inputs.probe_instagram_carousel && !inputs.probe_instagram_story_video
         continue-on-error: true
         timeout-minutes: 5
         working-directory: main/tools
         env:
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
-          # Repository variable: a comma list of the platforms that post the carousel (unset: single
-          # image); a manual run's `carousel` input other than switch replaces it for this run (off:
-          # the keyword `off`, since an empty value would fall through to the variable)
-          SOCIAL_CAROUSEL: ${{ (inputs.carousel == 'off' || inputs.carousel == 'bluesky' || inputs.carousel == 'instagram') && inputs.carousel || inputs.carousel == 'both' && 'bluesky,instagram' || vars.SOCIAL_CAROUSEL }}
+          # Repository variable: a comma list of the platforms that post the carousel (bluesky,
+          # instagram) or the story video (story); unset: single image. A manual run's `carousel`
+          # input other than switch replaces it for this run (off: the keyword `off`, since an
+          # empty value would fall through to the variable)
+          SOCIAL_CAROUSEL: ${{ (inputs.carousel == 'off' || inputs.carousel == 'bluesky' || inputs.carousel == 'instagram' || inputs.carousel == 'story') && inputs.carousel || inputs.carousel == 'both' && 'bluesky,instagram' || inputs.carousel == 'all' && 'bluesky,instagram,story' || vars.SOCIAL_CAROUSEL }}
         run: >-
           python post_social.py --data-dir ../../data --platform bluesky
           ${{ inputs.post_current && '--post-current' || '' }}
 
       - name: Commit and push post state (Bluesky)
-        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'bluesky')
+        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'bluesky') && !inputs.probe_instagram_carousel && !inputs.probe_instagram_story_video
         continue-on-error: true
         timeout-minutes: 5
         run: |
@@ -190,7 +205,7 @@ jobs:
       # media_publish, so a lost push in the step after cannot hide an attempt;
       # a failed push publishes nothing.
       - name: Post new data state (Instagram)
-        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'instagram')
+        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'instagram') && !inputs.probe_instagram_carousel && !inputs.probe_instagram_story_video
         continue-on-error: true
         # 30 s per call: the backstop and the pending check (60 s), the carousel's
         # 240 s budget, then a single image after a refusal (450 s) and the state
@@ -201,14 +216,14 @@ jobs:
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SOCIAL_CAROUSEL: ${{ (inputs.carousel == 'off' || inputs.carousel == 'bluesky' || inputs.carousel == 'instagram') && inputs.carousel || inputs.carousel == 'both' && 'bluesky,instagram' || vars.SOCIAL_CAROUSEL }}
+          SOCIAL_CAROUSEL: ${{ (inputs.carousel == 'off' || inputs.carousel == 'bluesky' || inputs.carousel == 'instagram' || inputs.carousel == 'story') && inputs.carousel || inputs.carousel == 'both' && 'bluesky,instagram' || inputs.carousel == 'all' && 'bluesky,instagram,story' || vars.SOCIAL_CAROUSEL }}
         run: >-
           python post_social.py --data-dir ../../data --platform instagram
           --data-rev "${{ steps.push.outputs.sha }}" --push-state
           ${{ inputs.post_current && '--post-current' || '' }}
 
       - name: Commit and push post state (Instagram)
-        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'instagram')
+        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'instagram') && !inputs.probe_instagram_carousel && !inputs.probe_instagram_story_video
         continue-on-error: true
         timeout-minutes: 5
         run: |
@@ -218,22 +233,30 @@ jobs:
           git diff --staged --quiet -- social.json || git commit -m "chore: update post state (Instagram)" -- social.json
           git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git data
 
+      # The image story has no write-ahead (its /stories backstop goes by time); the story
+      # video pushes `attempted` and its container (`pending`) before media_publish
+      # (--push-state), as the feed post does.
       - name: Post new data state (Instagram story)
-        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'instagram_story')
+        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'instagram_story') && !inputs.probe_instagram_carousel && !inputs.probe_instagram_story_video
         continue-on-error: true
-        # As the feed post: 30 s per call, image URL retries and container polling
-        timeout-minutes: 10
+        # 30 s per call: the backstop (30 s), the video's 300 s budget, its write-ahead
+        # push (60 s), publish and permalink (60 s), then the image story after a refusal
+        # (URL check 130 s, container and polls 230 s, publish 60 s): 900 s at worst
+        timeout-minutes: 18
         working-directory: main/tools
         env:
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+          # The story video's write-ahead (`attempted`) is pushed before media_publish
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOCIAL_CAROUSEL: ${{ (inputs.carousel == 'off' || inputs.carousel == 'bluesky' || inputs.carousel == 'instagram' || inputs.carousel == 'story') && inputs.carousel || inputs.carousel == 'both' && 'bluesky,instagram' || inputs.carousel == 'all' && 'bluesky,instagram,story' || vars.SOCIAL_CAROUSEL }}
         run: >-
           python post_social.py --data-dir ../../data --platform instagram_story
-          --data-rev "${{ steps.push.outputs.sha }}"
+          --data-rev "${{ steps.push.outputs.sha }}" --push-state
           ${{ inputs.post_current && '--post-current' || '' }}
 
       - name: Commit and push post state (Instagram story)
-        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'instagram_story')
+        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'instagram_story') && !inputs.probe_instagram_carousel && !inputs.probe_instagram_story_video
         continue-on-error: true
         timeout-minutes: 5
         run: |
@@ -243,6 +266,7 @@ jobs:
           git diff --staged --quiet -- social.json || git commit -m "chore: update post state (Instagram story)" -- social.json
           git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git data
 
+      # A dispatch with a probe input runs no post step (nor its push): a probe never posts.
       # Learns, before any carousel is posted, how the Graph API takes one: four
       # children (alt_text or not), the parent (children as array or comma
       # string) and their processing, against the files of the data commit pushed
@@ -258,6 +282,21 @@ jobs:
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
         run: python post_social.py --data-dir ../../data --probe-instagram-carousel --data-rev "${{ steps.push.outputs.sha }}"
+
+      # Learns, before any story video is posted, which host Meta fetches it from:
+      # a story container from raw.githubusercontent.com at the data commit, after a
+      # refusal from jsDelivr at the same commit, polled until processed. It stops
+      # before media_publish and writes nothing. Only on request (workflow_dispatch).
+      - name: Probe Instagram story video
+        if: (success() || failure()) && inputs.probe_instagram_story_video && steps.push.outcome == 'success' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        # A 480 s budget for both hosts' URL checks, containers and polls
+        timeout-minutes: 10
+        working-directory: main/tools
+        env:
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+        run: python post_social.py --data-dir ../../data --probe-instagram-story-video --data-rev "${{ steps.push.outputs.sha }}"
 
       # Every data commit stays in the history of the data branch, images
       # included. GitHub recommends repositories stay below 1 GB; this only

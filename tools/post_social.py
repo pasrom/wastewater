@@ -33,12 +33,17 @@ A fresh carousel (build_carousel, carousel/ on the data branch) is listed in
 social.json as `images` (X/Bluesky) and `images_instagram`, with an alt text
 per slide; carousel_sets checks it in isolation, so a broken set only means
 the single image. The repository variable SOCIAL_CAROUSEL (a comma list of
-bluesky, instagram) lets a platform post its set instead of the single image;
+bluesky, instagram, story) lets a platform post its set instead of the single image;
 --probe-instagram-carousel creates the Instagram containers without publishing.
+The story video (carousel/story.mp4, made once per Abwasser week) is listed as
+`video_instagram_story` when it was made for this week; with `story` in the
+switch the story posts it instead of ig_story.jpg. --probe-instagram-story-video
+creates a story video container from each host without publishing.
 
 Usage: python3 tools/post_social.py --data-dir <checkout of the data branch> [--data-rev <sha>]
        [--dry-run] [--post-current] [--platform <name>] [--push-state]
        python3 tools/post_social.py --data-dir <...> --data-rev <sha> --probe-instagram-carousel
+       python3 tools/post_social.py --data-dir <...> --data-rev <sha> --probe-instagram-story-video
 """
 
 import argparse
@@ -117,6 +122,10 @@ STATE_TITLE = 'social.json damaged – nothing posted until repaired; see CLAUDE
 IG_BLOCKED_TITLE = 'Instagram app blocked by Meta (200-5258005) – see CLAUDE.md'
 # The container of an earlier attempt neither published nor known not to be
 IG_UNRESOLVED_TITLE = 'Instagram outcome unresolved – nothing posted until settled; see CLAUDE.md'
+COMMIT_RE = re.compile(r'[0-9a-f]{40}')  # a data commit, the only --data-rev the story video takes
+IG_STORY_UNRESOLVED_TITLE = 'Instagram story outcome unresolved – nothing posted until settled; see CLAUDE.md'
+# A story video reached media_publish with an unknown outcome and is no longer posted this run
+STORY_HELD_TITLE = 'Instagram story video outcome unknown – not switching to the image; see CLAUDE.md'
 
 # Instagram API with Unified Login: Facebook Graph, system-user token, no Facebook Page.
 # Pinned version: an unversioned call uses the app's default version. A version expires
@@ -127,13 +136,17 @@ IG_STORY_FILE = 'ig_story.jpg'
 IG_IMAGES = {'instagram': IG_FILE, 'instagram_story': IG_STORY_FILE}  # image per Instagram platform
 CAROUSEL_KEYS = {'xb': 'images', 'ig': 'images_instagram'}  # social.json key per carousel set
 CAROUSEL_SWITCH = 'SOCIAL_CAROUSEL'     # env: comma list of the platforms that post their carousel set
-CAROUSEL_SETS = {'bluesky': 'images', 'instagram': 'images_instagram'}  # social.json key of the set a platform posts
+IG_STORY_VIDEO_KEY = 'video_instagram_story'  # social.json key of the story video
+# social.json key of the set (or video) a platform posts
+CAROUSEL_SETS = {'bluesky': 'images', 'instagram': 'images_instagram', 'instagram_story': IG_STORY_VIDEO_KEY}
 CAROUSEL_OFF = {'off', 'none'}          # SOCIAL_CAROUSEL keywords: no carousel on any platform
+CAROUSEL_ALIASES = {'story': 'instagram_story'}  # SOCIAL_CAROUSEL names that stand for a platform
 IG_GRAPH = 'https://graph.facebook.com/v27.0'
 IG_USER_ID_RE = re.compile(r'[0-9]{5,25}')  # goes into URL paths: ASCII digits only
 IG_CAPTION_LIMIT = 2200                 # characters
 IG_MAX_HASHTAGS = 5                     # Instagram's newer per-post cap; the API reference still says 30
 IG_MAX_IMAGE_BYTES = 8_000_000
+IG_MAX_VIDEO_BYTES = 4_000_000          # build_carousel.STORY_MAX_BYTES (Meta allows 100 MB)
 IG_HASHTAGS = '#Abwassermonitoring #SARSCoV2 #Influenza #RSV #Österreich'
 IG_CREDITS = ('Quellen: AGES (Abwasser), MedUni Wien (Sentinel), '
               'Dachverband der Sozialversicherungsträger (SARI)')
@@ -144,6 +157,8 @@ IG_CAROUSEL_BUDGET = 240                # seconds for the carousel's URL checks,
 # IG_CHILD_ALT = True, IG_CHILDREN = 'array'; child status checks [1, 1, 1, 1], parent 2; nothing published"
 IG_CHILD_ALT = True                     # alt_text on each child container
 IG_CHILDREN = 'array'                   # the parent's `children` as a JSON array ('comma': a comma string)
+IG_STORY_VIDEO_BUDGET = 300             # seconds for the story video's URL check, container and polls
+IG_STORY_PROBE_BUDGET = 480             # seconds for the story video probe on both hosts
 CONTAINER_ID_RE = re.compile(r'\w{1,64}', re.ASCII)  # a stored container id goes into a URL path
 STATE_PUSH_TIMEOUT = 60                 # seconds for committing and pushing the write-ahead state
 PROBE_CAPTION = 'virenradar.at: Test eines Karussells, wird nicht veröffentlicht.'
@@ -152,6 +167,13 @@ JPEG_MAGIC = b'\xff\xd8\xff'
 # could hand Meta last week's image right after the push
 IG_IMAGE_URL = 'https://raw.githubusercontent.com/{repo}/{rev}/{file}'
 DEFAULT_REPO = 'pasrom/wastewater'
+# Where Meta fetches the story video, both pinned to the data commit, and the content types each
+# serves it with: raw.githubusercontent.com answers application/octet-stream (with nosniff),
+# jsDelivr video/mp4. Meta's docs name no content type; IG_VIDEO_HOST is the host the probe
+# (--probe-instagram-story-video) found accepted. Not probed yet: raw, its first choice.
+IG_VIDEO_URLS = {'raw': IG_IMAGE_URL, 'jsdelivr': 'https://cdn.jsdelivr.net/gh/{repo}@{rev}/{file}'}
+IG_VIDEO_TYPES = {'raw': ('application/octet-stream', 'video/mp4'), 'jsdelivr': ('video/mp4',)}
+IG_VIDEO_HOST = 'raw'
 
 
 # ---------- lengths ----------
@@ -361,22 +383,43 @@ def carousel_sets(data_dir, summary, facts):
         return {}
 
 
+def story_video(data_dir, week):
+    """{'video_instagram_story': {path, sha256, bytes, width, height, duration}} when
+    carousel/story.mp4 was made for this Abwasser week, verifies, and was made from the
+    ig set fresh for this data (build_carousel's usable_story), else {}. Isolated like
+    carousel_sets: any error is a warning with the exception type only and {}, the
+    image story."""
+    try:
+        import build_carousel as bc
+        story = bc.usable_story(data_dir, week)
+        if not story:
+            print('Story video: none for this Abwasser week, image story')
+            return {}
+        return {IG_STORY_VIDEO_KEY: dict(story['file'])}
+    except Exception as e:  # noqa: BLE001 - the video must never cost the post
+        print(f'::warning title=Story video unavailable::{type(e).__name__}')
+        return {}
+
+
 def carousel_switch(env):
-    """The platforms SOCIAL_CAROUSEL names (of CAROUSEL_SETS; case and spaces
-    ignored); unset or empty: none. `off` or `none` anywhere in the list turns
-    every carousel off: a manual run's `carousel: off` sets it, since an empty
-    value in a workflow expression would fall through to the variable."""
+    """The platforms SOCIAL_CAROUSEL names (of CAROUSEL_SETS, `story` for the
+    story video; case and spaces ignored); unset or empty: none. `off` or
+    `none` anywhere in the list turns every carousel off: a manual run's
+    `carousel: off` sets it, since an empty value in a workflow expression
+    would fall through to the variable."""
     names = {p.strip().lower() for p in env.get(CAROUSEL_SWITCH, '').split(',')}
+    # Only the alias names an aliased platform: `instagram_story` itself enables nothing
+    names = {CAROUSEL_ALIASES.get(n, n) for n in names if n not in CAROUSEL_ALIASES.values()}
     return set() if names & CAROUSEL_OFF else names & set(CAROUSEL_SETS)
 
 
-def carousel_files(data_dir, listed, check):
-    """[(bytes, listing)] of a listed set's four files when each matches its
+def carousel_files(data_dir, listed, check, count=4, what='Carousel: set'):
+    """[(bytes, listing)] of a listed set's `count` files when each matches its
     listed sha256 and bytes and passes `check` (type and byte limit); None,
     with a log line, for anything else, so the post takes the single image."""
     try:
-        if not isinstance(listed, list) or len(listed) != 4:
-            raise ValueError('not four files')
+        if not isinstance(listed, list) or len(listed) != count:
+            raise ValueError(f'not {count} files')
         files = []
         for f in listed:
             blob = (Path(data_dir) / f['path']).read_bytes()
@@ -386,8 +429,15 @@ def carousel_files(data_dir, listed, check):
             files.append((blob, f))
         return files
     except (OSError, ValueError, KeyError, TypeError, PostError) as e:
-        print(f'Carousel: set unusable ({type(e).__name__}), single image')
+        print(f'{what} unusable ({type(e).__name__}), single image')
         return None
+
+
+def video_file(data_dir, listed):
+    """(bytes, listing) of the listed story video as carousel_files checks a set; None
+    for anything else, and the story takes ig_story.jpg."""
+    files = carousel_files(data_dir, [listed], check_mp4, 1, 'Story video')
+    return files and files[0]
 
 
 def jpeg_info(jpeg, path):
@@ -747,6 +797,13 @@ def check_jpeg(jpeg):
         raise PostError('image', '-', f'{len(jpeg)} bytes > {IG_MAX_IMAGE_BYTES}')
 
 
+def check_mp4(blob):
+    if blob[4:8] != b'ftyp':
+        raise PostError('video', '-', 'not an MP4')
+    if len(blob) > IG_MAX_VIDEO_BYTES:
+        raise PostError('video', '-', f'{len(blob)} bytes > {IG_MAX_VIDEO_BYTES}')
+
+
 def post_instagram(token, ig_id, caption, alt, jpeg, image_url, call=request, sleep=time.sleep, heads=(),
                    attempt=lambda container: None, pending=None, carousel=None, file_url=None, flag=lambda: None,
                    clock=time.monotonic, expired=lambda: None):
@@ -782,26 +839,41 @@ def post_instagram(token, ig_id, caption, alt, jpeg, image_url, call=request, sl
             return {'container': pending, 'uri': '', 'existing': True}
         expired()  # settled: a later failure must not leave it to be checked again
     if carousel:
-        try:
-            parent = carousel_container(token, ig_id, caption, carousel, file_url, call, sleep, clock)
-        except PostError as e:
-            if e.step == 'imageUrl' and e.error != 'deadline':
-                print(f'Instagram: carousel image URL check failed ({e}), single image')
-            elif error_class(e) == 'refused':
-                flag()
-                print(f'Instagram: carousel refused ({e}), single image')
-            else:
-                raise
-        else:
-            try:
-                return {**publish(token, ig_id, parent, call, attempt), 'variant': 'carousel'}
-            except PostError as e:
-                if error_class(e) == 'refused':
-                    flag()
-                raise
+        posted = variant_post('Instagram', 'carousel', 'single image', flag,
+                              lambda: carousel_container(token, ig_id, caption, carousel, file_url, call, sleep, clock),
+                              lambda parent: publish(token, ig_id, parent, call, attempt))
+        if posted:
+            return posted
     check_image_url(image_url, jpeg, IG_FILE, call, sleep)
     return publish_container(token, ig_id, {'image_url': image_url, 'caption': caption, 'alt_text': alt},
                              call, sleep, attempt)
+
+
+def variant_post(label, variant, fallback, flag, build, publish_it):
+    """Post a richer variant (the carousel, the story video): build() its container,
+    publish_it(container) it; the result carries `variant`. None when the single
+    image should follow in the same run: a file whose URL check failed within the
+    budget, or a refused container (error_class), which calls `flag` (the state's
+    `fallback`, saved) first. A refused publish calls it too and fails, so the next
+    run takes the single image; anything else fails, and the next run tries the
+    variant again."""
+    try:
+        container = build()
+    except PostError as e:
+        if e.step in ('imageUrl', 'videoUrl') and e.error != 'deadline':
+            print(f'{label}: {variant} URL check failed ({e}), {fallback}')
+            return None
+        if error_class(e) != 'refused':
+            raise
+        flag()
+        print(f'{label}: {variant} refused ({e}), {fallback}')
+        return None
+    try:
+        return {**publish_it(container), 'variant': variant}
+    except PostError as e:
+        if error_class(e) == 'refused':
+            flag()
+        raise
 
 
 def pending_published(token, container, call=request):
@@ -828,9 +900,45 @@ def container_status(token, container, step, call=request):
     return answer.get('status_code') if isinstance(answer, dict) else None
 
 
-def post_instagram_story(token, ig_id, jpeg, image_url, since, call=request, sleep=time.sleep):
+def post_instagram_story(token, ig_id, jpeg, image_url, since, call=request, sleep=time.sleep, video=None,
+                         video_url=None, flag=lambda: None, clock=time.monotonic, mark=None, held=False,
+                         pending=None, expired=lambda: None):
     """Publish ig_story.jpg as a story (no caption, alt text or sticker: the API
-    supports none of them on stories); returns {'media_id', 'uri'}."""
+    supports none of them on stories); returns {'media_id', 'uri'}.
+
+    With `video` ((bytes, listing), video_file; Meta fetches it from video_url)
+    it publishes the story video instead, with `variant: video`, by the
+    carousel's rules (variant_post): a failed URL check or a refused container
+    means the image story in the same run, anything else (a container ERROR
+    too) a failed run. `mark()` records and pushes right before media_publish
+    that a video went that far (`attempted`); a failed push raises, so nothing
+    is published; a video without `mark` raises ValueError before any call.
+
+    `pending` is the video container an earlier attempt pushed with its mark: right
+    after the /stories check it is settled as the feed post's (pending_published):
+    PUBLISHED counts as posted, EXPIRED calls `expired()` and goes on, anything else
+    fails (pendingStatus) with nothing published.
+
+    `held` (such a mark, whatever `fallback` says): an earlier video publish may have
+    landed unseen by the backstop, so no image story follows: the video is
+    retried when given, and a run without it, or whose video would give way to
+    the image, fails (storyVideo). `fallback` is flagged only by a refusal before any
+    video media_publish of the post id, so never once `mark()` ran: a refused publish
+    fails, and the next run retries the video."""
+    if video and mark is None:
+        raise ValueError('a story video needs its write-ahead (mark)')
+    try:
+        return story(token, ig_id, jpeg, image_url, since, call, sleep, video, video_url, flag, clock, mark, held,
+                     pending, expired)
+    except PostError as e:
+        if video or held:
+            e.video = True  # handle(): an app block on a video run gets IG_BLOCKED_TITLE, /stories included
+        raise
+
+
+def story(token, ig_id, jpeg, image_url, since, call, sleep, video, video_url, flag, clock, mark, held, pending,
+          expired):
+    """post_instagram_story's flow."""
     check_jpeg(jpeg)
     # Backstop as for the feed post, failing closed too. A story has no caption
     # and Meta re-encodes the image, so the only mark is the time: any story
@@ -839,7 +947,7 @@ def post_instagram_story(token, ig_id, jpeg, image_url, since, call=request, sle
     # posted by hand also counts.
     recent = call('recentStories', 'GET', f'{IG_GRAPH}/{ig_id}/stories?fields=id,timestamp,permalink', token=token)
     since = parse_time(since)
-    for m in recent.get('data') or []:
+    for m in answer_list('recentStories', recent, 'data'):
         try:
             stamp = dt.datetime.strptime(m.get('timestamp') or '', '%Y-%m-%dT%H:%M:%S%z')
         except ValueError:
@@ -848,8 +956,92 @@ def post_instagram_story(token, ig_id, jpeg, image_url, since, call=request, sle
             if not m.get('id'):
                 raise PostError('recentStories', '-', 'story without id')
             return {'media_id': m['id'], 'uri': m.get('permalink') or '', 'existing': True}
+    # The listing covers only 24 hours of a 72-hour retry window: the pushed container settles it
+    if pending:
+        if pending_published(token, pending, call):
+            return {'container': pending, 'uri': '', 'existing': True}
+        expired()  # never published: dropped, so a later failure does not check it again
+    publishing = []
+    if video:
+        posted = variant_post('Instagram story', 'video', 'image story',
+                              # Only before any video media_publish of this post id: once one was
+                              # attempted, a refusal says nothing about whether that one landed
+                              lambda: None if publishing or held else flag(),
+                              lambda: video_container(token, ig_id, video, video_url, call, sleep, clock),
+                              lambda container: publish(token, ig_id, container, call,
+                                                        lambda c: (publishing.append(1), mark(c))))
+        if posted:
+            return posted
+    if held:
+        raise PostError('storyVideo', '-', 'earlier publish outcome unknown')
     check_image_url(image_url, jpeg, IG_STORY_FILE, call, sleep)
     return publish_container(token, ig_id, {'image_url': image_url, 'media_type': 'STORIES'}, call, sleep)
+
+
+def budgeted(deadline, call, sleep, strict=False):
+    """(timed, pause) for calls and pauses within one Deadline: a call's timeout and a
+    pause never run past it, and a spent budget raises before the next. `strict` (the
+    probes): a call that ends past the budget, with an answer or an error, is the
+    deadline too."""
+    def timed(step, method, url, **kw):
+        try:
+            answer = call(step, method, url, timeout=min(TIMEOUT, deadline.left(step)), **kw)
+        except Exception:
+            if strict:
+                deadline.left(step)
+            raise
+        if strict:
+            deadline.left(step)
+        return answer
+
+    def pause(step, seconds):
+        sleep(min(seconds, deadline.left(step)))
+    return timed, pause
+
+
+def create_container(token, ig_id, body, call):
+    return published_id('createContainer', call('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media',
+                                                token=token, body=body), 'id')
+
+
+def poll_container(token, container, call, pause):
+    """Status checks until FINISHED, IG_POLL[1] seconds apart; how many it took.
+    ERROR or EXPIRED raise (unknown: error_class never calls them refused)."""
+    n = 0
+    while True:
+        n += 1
+        status = container_status(token, container, 'containerStatus', call)
+        if status == 'FINISHED':
+            return n
+        if status in ('ERROR', 'EXPIRED'):
+            raise PostError('containerStatus', '-', status)
+        pause('containerStatus', IG_POLL[1])
+
+
+def checked_url(deadline, url, blob, name, timed, pause, step='imageUrl', types=('image/jpeg',)):
+    """check_image_url within a budget. A check failing at or after the budget's end (a
+    timeout cut short by it) is the deadline, never the file's fault: no fallback."""
+    try:
+        check_image_url(url, blob, name, timed, lambda s: pause(step, s), step, types)
+    except PostError:
+        deadline.left(step)
+        raise
+
+
+def video_container(token, ig_id, video, url, call=request, sleep=time.sleep, clock=time.monotonic):
+    """The story video's container, processed and ready to publish: the byte-for-byte
+    URL check at the data commit (IG_VIDEO_HOST's content types), the STORIES container
+    with video_url, polled until FINISHED; all within IG_STORY_VIDEO_BUDGET, as the
+    carousel's."""
+    deadline = Deadline(IG_STORY_VIDEO_BUDGET, clock)
+    timed, pause = budgeted(deadline, call, sleep)
+    blob, listing = video
+    checked_url(deadline, url, blob, listing['path'], timed, pause, 'videoUrl', IG_VIDEO_TYPES[IG_VIDEO_HOST])
+    container = create_container(token, ig_id, {'media_type': 'STORIES', 'video_url': url}, timed)
+    poll_container(token, container, timed, pause)
+    # A FINISHED that arrives past the budget is the deadline too (unknown, no fallback)
+    deadline.left('containerStatus')
+    return container
 
 
 def carousel_container(token, ig_id, caption, files, file_url, call=request, sleep=time.sleep, clock=time.monotonic):
@@ -862,41 +1054,18 @@ def carousel_container(token, ig_id, caption, files, file_url, call=request, sle
     error a call raises keeps its class (error_class), also past the budget,
     except a failed URL check, which is the deadline once the budget is spent."""
     deadline = Deadline(IG_CAROUSEL_BUDGET, clock)
-
-    def timed(step, method, url, **kw):
-        return call(step, method, url, timeout=min(TIMEOUT, deadline.left(step)), **kw)
-
-    def pause(step, seconds):
-        sleep(min(seconds, deadline.left(step)))
-
-    def create(body):
-        return published_id('createContainer', timed('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media',
-                                                      token=token, body=body), 'id')
-
-    def poll(container):
-        while True:
-            status = container_status(token, container, 'containerStatus', timed)
-            if status == 'FINISHED':
-                return
-            if status in ('ERROR', 'EXPIRED'):
-                raise PostError('containerStatus', '-', status)
-            pause('containerStatus', IG_POLL[1])
-
+    timed, pause = budgeted(deadline, call, sleep)
     for blob, f in files:
-        try:
-            check_image_url(file_url(f['path']), blob, f['path'], timed, lambda s: pause('imageUrl', s))
-        except PostError:
-            # A URL check failing at or after the budget's end (a timeout cut short by it) is the
-            # deadline, never the file's fault: no single-image fallback
-            deadline.left('imageUrl')
-            raise
-    children = [create({'image_url': file_url(f['path']), 'is_carousel_item': True,
-                        **({'alt_text': f['alt']} if IG_CHILD_ALT else {})}) for _, f in files]
+        checked_url(deadline, file_url(f['path']), blob, f['path'], timed, pause)
+    children = [create_container(token, ig_id, {'image_url': file_url(f['path']), 'is_carousel_item': True,
+                                                **({'alt_text': f['alt']} if IG_CHILD_ALT else {})}, timed)
+                for _, f in files]
     for child in children:
-        poll(child)
-    parent = create({'media_type': 'CAROUSEL', 'caption': caption,
-                     'children': children if IG_CHILDREN == 'array' else ','.join(children)})
-    poll(parent)
+        poll_container(token, child, timed, pause)
+    parent = create_container(token, ig_id, {'media_type': 'CAROUSEL', 'caption': caption,
+                                             'children': children if IG_CHILDREN == 'array' else ','.join(children)},
+                              timed)
+    poll_container(token, parent, timed, pause)
     return parent
 
 
@@ -919,9 +1088,21 @@ def publish_container(token, ig_id, body, call=request, sleep=time.sleep, attemp
     return publish(token, ig_id, container, call, attempt)
 
 
+def container_id(container):
+    """A container id as the write-ahead may store it: what state_problem accepts as
+    `pending` (CONTAINER_ID_RE), a JSON number as its decimal string; anything else
+    raises, so a pending the next run would reject as damaged is never written."""
+    if isinstance(container, int) and not isinstance(container, bool):
+        container = str(container)
+    if isinstance(container, str) and CONTAINER_ID_RE.fullmatch(container):
+        return container
+    raise PostError('createContainer', '-', 'container id unreadable')
+
+
 def publish(token, ig_id, container, call=request, attempt=lambda container: None):
-    """Publish a processed container (`attempt(container)` right before) and look
-    up its permalink; returns {'media_id', 'uri'}."""
+    """Publish a processed container (`attempt(container)` right before; its id checked
+    first by container_id) and look up its permalink; returns {'media_id', 'uri'}."""
+    container = container_id(container)
     attempt(container)
     media_id = published_id('mediaPublish', call('mediaPublish', 'POST', f'{IG_GRAPH}/{ig_id}/media_publish',
                                                   token=token, body={'creation_id': container}), 'id')
@@ -934,18 +1115,19 @@ def publish(token, ig_id, container, call=request, attempt=lambda container: Non
     return {'media_id': media_id, 'uri': uri}
 
 
-def check_image_url(image_url, jpeg, name, call=request, sleep=time.sleep):
-    """Meta fetches the image itself; make sure the URL already serves this
-    week's file, or the post would show another image (or fail inside Meta).
-    A few tries, since a fresh commit may take a moment to be served."""
+def check_image_url(image_url, jpeg, name, call=request, sleep=time.sleep, step='imageUrl', types=('image/jpeg',)):
+    """Meta fetches the image (or video) itself; make sure the URL already serves
+    this week's file with one of `types`, or the post would show another image (or
+    fail inside Meta). A few tries, since a fresh commit may take a moment to be
+    served."""
     tries, pause = IG_IMAGE_TRIES
     for i in range(tries):
         try:
-            got = call('imageUrl', 'GET', image_url, raw=True)
-            if not got['content_type'].startswith('image/jpeg'):
-                raise PostError('imageUrl', got['status'], re.sub(r'[^\w./-]', '', got['content_type'])[:64])
+            got = call(step, 'GET', image_url, raw=True)
+            if not got['content_type'].startswith(types):
+                raise PostError(step, got['status'], re.sub(r'[^\w./-]', '', got['content_type'])[:64])
             if got['body'] != jpeg:
-                raise PostError('imageUrl', got['status'], f'content differs from {name}')
+                raise PostError(step, got['status'], f'content differs from {name}')
             return
         except PostError:
             if i == tries - 1:
@@ -981,45 +1163,14 @@ def probe_instagram_carousel(token, ig_id, images, data_dir, image_url, call=req
     is definitively refused (`refused`) with and without alt_text; a PostError
     for anything that leaves them open, any call ending past the budget
     included."""
-    deadline = Deadline(IG_CAROUSEL_BUDGET, clock)
-
-    def timed(step, method, url, **kw):
-        try:
-            answer = call(step, method, url, timeout=min(TIMEOUT, deadline.left(step)), **kw)
-        except Exception:
-            # A failure that ends past the budget is the deadline, never a finding
-            deadline.left(step)
-            raise
-        # An answer that arrives after the budget is inconclusive too, the last one included
-        deadline.left(step)
-        return answer
-
-    def pause(step, seconds):
-        sleep(min(seconds, deadline.left(step)))
-
-    def refused(e):
-        """A definitive refusal: HTTP 400 or 403 with an int Graph `code` that is
-        not the token error (190), not the app block (200/5258005) nor a transient
-        or rate-limit code, and not `is_transient`. A missing or non-int code,
-        429, a 5xx and those leave the probe inconclusive."""
-        return (e.status in (400, 403) and e.code is not None and not e.transient
-                and error_class(e) not in ('token', 'blocked') and e.code not in GRAPH_TRANSIENT_CODES)
+    # Strict: a call that ends past the budget, with an answer or an error, is never a finding
+    timed, pause = budgeted(Deadline(IG_CAROUSEL_BUDGET, clock), call, sleep, strict=True)
 
     def refused_100(e):
-        return refused(e) and e.status == 400 and e.code == 100
+        return probe_refused(e) and e.status == 400 and e.code == 100
 
     def poll(container):
-        """Status checks until FINISHED; how many it took."""
-        n = 0
-        while True:
-            n += 1
-            status = timed('containerStatus', 'GET', f'{IG_GRAPH}/{container}?fields=status_code',
-                           token=token).get('status_code')
-            if status == 'FINISHED':
-                return n
-            if status in ('ERROR', 'EXPIRED'):
-                raise PostError('containerStatus', '-', status)
-            pause('containerStatus', IG_POLL[1])
+        return poll_container(token, container, timed, pause)
 
     for f in images:
         jpeg = (Path(data_dir) / f['path']).read_bytes()
@@ -1035,14 +1186,14 @@ def probe_instagram_carousel(token, ig_id, images, data_dir, image_url, call=req
                             body={**body, 'alt_text': f['alt']} if found['child_alt'] else body)
         except PostError as e:
             # Any definitive refusal of the first child gets one try without alt_text
-            if not (children == [] and found['child_alt'] and refused(e)):
+            if not (children == [] and found['child_alt'] and probe_refused(e)):
                 raise
             print(f'Probe: child with alt_text refused ({with_title(e)})')
             found['child_alt'] = False
             try:
                 created = timed('createContainer', 'POST', f'{IG_GRAPH}/{ig_id}/media', token=token, body=body)
             except PostError as e:
-                if not refused(e):
+                if not probe_refused(e):
                     raise
                 print(f'Probe: child without alt_text refused ({with_title(e)})')
                 return {'child_alt': None}
@@ -1071,6 +1222,48 @@ def probe_instagram_carousel(token, ig_id, images, data_dir, image_url, call=req
     return found
 
 
+def probe_refused(e):
+    """For the probes, a definitive refusal: HTTP 400 or 403 with an int Graph `code`
+    that is not the token error (190), not the app block (200/5258005) nor a transient
+    or rate-limit code, and not `is_transient`. A missing or non-int code, 429, a 5xx
+    and those leave a probe inconclusive."""
+    return (e.status in (400, 403) and e.code is not None and not e.transient
+            and error_class(e) not in ('token', 'blocked') and e.code not in GRAPH_TRANSIENT_CODES)
+
+
+def probe_instagram_story_video(token, ig_id, video, data_dir, video_url, call=request, sleep=time.sleep,
+                                clock=time.monotonic):
+    """Find out which host Meta takes the story video from, without publishing: per
+    host of IG_VIDEO_URLS in order (raw first) the byte-for-byte URL check, a
+    STORIES container with video_url and its status checks until FINISHED. A
+    definitive refusal of the container (probe_refused) moves on to the next
+    host; a container ERROR is inconclusive, since it may be the file. Never calls media_publish and writes no file. Returns
+    {'host', 'polls', 'seconds'}, host None when every host was refused; a
+    PostError for anything that leaves it open (token, block, transient, URL check,
+    any call ending past IG_STORY_PROBE_BUDGET)."""
+    timed, pause = budgeted(Deadline(IG_STORY_PROBE_BUDGET, clock), call, sleep, strict=True)
+    blob = (Path(data_dir) / video['path']).read_bytes()
+    check_mp4(blob)
+    for host in IG_VIDEO_URLS:
+        url = video_url(host)
+        check_image_url(url, blob, video['path'], timed, lambda s: pause('videoUrl', s), 'videoUrl',
+                        IG_VIDEO_TYPES[host])
+        print(f'Probe: videoUrl ok on {host}')
+        start = clock()
+        try:
+            container = create_container(token, ig_id, {'media_type': 'STORIES', 'video_url': url}, timed)
+        except PostError as e:
+            # Only a definitive refusal says this host will not do; a container ERROR (or
+            # anything else) may be the file or a passing fault: inconclusive, rerun
+            if not probe_refused(e):
+                raise
+            print(f'Probe: story video from {host} refused ({with_title(e)})')
+            continue
+        polls = poll_container(token, container, timed, pause)
+        return {'host': host, 'polls': polls, 'seconds': round(clock() - start)}
+    return {'host': None}
+
+
 def with_title(e):
     """A PostError's text with Meta's error_user_title, if any; for the probe's log only."""
     return f'{e} "{e.title}"' if e.title else str(e)
@@ -1082,9 +1275,8 @@ def probe(data_dir, data_rev, env=None, call=request, sleep=time.sleep, clock=ti
     1 when not (no set, no secrets, token, URL check, transient error, deadline)
     and when the children are definitively refused with and without alt_text."""
     env = os.environ if env is None else env
-    token, ig_id = env.get('INSTAGRAM_ACCESS_TOKEN', ''), env.get('INSTAGRAM_USER_ID', '').strip()
-    if not token or not IG_USER_ID_RE.fullmatch(ig_id) or not data_rev:
-        print('Probe: needs INSTAGRAM_ACCESS_TOKEN, a numeric INSTAGRAM_USER_ID and --data-rev; nothing done')
+    token, ig_id = probe_credentials(env, data_rev)
+    if not token:
         return 1
     data_dir = Path(data_dir)
     summary = week_summary(data_dir)
@@ -1100,13 +1292,7 @@ def probe(data_dir, data_rev, env=None, call=request, sleep=time.sleep, clock=ti
                                          lambda path: IG_IMAGE_URL.format(repo=repo, rev=data_rev, file=path),
                                          call, sleep, clock)
     except Exception as e:  # noqa: BLE001 - only step names and error tokens reach the log
-        reason = reason_of(e)
-        # The token error by its int Graph `code` 190: a bare {"code": 190} counts, a subcode 190 or a code "190" not
-        title = {'token': 'Instagram token invalid or expired or revoked – generate a new one',
-                 'blocked': IG_BLOCKED_TITLE}.get(error_class(e), 'Instagram carousel probe inconclusive')
-        print(f'::warning title={title}::{with_title(e) if isinstance(e, PostError) else reason}')
-        summary_line(f'Instagram carousel probe: inconclusive ({reason})')
-        return 1
+        return probe_inconclusive(e, 'Instagram carousel probe')
     if found['child_alt'] is None:
         line = ('Probe result: children refused with and without alt_text – this account or app may not be '
                 'allowed to create carousels')
@@ -1119,6 +1305,59 @@ def probe(data_dir, data_rev, env=None, call=request, sleep=time.sleep, clock=ti
     else:
         line = (f"Probe result: IG_CHILD_ALT = {found['child_alt']}, IG_CHILDREN = '{found['children']}'; "
                 f"child status checks {found['child_polls']}, parent {found['parent_polls']}; nothing published")
+    print(line)
+    summary_line(line)
+    return 0
+
+
+def probe_credentials(env, data_rev):
+    """(token, account id) for a probe, ('', '') with a log line when one is missing."""
+    token, ig_id = env.get('INSTAGRAM_ACCESS_TOKEN', ''), env.get('INSTAGRAM_USER_ID', '').strip()
+    if not token or not IG_USER_ID_RE.fullmatch(ig_id) or not data_rev:
+        print('Probe: needs INSTAGRAM_ACCESS_TOKEN, a numeric INSTAGRAM_USER_ID and --data-rev; nothing done')
+        return '', ''
+    return token, ig_id
+
+
+def probe_inconclusive(e, name):
+    """Warning and job summary for a probe that ended open; returns 1."""
+    reason = reason_of(e)
+    # The token error by its int Graph `code` 190: a bare {"code": 190} counts, a subcode 190 or a code "190" not
+    title = {'token': 'Instagram token invalid or expired or revoked – generate a new one',
+             'blocked': IG_BLOCKED_TITLE}.get(error_class(e), f'{name} inconclusive')
+    print(f'::warning title={title}::{with_title(e) if isinstance(e, PostError) else reason}')
+    summary_line(f'{name}: inconclusive ({reason})')
+    return 1
+
+
+def probe_story(data_dir, data_rev, env=None, call=request, sleep=time.sleep, clock=time.monotonic):
+    """--probe-instagram-story-video: the probe on this Abwasser week's listed story
+    video at data_rev, its finding as IG_VIDEO_HOST. Returns 0 when a host took it,
+    1 when not (no video, no secrets, inconclusive, refused on every host)."""
+    env = os.environ if env is None else env
+    token, ig_id = probe_credentials(env, data_rev)
+    if not token:
+        return 1
+    weeks = newest_weeks(Path(data_dir))
+    video = 'Abwasser' in weeks and story_video(data_dir, week_key(weeks['Abwasser'])).get(IG_STORY_VIDEO_KEY)
+    if not video:
+        print('Probe: no story video for this Abwasser week; nothing done')
+        return 1
+    repo = env.get('GITHUB_REPOSITORY') or DEFAULT_REPO
+    try:
+        found = probe_instagram_story_video(
+            token, ig_id, video, data_dir,
+            lambda host: IG_VIDEO_URLS[host].format(repo=repo, rev=data_rev, file=video['path']), call, sleep, clock)
+    except Exception as e:  # noqa: BLE001 - only step names and error tokens reach the log
+        return probe_inconclusive(e, 'Instagram story video probe')
+    if found['host'] is None:
+        line = (f"Probe result: story video refused from {' and '.join(IG_VIDEO_URLS)} – "
+                'keep story out of SOCIAL_CAROUSEL; see CLAUDE.md')
+        print(f'::warning title=Instagram story video refused::{line}')
+        summary_line(line)
+        return 1
+    line = (f"Probe result: IG_VIDEO_HOST = '{found['host']}'; container FINISHED after {found['polls']} status "
+            f"checks ({found['seconds']} s); nothing published")
     print(line)
     summary_line(line)
     return 0
@@ -1165,7 +1404,7 @@ def state_problem(social):
     """What makes social.json's `posted` untrustworthy, None when nothing does:
     per platform a dict with a canonical post id (week_monday) and a known
     status, `heads` a list of strings, `history` a list of canonical post ids,
-    `fallback` a bool and `pending`, when present at all, a container id
+    `fallback` a bool, `attempted` 'video' and `pending`, when present at all, a container id
     (CONTAINER_ID_RE)."""
     if not isinstance(social, dict):
         return 'not an object'
@@ -1189,6 +1428,8 @@ def state_problem(social):
             return f'posted.{name}: history'
         if 'fallback' in state and not isinstance(state['fallback'], bool):
             return f'posted.{name}: fallback'
+        if state.get('attempted', 'video') != 'video':
+            return f'posted.{name}: attempted'
         pending = state.get('pending', '0')
         if not (isinstance(pending, str) and CONTAINER_ID_RE.fullmatch(pending)):
             return f'posted.{name}: pending'
@@ -1199,7 +1440,7 @@ def ruler(title):
     return f'---- {title} ' + '-' * max(4, 60 - len(title))
 
 
-def print_dry_run(social, composed, decisions, image_urls):
+def print_dry_run(social, composed, decisions, image_urls, video_url):
     print(f"Entry:    {social['id']}")
     print(f"Updated:  {social['updated']}")
     print(f"Post id:  {social['post_id']} (since {social['post_updated']})")
@@ -1244,18 +1485,24 @@ def print_dry_run(social, composed, decisions, image_urls):
             print(f"  alt ({len(f['alt'])}/{ALT_LIMIT}): {f['alt']}")
         if key not in social:
             print(f'{key}: none (single image)')
+    video = social.get(IG_STORY_VIDEO_KEY)
+    print(f"{video['path']}: {video['bytes']} bytes, {video['width']}×{video['height']}, {video['duration']} s, "
+          f"sha256 {video['sha256']}" if video else f'{IG_STORY_VIDEO_KEY}: none (image story)')
     for platform in IG_IMAGES:
         if platform in decisions:
             print(f'{PLATFORMS[platform]} image URL: {image_urls[platform]}')
+    if video_url and 'instagram_story' in decisions:
+        print(f'Instagram story video URL: {video_url}')
 
 
-CARRIED = ('heads', 'fallback', 'pending')  # kept from attempt to attempt of one post id; `posted` drops them
+CARRIED = ('heads', 'fallback', 'pending', 'attempted')  # kept from attempt to attempt of one post id; `posted` drops them
 
 
 def carried(state, post_id):
     """The keys of CARRIED in a platform's state, for this post id only: the
     Wochensätze of earlier attempts (`heads`), the carousel's refusal
-    (`fallback`) and the Instagram container about to be published (`pending`)."""
+    (`fallback`), the Instagram container about to be published (`pending`) and
+    the story video that reached media_publish (`attempted`)."""
     if not state or state.get('id') != post_id:
         return {}
     return {k: state[k] for k in CARRIED if state.get(k)}
@@ -1329,10 +1576,14 @@ def handle(platform, decision, target, posted, save, post):
             # subcode 190 does not); the story keeps its text match
             if error_class(e) == 'token' if platform == 'instagram' else TOKEN_INVALID_RE.search(reason):
                 title = f'{label} token invalid or expired or revoked – generate a new one'
-            elif platform == 'instagram' and error_class(e) == 'blocked':
+            elif error_class(e) == 'blocked' and (platform == 'instagram' or getattr(e, 'video', False)):
                 title = IG_BLOCKED_TITLE
             elif platform == 'instagram' and reason.startswith('pendingStatus:'):
                 title = IG_UNRESOLVED_TITLE
+            elif platform == 'instagram_story' and reason.startswith('pendingStatus:'):
+                title = IG_STORY_UNRESOLVED_TITLE
+            elif platform == 'instagram_story' and reason.startswith('storyVideo:'):
+                title = STORY_HELD_TITLE
             elif platform == 'instagram_story' and STORY_REFUSED_RE.match(reason):
                 title = STORY_REFUSED_TITLE
             elif platform == 'instagram_story' and reason.startswith('recentStories:'):
@@ -1465,6 +1716,7 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
             social['image_' + platform] = jpeg_info(jpegs[platform], name)
     # Posted by the platforms SOCIAL_CAROUSEL names (carousel() below), listed for X either way
     social.update(carousel_sets(data_dir, summary, facts))
+    social.update(story_video(data_dir, abwasser_week(target['id'])))
     social.update(alt=composed['alt'], text=text)
     if composed['x_thread']:  # social is rebuilt each run, so an old thread never lingers
         social['x_thread'] = composed['x_thread']
@@ -1477,11 +1729,14 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
     if set(IG_IMAGES) & set(platforms) and ig_token and not IG_USER_ID_RE.fullmatch(ig_id):
         print('::warning title=Instagram not configured::INSTAGRAM_USER_ID missing or not a numeric account id')
         ig_token = ''
-    def ig_url(path):
+    def ig_url(path, host='raw'):
         """The URL Meta fetches a data file from: pinned to the data commit."""
-        return IG_IMAGE_URL.format(repo=env.get('GITHUB_REPOSITORY') or DEFAULT_REPO, rev=data_rev or 'data', file=path)
+        return IG_VIDEO_URLS[host].format(repo=env.get('GITHUB_REPOSITORY') or DEFAULT_REPO, rev=data_rev or 'data',
+                                          file=path)
 
     image_urls = {platform: ig_url(name) for platform, name in IG_IMAGES.items()}
+    video = social.get(IG_STORY_VIDEO_KEY)
+    video_url = video and ig_url(video['path'], IG_VIDEO_HOST)
     configured = {'bluesky': bool(bsky_handle and password), 'instagram': bool(ig_token),
                   'instagram_story': bool(ig_token)}
     decisions = {}
@@ -1494,23 +1749,44 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
         decisions[platform] = d
     switch = carousel_switch(env)
 
+    def held(platform):
+        """A story video reached media_publish for this post id (`attempted`): until settled
+        by hand it outranks `fallback`, so the week never switches to the image story."""
+        return platform == 'instagram_story' and carried(posted.get(platform), target['id']).get('attempted') == 'video'
+
     def carousel(platform):
-        """The platform's set as carousel_files gives it, when it posts the carousel: the switch
-        names it, this run lists its set and no refusal has flagged this post id; else None."""
+        """The platform's set (the story: its video) as carousel_files gives it, when it posts
+        it: the switch names it, this run lists it and no refusal has flagged this post id
+        (a held story ignores the flag); else None."""
         key = CAROUSEL_SETS[platform]
-        if platform not in switch or key not in social or carried(posted.get(platform), target['id']).get('fallback'):
+        flagged = carried(posted.get(platform), target['id']).get('fallback') and not held(platform)
+        if platform not in switch or key not in social or flagged:
             return None
+        if platform == 'instagram_story':
+            if not (data_rev and COMMIT_RE.fullmatch(data_rev)) and not dry_run:
+                # A branch URL (or anything but a commit sha) is cached and mutable: Meta could fetch
+                # another video
+                print('Story video: --data-rev is no commit sha, image story')
+                return None
+            return video_file(data_dir, social[key])
         return carousel_files(data_dir, social[key], {'bluesky': check_png, 'instagram': check_jpeg}[platform])
 
     if dry_run:
         social['posted'] = posted
-        print_dry_run(social, composed, decisions, image_urls)
+        print_dry_run(social, composed, decisions, image_urls, video_url)
         for platform in CAROUSEL_SETS:
             if platform in decisions:
-                print(f"{PLATFORMS[platform]} variant: {'carousel' if carousel(platform) else 'single image'}")
+                variant = 'video' if platform == 'instagram_story' else 'carousel'
+                shown = (variant if carousel(platform)
+                         else 'none, video outcome unknown' if held(platform) else 'single image')
+                print(f'{PLATFORMS[platform]} variant: {shown}')
         return 0
     if decisions.get('instagram') == 'post' and push is None:
         decisions['instagram'] = 'no-push'  # never publish without the pushed write-ahead
+    # The story video too has a pushed write-ahead (`attempted`); the image story needs none
+    story_clip = carousel('instagram_story') if decisions.get('instagram_story') == 'post' else None
+    if story_clip and push is None:
+        decisions['instagram_story'] = 'no-push'
 
     written = False
 
@@ -1589,9 +1865,37 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
         if decisions['instagram'] != 'post' or settle_other():
             handle('instagram', decisions['instagram'], target, posted, save, instagram)
     if 'instagram_story' in decisions:
-        handle('instagram_story', decisions['instagram_story'], target, posted, save,
-               lambda: post_instagram_story(ig_token, ig_id, jpegs['instagram_story'],
-                                            image_urls['instagram_story'], target['updated'], call, sleep))
+        def mark(container):
+            """The video's write-ahead: `attempted` and the container as `pending`, pushed before
+            media_publish. A failed push restores the mark as it was and drops `pending` (no
+            publish follows, so this attempt cannot land; an earlier pending was settled first)."""
+            before = carried(posted.get('instagram_story'), target['id']).get('attempted')
+            posted['instagram_story'] = failed_state(posted.get('instagram_story'), target['id'], attempted='video',
+                                                     pending=container)
+            save()
+            try:
+                push()
+            except Exception:
+                posted['instagram_story'] = failed_state(posted['instagram_story'], target['id'], attempted=before,
+                                                         pending=None)
+                save()
+                raise
+
+        def story_expired():
+            posted['instagram_story'] = failed_state(posted.get('instagram_story'), target['id'], pending=None)
+            save()
+
+        def story_post():
+            if held('instagram_story') and carried(posted['instagram_story'], target['id']).get('fallback'):
+                # Never written by this code (fallback only before any attempt), so set by hand
+                print('::warning title=Instagram story state has attempted and fallback::attempted wins until '
+                      'settled by hand; see CLAUDE.md')
+            return post_instagram_story(ig_token, ig_id, jpegs['instagram_story'], image_urls['instagram_story'],
+                                        target['updated'], call, sleep, story_clip, video_url,
+                                        flag('instagram_story'), clock, mark, held('instagram_story'),
+                                        carried(posted.get('instagram_story'), target['id']).get('pending'),
+                                        story_expired)
+        handle('instagram_story', decisions['instagram_story'], target, posted, save, story_post)
     print(f'Social: {SOCIAL_FILE} written' if written else f'Social: {SOCIAL_FILE} unchanged')
     return 0
 
@@ -1608,14 +1912,20 @@ def main(argv=None):
     ap.add_argument('--probe-instagram-carousel', action='store_true',
                     help='create the Instagram carousel containers of this data state without publishing them, '
                          'to learn what the Graph API accepts; writes nothing (needs --data-rev)')
+    ap.add_argument('--probe-instagram-story-video', action='store_true',
+                    help='create a story container from the story video of this Abwasser week on each host, '
+                         'without publishing, to learn which host Meta takes it from; writes nothing '
+                         '(needs --data-rev)')
     ap.add_argument('--push-state', action='store_true',
-                    help='commit and push social.json to the data branch before the Instagram feed post is '
-                         'published (needs GITHUB_TOKEN); the workflow sets it')
+                    help='commit and push social.json to the data branch before the Instagram feed post or '
+                         'story video is published (needs GITHUB_TOKEN); the workflow sets it')
     ap.add_argument('--data-rev', help='commit of the data branch that holds ig.jpg and ig_story.jpg '
                                        '(default: the branch name, enough for a dry run)')
     a = ap.parse_args(argv)
     if a.probe_instagram_carousel:
         return probe(a.data_dir, a.data_rev)
+    if a.probe_instagram_story_video:
+        return probe_story(a.data_dir, a.data_rev)
     push = (lambda: push_state(a.data_dir, os.environ)) if a.push_state and not a.dry_run else None
     return run(a.data_dir, a.dry_run, a.post_current, data_rev=a.data_rev,
                platforms=(a.platform,) if a.platform else tuple(PLATFORMS), push=push)

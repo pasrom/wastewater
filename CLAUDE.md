@@ -35,7 +35,7 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
 │   │   └── fonts/          # InterVariable.woff2 (Inter 4.1, rsms/inter release) and its LICENSE.txt (SIL OFL 1.1)
 │   ├── post_social.py      # Post texts for a new data state (social.json on data), the Bluesky and Instagram posts and the Instagram story (--platform), run by fetch-data.yml
 │   ├── test_post_social.py # Unit checks: Wochensatz on real data, Sentinel/SARI sentences, lengths and ladder, X thread, facet byte offsets, state decisions, all three post flows (run before posting; never imports build_carousel, checked in a fresh interpreter)
-│   ├── test_carousel_data.py # Unit checks of the carousel files, the slide template, the post flow with a carousel present, the story video's MP4 check, manifest and promotion, the Instagram carousel probe and the carousel workflow steps (stdlib); kept out of the posting gate (test_post_social.py never imports build_carousel), run by smoke-test.yml
+│   ├── test_carousel_data.py # Unit checks of the carousel files, the slide template, the post flow with a carousel present, the story video's MP4 check, manifest and promotion, the Instagram carousel and story video probes and the carousel workflow steps (stdlib); kept out of the posting gate (test_post_social.py never imports build_carousel), run by smoke-test.yml
 │   ├── testdata/           # Trimmed real data for the unit checks (ages/*.json: data branch of 2026-12-15, samples from 2025-08)
 │   ├── test_carousel.py    # Carousel render checks: today's data and edge cases through Chromium and the layout gate, and a real story video encode (Playwright + Pillow + imageio-ffmpeg), run by smoke-test.yml
 │   └── smoke_test.py       # Headless check of the live page (requirements-smoke.txt), run by smoke-test.yml
@@ -106,7 +106,8 @@ time of the oldest feed entry with that week), the post text per platform (`text
 `https://virenradar.at` counted as 23), `x_thread`, the alt text,
 og.png's size and SHA-256 (`image`), ig.jpg's (`image_instagram`), ig_story.jpg's
 (`image_instagram_story`), the carousel sets when usable (`images`: xb-1…4, `images_instagram`:
-ig-1…4; see Carousel below), the Instagram caption
+ig-1…4; see Carousel below), the story video when made for this Abwasser week
+(`video_instagram_story`; see Story video below), the Instagram caption
 (`text.instagram`, at most 2200 characters and 5 hashtags; "Link im Profil", since caption links
 are not clickable) and `posted.bluesky` / `posted.instagram` / `posted.instagram_story`. The text
 starts with `week_summary` from build_feed, as in the feed and the image, followed by a Sentinel and
@@ -196,7 +197,7 @@ week is older than the newest the platform has handled (posted, or its current s
 warning "… not posted – Abwasser week went back", state unchanged, never posted. A social.json that
 is unreadable or malformed (`state_problem`: per platform a canonical post id
 `tag:virenradar.at,2026:post/Abwasser-YYYY-Www` with a valid ISO week, a known status, a string list
-`heads`, a `history` of canonical post ids, a bool `fallback`, and a `pending` that is a container
+`heads`, a `history` of canonical post ids, a bool `fallback`, `attempted` only as `"video"`, and a `pending` that is a container
 id whenever the key is there) never reads as empty: warning "social.json damaged", nothing written or posted on any
 platform, dry run included, until it is repaired by hand on the data branch. A missing file is the
 first run (every platform baselines). A post id whose week starts more than 14 days after the run
@@ -237,7 +238,7 @@ baselined.
 
 Instagram write-ahead and `pending`. Right before `media_publish` the feed post saves its state as
 `failed` with the heads and `pending`, the id of the container about to be published, and with
-`--push-state` (set in fetch-data.yml, with `GITHUB_TOKEN` on that step only) commits social.json
+`--push-state` (set in fetch-data.yml, with `GITHUB_TOKEN`, on this step and the story's) commits social.json
 ("chore: record Instagram attempt") and pushes it to the data branch itself (`push_state`: `HEAD:data`, so also from a detached
 checkout, 60 s, git's output never shown, since the push URL carries the token). A failed push raises before
 `media_publish`: a failed post, nothing published, and `pending` is dropped again. A real run without
@@ -260,8 +261,8 @@ unresolved: look at the account; if the week is there, set `posted.instagram` to
 "status": "posted"}` on the data branch. Remove the `pending` key only after confirming on
 Instagram that no post of the week exists and at least 24 hours after the attempt (the container
 has expired); never while a delayed publish is still possible. If the post id is then older than
-72 hours, the next run records `skipped-old`, so posting the week needs a `post_current` dispatch. `heads`, `pending` and the
-carousel's `fallback` stay with the state while the post id is the same (`carried`: a further
+72 hours, the next run records `skipped-old`, so posting the week needs a `post_current` dispatch. `heads`, `pending`, the
+carousel's `fallback` and the story's `attempted` stay with the state while the post id is the same (`carried`: a further
 failure, a missing image, `skipped-old`) and go with `posted` or a new post id. Meta fetches the image
 itself, from `raw.githubusercontent.com/<repo>/<data commit>/ig.jpg` (`--data-rev`, the commit the
 data step pushed): the branch URL is cached for five minutes and could serve last week's image right
@@ -294,13 +295,15 @@ sets no caption, alt text or sticker on a story, so it posts the image alone. Fl
 Meta re-encodes the image, so any story with `timestamp` at or after `post_updated` counts as this
 week's and is recorded as posted (the log says "existing story counted as this week's", as the feed
 post's caption backstop says "existing post"); it fails closed like the feed check (a failed call,
-an unreadable timestamp or such a story without an id is a failed post). The edge lists only the
+an answer without a `data` list, an unreadable timestamp or such a story without an id is a failed post,
+the image story included). The edge lists only the
 last 24 hours, so a state lost for more than a day but less than 72 hours would post again, after
 the first story has expired; and a story the owner posts by hand after `post_updated` suppresses
 that week's automated one. Then the
 same image URL check (`ig_story.jpg`), `POST /<id>/media` with `image_url` and
 `media_type=STORIES` only, status poll, `media_publish` and best-effort permalink as for the feed
-post (`publish_container`).
+post (`publish_container`). With `story` in `SOCIAL_CAROUSEL` it posts the story video instead
+(see Story video posts below).
 
 Story errors. `OAuthException-10` at `createContainer` in the story step gets its own warning
 "Instagram story refused (code 10)". Code 10 is a generic permission error; the reading that it
@@ -481,11 +484,19 @@ never the video, so the story of a later state shows the week's first slides. `-
 second line `story_stale=true` when a carousel is possible and no fresh video exists (a missing,
 changed or interrupted one gets rendered again; `--promote-story` removes `story.json` first and
 writes it last). "Render carousel" (10 min) runs, after the carousel's own render and promotion,
-`--render-story --out $RUNNER_TEMP/story` and `--promote-story` when `story_stale=true`; the video is
+`--render-story --out $RUNNER_TEMP/story` and `--promote-story` when `story_stale=true` and the
+video can be used: the step gets `SOCIAL_CAROUSEL` as the post steps do, and `carousel_switch` must
+name the story, or the dispatch asks for the story video probe (no encode, no 1.4 MB commit while
+the switch is off; switched on later, the next run renders the week's video); the video is
 made from the promoted ig set in `data/carousel` (no Chromium needed), and a stale ig set or an
 ffmpeg failure is the warning "Story video not rendered" (ffmpeg's last line only), retried next run.
-The carousel's promotion never touches the video; nothing posts it yet. test_carousel_data.py keeps `STORY_TOP`/`STORY_BG` in step
-with `STORY_SAFE` and the template's `--bg`;
+The carousel's promotion never touches the video. post_social lists it (`story_video`, isolated like
+`carousel_sets`: any error is "Story video unavailable" and the image story) only when
+`usable_story` holds for this run's post id: `fresh_story`, and the ig set fresh for the current data
+has exactly the four hashes in `sources`. After a Sentinel, SARI or Abwasser revision within the week
+the video shows superseded slides, so the story takes its image (nothing renders again before the
+next week). test_carousel_data.py keeps `STORY_TOP`/`STORY_BG` in step
+with `STORY_SAFE` and the template's `--bg`, and `STORY_MAX_BYTES` with `IG_MAX_VIDEO_BYTES`;
 test_carousel.py encodes the testdata set for real (spec, same bytes twice, a frame per slide with
 the padding at the background colour; skipped without ffmpeg). Locally: `uv run --with playwright
 --with pillow --with imageio-ffmpeg python tools/build_carousel.py --data-dir <data checkout>
@@ -493,8 +504,9 @@ the padding at the background colour; skipped without ffmpeg). Locally: `uv run 
 
 Carousel posts. The repository variable `SOCIAL_CAROUSEL` (`gh variable set SOCIAL_CAROUSEL --body
 bluesky`, later `bluesky,instagram`; `gh variable delete SOCIAL_CAROUSEL` turns it off, an empty
-`--body` would prompt) reaches the post steps as env: a comma list of `bluesky`, `instagram`
-(case and spaces ignored; any other name is ignored too, so check the dry run).
+`--body` would prompt) reaches the post steps as env: a comma list of `bluesky`, `instagram`,
+`story` (the story video; see Story video posts; only this token, `instagram_story` enables
+nothing) (case and spaces ignored; any other name is ignored too, so check the dry run).
 Unset: every post is the single image, as before. A platform posts its set only when the variable
 names it, this run's social.json lists the set (`images` for Bluesky, `images_instagram` for
 Instagram), the state of this post id has no `fallback`, and each file in the data checkout (the
@@ -569,14 +581,105 @@ let the `pending` check take a landed carousel for unpublished and post the week
 caption backstop misses it: back to `bluesky` until that is understood. Rollback: `gh variable delete
 SOCIAL_CAROUSEL`, or revert the carousel commits; the record key and the pushed write-ahead stay.
 
-Manual run. `fetch-data.yml`'s dispatch has, next to `post_current` and `probe_instagram_carousel`,
-two choices; a scheduled run has no inputs and behaves as their defaults. `carousel`: `switch`
-(default, the variable `SOCIAL_CAROUSEL`), `off` (single image on every platform; the step gets
-`SOCIAL_CAROUSEL=off`, a keyword `carousel_switch` reads as none, like `none`, since an empty value
-would fall through to the variable), `bluesky`, `instagram` or `both` (replace the variable for this
-run). `platforms`: `all` (default), `bluesky`, `instagram` or `instagram_story`: only that platform's
-post step and its push run; fetch, render, data commit, the post tests, the probe and the size check
-always run. Neither input bypasses anything: `decide()`, the 72 hours, the heads, the backstops, a
+Story video posts (`--platform instagram_story` with `story` in `SOCIAL_CAROUSEL`; opt-in, unset
+is the image story exactly as before). The story posts the video only when this run's social.json
+lists `video_instagram_story`, the story's state of this post id has no `fallback`, and the file in
+the data checkout matches its listed sha256 and bytes, starts with an `ftyp` box and is within
+`IG_MAX_VIDEO_BYTES` (`video_file`); else the image story without a flag. A live run whose
+`--data-rev` is not a full 40-hex commit sha (none, a branch, a short sha) never posts the video
+(such a URL is cached or mutable): "Story video: --data-rev is no commit sha, image story". After `check_jpeg` and the
+`recentStories` backstop (unchanged, so it also catches a landed video), inside one
+`IG_STORY_VIDEO_BUDGET` of 300 s (`video_container`): the byte-for-byte URL check of
+`carousel/story.mp4` at the data commit (step `videoUrl`, content type per host: `IG_VIDEO_TYPES`),
+`POST /<id>/media` with `media_type: STORIES` and `video_url` only, status polls every 10 s until
+`FINISHED` (a `FINISHED` that arrives past the budget is the deadline); then `media_publish` and the best-effort permalink (`publish`), recorded as `variant:
+"video"`. The host is `IG_VIDEO_HOST` (`raw`: `raw.githubusercontent.com/<repo>/<sha>/…`, served as
+`application/octet-stream` with `nosniff`; `jsdelivr`: `cdn.jsdelivr.net/gh/<repo>@<sha>/…`, served
+as `video/mp4`, owner-approved fallback host), to be set from the probe below. No heads for the
+story. The video's write-ahead is `attempted: "video"` plus `pending`, the container about to be
+published: right before the video's `media_publish` both are saved and, with `--push-state` (the
+story step sets it, with `GITHUB_TOKEN`), committed and pushed as for the feed post; a failed push
+publishes nothing (failed post, `pending` dropped, `attempted` as it was, no flag), and a real run
+that would post the video without `--push-state` posts nothing for the story ("Instagram story not
+posted"); the image story needs no push. The next run settles `pending` right after the
+`/stories` check and before anything else, as the feed post does (`pending_published`), since
+`/stories` lists only 24 hours of the 72: `PUBLISHED` records the week as posted ("existing story",
+`container` in the state), `EXPIRED` drops `pending` and goes on, and `FINISHED`, any other status
+or a failed call is a failed post with the warning "Instagram story outcome unresolved", nothing
+published (a stored id state_problem rejects is "social.json damaged" before that; `publish` checks
+every container id by the same rule, a JSON number as its decimal string, before any write-ahead,
+so none is ever written); this holds with the switch off or the video unlisted too. A refused
+`media_publish` drops `pending`. `attempted`, `pending` and `fallback` are kept per post id
+(`carried`) and dropped with `posted` or a new post id. `fallback` is set only by a refusal before
+any video `media_publish` of the post id (a refused container); once `attempted` exists nothing sets
+it, since a refused retry proves only that the retry failed; a state with both (only by hand) gets
+a warning, and `attempted` wins. With `attempted` the week never switches to the image story (a
+landed video both checks miss would get a second story): a run with the video usable retries it
+(after an `EXPIRED`, a new container), every other run (video no longer listed, e.g. revised slides;
+`story` out of the switch; no commit sha; a URL check or a refused container that would give way to
+the image) fails with the warning "Instagram story video outcome unknown – not switching to the
+image" and posts nothing. Manual exit, as for the feed post's `pending`: check the account; a story
+shows only 24 hours, so look in the story archive. If the video story is there, set
+`posted.instagram_story` to `{"id": <post id>, "status": "posted"}` on the data branch. Remove
+`pending` only when sure no story of the week landed and at least 24 hours after the attempt;
+remove `attempted` only when sure none landed (the next run tries the video, or the image without
+the switch). Past 72 hours that run records `skipped-old`: dispatch `post_current`. Failures, by the carousel's rule (`variant_post`, shared
+with the feed carousel):
+
+| Failure | `fallback` | Then |
+|---|---|---|
+| `recentStories` | no | failed post, as before (an app block on a video run gets `IG_BLOCKED_TITLE`) |
+| no video listed, or the file off its listing | no | image story in the same run |
+| the video URL check within the budget (not served yet, other bytes or content type) | no | image story in the same run |
+| `token` or `blocked`, up to `media_publish` | no | failed post with the token title or `IG_BLOCKED_TITLE` (the image story keeps its own titles), no further call |
+| a `refused` create call (an `IG_REFUSED` pair), no `attempted` yet | yes, saved first | image story in the same run, no second `recentStories` |
+| any `unknown` before `media_publish` (5xx, 429, temporary 400, code 10, container `ERROR` or `EXPIRED`, the deadline, also a budget spent during the URL check) | no | failed; the video again next run |
+| a `refused` `media_publish` | no, `attempted` kept, `pending` dropped | failed; the video again next run, never the image story |
+| a failed write-ahead push | no, `attempted` as before, `pending` dropped | failed, nothing published; the video again next run |
+| any other `media_publish` failure | no, `attempted` and `pending` kept | failed; the next run's `/stories` check, then `pending`, settle it, never the image story |
+| the permalink | – | posted |
+
+A video subcode such as 352/2207026 ("unsupported video format", from memory of Meta's list) is
+not in `IG_REFUSED` and so `unknown` (owner decision): add a pair only once it is verified on Meta's
+list and cannot change on retry. So, as for the carousel, an `unknown` video failure withholds the
+image story too until the 72 hours end, `story` leaves the variable, or a dispatch runs `-f
+carousel=off -f platforms=instagram_story` (neither once `attempted` is set: see above). The step has 18 minutes (900 s at worst).
+
+Story video probe (`--probe-instagram-story-video`, workflow_dispatch input
+`probe_instagram_story_video`; its own step after the carousel probe, main only,
+`continue-on-error`, 10 min). On this Abwasser week's listed video at the pushed data commit, per
+host in order (`raw`, then `jsdelivr`): the URL check, a STORIES container with `video_url` and its
+status checks until `FINISHED`, all in one 480 s budget (`IG_STORY_PROBE_BUDGET`, strict as the
+carousel probe's). A definitive refusal of the container (`probe_refused`, the carousel probe's rule)
+moves on to the next host; a container `ERROR` (it may be the file, not the host), token, block,
+transient codes, 429, 5xx, a failed URL check and the deadline are inconclusive (exit 1: rerun). It never calls `media_publish` and writes no
+file. The log ends in "Probe result: IG_VIDEO_HOST = 'raw'; container FINISHED after N status
+checks (T s); nothing published" (set `IG_VIDEO_HOST` to it, and size `IG_STORY_VIDEO_BUDGET` at
+about three times T), or the warning "Instagram story video refused" when both hosts refused it
+(keep `story` out of the variable). Not probed yet. Unverified until then: whether Meta takes a video
+from raw (octet-stream, nosniff); whether the silent AAC track is needed; processing time; that a
+video story is listed by `/stories` with a `timestamp` (the backstop depends on it); whether a
+Creator account may publish video stories; Meta's codes for a refused video. Not built, the exit if
+both hosts fail: `upload_type=resumable` (bytes to `rupload.facebook.com`, no public URL).
+Rollout (owner): merge with the variable unchanged (the video is encoded only when the switch names
+`story` or the story probe is requested, so nothing is rendered or listed yet and the story stays the
+image); dispatch `-f probe_instagram_story_video=true` and set `IG_VIDEO_HOST`; one
+manual video story with `-f carousel=story -f platforms=instagram_story` for a week whose story is
+not out yet; check it on the account (plays 16.5 s, nothing covered) and that `GET
+/v27.0/<id>/stories?fields=id,media_type,timestamp` lists it; then add `story` to the variable.
+Rollback: remove `story` from the variable.
+
+Manual run. `fetch-data.yml`'s dispatch has, next to `post_current`, `probe_instagram_carousel` and
+`probe_instagram_story_video`, two choices; a scheduled run has no inputs and behaves as their
+defaults. `carousel`: `switch` (default, the variable `SOCIAL_CAROUSEL`), `off` (single image on
+every platform and the image story; the step gets `SOCIAL_CAROUSEL=off`, a keyword `carousel_switch`
+reads as none, like `none`, since an empty value would fall through to the variable), `bluesky`,
+`instagram`, `story`, `both` (`bluesky,instagram`) or `all` (`bluesky,instagram,story`) (replace the
+variable for this run; all three post steps get it). `platforms`: `all` (default), `bluesky`, `instagram` or `instagram_story`: only that platform's
+post step and its push run; fetch, render, data commit, the post tests, the probes and the size check
+always run. A dispatch with `probe_instagram_carousel` or `probe_instagram_story_video` runs no post
+step and no state push at all (fetch, render and the data commit still run), so a probe can never
+publish a week that happens to be due. Neither input bypasses anything: `decide()`, the 72 hours, the heads, the backstops, a
 stored `pending` (settled first, so a container that may have published still holds the week) and
 `history` apply as on a scheduled run; only `post_current` widens `decide()`, as before. Typical uses:
 retry one platform (`gh workflow run fetch-data.yml -f platforms=bluesky`); get the week out past a
@@ -594,6 +697,7 @@ and attach them in order with their `alt`. No `images`, a hash mismatch or a ref
 after it. Text `text.x`, replies `x_thread`; deduplicate on `post_id`. Store the attempt durably
 before each create call, then the id of the head and of every reply as each lands; a retry goes on
 after the last stored reply, and after an unknown outcome it reads the account's recent posts first.
+It ignores `video_instagram_story`.
 
 ## Development
 ```bash

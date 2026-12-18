@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unit checks for the carousel files: build_carousel.py's slide data, manifest,
 --check and --promote, the story video's MP4 check, manifest and promotion, the
-slide template against index.html, the Instagram carousel probe
+slide template against index.html, the Instagram carousel and story video probes
 and fetch-data.yml's carousel steps.
 
 Kept out of test_post_social.py on purpose: that one gates every post (fetch-data.yml,
@@ -17,12 +17,14 @@ import contextlib
 import datetime as dt
 import io
 import json
+import os
 import re
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -30,9 +32,9 @@ from unittest import mock
 import build_carousel as bc
 import build_feed as bf
 import post_social as ps
-from test_post_social import (DATA_REV, ENV, ENV_IG, IG_ID, IG_TOKEN, NBSP, REAL_WEEKS, SARI_WORST, SENT_WORST,
-                              TESTDATA, TODAY, WORST, FakeGraph, FakeXrpc, FlowBase, fixture_dir, graph_error,
-                              tiny_png)
+from test_post_social import (DATA_REV, ENV, ENV_IG, IG_ID, IG_POSTED, IG_TOKEN, LIVE_SOCIAL, NBSP, POST_ID,
+                              REAL_WEEKS, SARI_WORST, SENT_WORST, TESTDATA, TODAY, WORST, FakeGraph, FakeXrpc,
+                              FlowBase, fixture_dir, graph_error, tiny_png)
 
 
 def tiny_jpeg(width=1080, height=1350, salt=b''):
@@ -83,12 +85,16 @@ def tiny_mp4(width=1080, height=1920, duration=16.52, codecs=(b'avc1', b'mp4a'),
 
 
 def fake_story(folder, week, salt=b''):
-    """A story video and its manifest for `week`, as --render-story writes them."""
+    """A story video and its manifest for `week`, as --render-story writes them, made from
+    the ig set of folder's carousel.json when there is one."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     blob = tiny_mp4(salt=salt)
     (folder / 'story.mp4').write_bytes(blob)
-    story = bc.story_manifest(week, ['0' * 64] * 4, blob)
+    carousel = bc.read_manifest(folder)
+    sources = ([f['sha256'] for f in carousel['files'] if f['path'] in bc.set_paths('ig')] if carousel
+               else ['0' * 64] * 4)
+    story = bc.story_manifest(week, sources, blob)
     (folder / bc.STORY_MANIFEST).write_text(json.dumps(story), encoding='utf-8')
     return story
 
@@ -776,6 +782,58 @@ class CarouselFlow(FlowBase):
         self.assertNotIn('images_instagram', s)
         self.assertEqual(s['image']['path'], 'og.png')
 
+    def test_story_video_listed_for_its_week_only(self):
+        listed = fake_story(self.dir / 'carousel', WEEK)['file']
+        self.run_step(env={})
+        self.assertEqual(self.social()[ps.IG_STORY_VIDEO_KEY], listed)
+        self.assertEqual(list(self.social())[9], ps.IG_STORY_VIDEO_KEY)
+        first = (self.dir / 'social.json').read_bytes()
+        self.run_step(env={})
+        self.assertEqual((self.dir / 'social.json').read_bytes(), first)
+        # Made for another week, changed on disk or unreadable: not listed, the rest stays
+        for change in (lambda: fake_story(self.dir / 'carousel', '2026-W49'),
+                       lambda: (self.dir / 'carousel' / 'story.mp4').write_bytes(tiny_mp4(salt=b'x')),
+                       lambda: (self.dir / 'carousel' / bc.STORY_MANIFEST).write_text('[]', encoding='utf-8')):
+            with self.subTest(change=change):
+                fake_story(self.dir / 'carousel', WEEK)
+                change()
+                out = self.run_step(env={})
+                s = self.social()
+                self.assertNotIn(ps.IG_STORY_VIDEO_KEY, s)
+                self.assertEqual(len(s['images_instagram']), 4)
+                self.assertIn('Story video: none for this Abwasser week, image story', out)
+        # Made from an ig set that is no longer this data's (revised since, or re-rendered):
+        # not listed, so a superseded video is never posted
+        story = fake_story(self.dir / 'carousel', WEEK)
+        story['sources'][1] = '1' * 64  # made from another ig set than the fresh one
+        (self.dir / 'carousel' / bc.STORY_MANIFEST).write_text(json.dumps(story), encoding='utf-8')
+        self.assertIsNotNone(bc.fresh_story(self.dir / 'carousel', WEEK))
+        self.run_step(env={})
+        self.assertNotIn(ps.IG_STORY_VIDEO_KEY, self.social())
+        fake_story(self.dir / 'carousel', WEEK)
+        barchart = self.dir / 'sentinel' / 'barchart.json'
+        b = json.loads(barchart.read_text(encoding='utf-8'))
+        b['einsendungen'][b['weeks'][-1]] = 160  # a Sentinel revision: the ig set is stale now
+        barchart.write_text(json.dumps(b), encoding='utf-8')
+        self.run_step(env={})
+        self.assertNotIn(ps.IG_STORY_VIDEO_KEY, self.social())
+        shutil.copy(TESTDATA / 'sentinel' / 'barchart.json', barchart)
+        with mock.patch.object(bc, 'fresh_story', side_effect=RuntimeError('boom')):
+            out = self.run_step(env={})
+        self.assertIn('::warning title=Story video unavailable::RuntimeError', out)
+        self.assertEqual(len(self.social()['images']), 4)
+
+    def test_story_posts_the_real_video_when_switched_on(self):
+        fake_story(self.dir / 'carousel', WEEK)
+        self.run_step(env={})
+        self.set_posted(LIVE_SOCIAL['posted']['instagram'], 'instagram')
+        self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram_story')
+        fake = FakeGraph(served_video=(self.dir / 'carousel' / 'story.mp4').read_bytes())
+        self.run_step(env={**ENV_IG, 'SOCIAL_CAROUSEL': 'story'}, fake=fake, platforms=('instagram_story',))
+        self.assertEqual(fake.containers, [{'media_type': 'STORIES', 'video_url': ps.IG_IMAGE_URL.format(
+            repo=ps.DEFAULT_REPO, rev=DATA_REV, file=bc.STORY_FILE)}])
+        self.assertEqual(self.social()['posted']['instagram_story'], {**IG_POSTED, 'variant': 'video'})
+
     def test_dry_run_lists_the_images(self):
         out = self.run_step(env={}, dry_run=True)
         self.assertIn('carousel/xb-1.png: ', out)
@@ -811,6 +869,7 @@ class CarouselInStep(unittest.TestCase):
     def test_byte_limits(self):
         self.assertEqual(bc.SETS['xb'][3], ps.MAX_IMAGE_BYTES)
         self.assertEqual(bc.SETS['ig'][3], ps.IG_MAX_IMAGE_BYTES)
+        self.assertEqual(bc.STORY_MAX_BYTES, ps.IG_MAX_VIDEO_BYTES)
         self.assertEqual(bc.STORY_FILE, 'carousel/story.mp4')
 
     def test_story_frame(self):
@@ -845,18 +904,20 @@ class WorkflowSteps(unittest.TestCase):
     def test_instagram_steps_pin_the_data_commit(self):
         """Meta fetches the images at the data commit pushed above, which carries the carousel too."""
         steps = self.steps()
-        # The feed post: the carousel's budget and a single image after it; the story as before
-        for name, minutes in (('Post new data state (Instagram)', 15), ('Post new data state (Instagram story)', 10)):
+        # The feed post: the carousel's budget and a single image after it; the story: the video's
+        # budget and an image story after it
+        for name, minutes in (('Post new data state (Instagram)', 15), ('Post new data state (Instagram story)', 18)):
             self.assertIn('--data-rev "${{ steps.push.outputs.sha }}"', steps[name], name)
             self.assertIn(f'\n        timeout-minutes: {minutes}\n', steps[name], name)
 
-    def test_state_push_on_the_feed_step_only(self):
-        """The feed post pushes its write-ahead itself (GITHUB_TOKEN, --push-state); no other step does."""
+    def test_state_push_on_the_instagram_steps_only(self):
+        """The feed post and the story (its video) push their write-ahead themselves (GITHUB_TOKEN,
+        --push-state); no other step does."""
         steps = self.steps()
-        feed = steps['Post new data state (Instagram)']
-        self.assertIn('\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n', feed)
-        self.assertIn('--data-rev "${{ steps.push.outputs.sha }}" --push-state\n', feed)
-        for name in ('Post new data state (Bluesky)', 'Post new data state (Instagram story)', 'Probe Instagram carousel'):
+        for name in ('Post new data state (Instagram)', 'Post new data state (Instagram story)'):
+            self.assertIn('\n          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n', steps[name], name)
+            self.assertIn('--data-rev "${{ steps.push.outputs.sha }}" --push-state\n', steps[name], name)
+        for name in ('Post new data state (Bluesky)', 'Probe Instagram carousel', 'Probe Instagram story video'):
             self.assertNotIn('GITHUB_TOKEN', steps[name], name)
             self.assertNotIn('--push-state', steps[name], name)
         # A failed post never fails the job, so the later steps still push their state
@@ -868,8 +929,10 @@ class WorkflowSteps(unittest.TestCase):
                   'instagram': ('Post new data state (Instagram)', 'Commit and push post state (Instagram)'),
                   'instagram_story': ('Post new data state (Instagram story)',
                                       'Commit and push post state (Instagram story)')}
-    CAROUSEL_ENV = ("${{ (inputs.carousel == 'off' || inputs.carousel == 'bluesky' || inputs.carousel == 'instagram')"
-                    " && inputs.carousel || inputs.carousel == 'both' && 'bluesky,instagram' || vars.SOCIAL_CAROUSEL }}")
+    CAROUSEL_ENV = ("${{ (inputs.carousel == 'off' || inputs.carousel == 'bluesky' || inputs.carousel == 'instagram'"
+                    " || inputs.carousel == 'story') && inputs.carousel"
+                    " || inputs.carousel == 'both' && 'bluesky,instagram'"
+                    " || inputs.carousel == 'all' && 'bluesky,instagram,story' || vars.SOCIAL_CAROUSEL }}")
 
     @staticmethod
     def evaluate(expr, inputs, variables=None, outcome='success', failed=False):
@@ -895,13 +958,14 @@ class WorkflowSteps(unittest.TestCase):
         return {part.split(':', 1)[0]: part for part in parts}
 
     def test_manual_inputs(self):
-        """Two choice inputs next to the two booleans, each defaulting to what a scheduled run does."""
+        """Two choice inputs next to the three booleans, each defaulting to what a scheduled run does."""
         inputs = self.inputs()
-        self.assertEqual(list(inputs), ['post_current', 'probe_instagram_carousel', 'carousel', 'platforms'])
-        for name in ('post_current', 'probe_instagram_carousel'):
+        self.assertEqual(list(inputs), ['post_current', 'probe_instagram_carousel', 'probe_instagram_story_video',
+                                        'carousel', 'platforms'])
+        for name in ('post_current', 'probe_instagram_carousel', 'probe_instagram_story_video'):
             self.assertIn('\n        type: boolean\n        default: false', inputs[name], name)
         # 'off' quoted: YAML 1.1 readers take a bare off for false
-        self.assertIn("\n        type: choice\n        options: [switch, 'off', bluesky, instagram, both]\n"
+        self.assertIn("\n        type: choice\n        options: [switch, 'off', bluesky, instagram, story, both, all]\n"
                       "        default: switch", inputs['carousel'])
         self.assertIn('\n        type: choice\n        options: [all, bluesky, instagram, instagram_story]\n'
                       '        default: all', inputs['platforms'])
@@ -910,16 +974,18 @@ class WorkflowSteps(unittest.TestCase):
         """SOCIAL_CAROUSEL reaches the post steps that can post a carousel: the repository variable
         on a scheduled run and with carousel=switch, the run's choice otherwise."""
         steps = self.steps()
-        for name in ('Post new data state (Bluesky)', 'Post new data state (Instagram)'):
+        for name in ('Post new data state (Bluesky)', 'Post new data state (Instagram)',
+                     'Post new data state (Instagram story)'):
             self.assertIn(f'\n          SOCIAL_CAROUSEL: {self.CAROUSEL_ENV}\n', steps[name], name)
-        self.assertNotIn('SOCIAL_CAROUSEL', steps['Post new data state (Instagram story)'])
         everything = set(ps.CAROUSEL_SETS)
-        for variable in (None, '', 'bluesky', 'bluesky,instagram'):
+        for variable in (None, '', 'bluesky', 'bluesky,instagram', 'story', 'bluesky,instagram,story'):
             variables = {} if variable is None else {'SOCIAL_CAROUSEL': variable}
             on_variable = ps.carousel_switch({} if variable is None else {ps.CAROUSEL_SWITCH: variable})
             for inputs, want in (({}, on_variable), ({'carousel': 'switch'}, on_variable),
                                  ({'carousel': 'off'}, set()), ({'carousel': 'bluesky'}, {'bluesky'}),
-                                 ({'carousel': 'instagram'}, {'instagram'}), ({'carousel': 'both'}, everything)):
+                                 ({'carousel': 'instagram'}, {'instagram'}),
+                                 ({'carousel': 'story'}, {'instagram_story'}),
+                                 ({'carousel': 'both'}, {'bluesky', 'instagram'}), ({'carousel': 'all'}, everything)):
                 with self.subTest(variable=variable, inputs=inputs):
                     value = self.evaluate(self.CAROUSEL_ENV, inputs, variables)
                     # A scheduled run sees exactly the variable; an unset one stays empty
@@ -928,25 +994,33 @@ class WorkflowSteps(unittest.TestCase):
                     self.assertEqual(ps.carousel_switch({ps.CAROUSEL_SWITCH: value or ''}), want)
 
     def test_platform_guards(self):
-        """Each post step and its push run only for their platform; the existing guards stay."""
+        """Each post step and its push run only for their platform, and never on a probe dispatch
+        (a probe must not publish an eligible week); the existing guards stay."""
         steps = self.steps()
         base = "(success() || failure()) && steps.social-test.outcome == 'success'"
+        probes = ('probe_instagram_carousel', 'probe_instagram_story_video')
         for platform, names in self.POST_STEPS.items():
             for name in names:
                 guard = re.search(r'\n        if: (.*)\n', steps[name]).group(1)
                 self.assertEqual(guard, f"{base} && (!inputs.platforms || inputs.platforms == 'all' "
-                                        f"|| inputs.platforms == '{platform}')", name)
-                for inputs in ({}, {'platforms': 'all'}, *({'platforms': p} for p in self.POST_STEPS)):
+                                        f"|| inputs.platforms == '{platform}') && !inputs.probe_instagram_carousel "
+                                        '&& !inputs.probe_instagram_story_video', name)
+                for inputs in ({}, {'platforms': 'all'}, *({'platforms': p} for p in self.POST_STEPS),
+                               *({probe: True} for probe in probes), {probe: False for probe in probes},
+                               {'platforms': platform, 'post_current': True, probes[1]: True}):
                     with self.subTest(name=name, inputs=inputs):
-                        want = inputs.get('platforms', 'all') in ('all', platform)
+                        want = inputs.get('platforms', 'all') in ('all', platform) and not any(
+                            inputs.get(probe) for probe in probes)
                         self.assertIs(bool(self.evaluate(guard, inputs)), want)
                         self.assertIs(bool(self.evaluate(guard, inputs, failed=True)), want)
                         self.assertFalse(self.evaluate(guard, inputs, outcome='failure'))
-        # Fetch, render, data commit, the tests of the texts, the probe and the size check ignore both inputs
+        # Fetch, data commit, the tests of the texts, the probes and the size check ignore both inputs;
+        # the render step reads the switch only to decide on the story video
         for name, step in steps.items():
             if not any(name in names for names in self.POST_STEPS.values()):
                 self.assertNotIn('inputs.platforms', step, name)
-                self.assertNotIn('inputs.carousel', step, name)
+                if name != 'Render carousel':
+                    self.assertNotIn('inputs.carousel', step, name)
 
     def test_render_between_fetch_and_data_commit(self):
         """Renders the carousel before the data commit, optional and on main only."""
@@ -961,9 +1035,13 @@ class WorkflowSteps(unittest.TestCase):
             self.assertIn(f'\n        {line}\n', step)
         # Each part only when --check calls it stale; the story video after the carousel is promoted,
         # so it is made from the fresh ig set, and the story's own failure never costs the carousel
-        order = ["grep -qE '^(story_)?stale=true$' <<<\"$check\" || exit 0",
+        # The video only when it can be used: the story switch or its probe
+        self.assertIn(f'\n          SOCIAL_CAROUSEL: {self.CAROUSEL_ENV}\n', step)
+        self.assertIn("\n          PROBE_STORY_VIDEO: ${{ inputs.probe_instagram_story_video && 'true' || '' }}\n", step)
+        order = ['if grep -qx story_stale=true <<<"$check" && { [ -n "$PROBE_STORY_VIDEO" ] || python -c',
+                 'story=true', 'grep -qx stale=true <<<"$check" || [ "$story" = true ] || exit 0',
                  'pip install --require-hashes -r requirements-smoke.txt', 'if grep -qx stale=true <<<"$check"; then',
-                 '--promote "$RUNNER_TEMP/carousel"', 'fi', 'if grep -qx story_stale=true <<<"$check"; then',
+                 '--promote "$RUNNER_TEMP/carousel"', 'fi', 'if [ "$story" = true ]; then',
                  '--render-story --out "$RUNNER_TEMP/story"', '--promote-story "$RUNNER_TEMP/story"', 'fi']
         at = -1
         for line in order:
@@ -975,6 +1053,53 @@ class WorkflowSteps(unittest.TestCase):
         self.assertNotIn('git ', step)
         self.assertIn('--only-shell chromium', step)
         self.assertIn('pip install --require-hashes -r requirements-smoke.txt', step)
+
+    def test_story_render_follows_the_switch(self):
+        """The render step's whole script, run by bash as the runner does (-eo pipefail) with
+        python and pip stubbed (the switch test itself runs for real): the carousel renders
+        when stale, the story video only when story_stale and the switch names the story or
+        the story probe is requested, and nothing is installed when neither renders."""
+        step = self.steps()['Render carousel']
+        script = textwrap.dedent(step.split('        run: |\n', 1)[1])
+        stubs = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, stubs)
+        log = stubs / 'log'
+        (stubs / 'python').write_text(
+            '#!/bin/bash\n'
+            'if [ "$1" = -c ]; then exec "$REAL_PYTHON" "$@"; fi\n'
+            'echo "python $*" >> "$LOG"\n'
+            'if [ "$2 $3 $4" = "--data-dir ../../data --check" ]; then printf \'%s\\n\' "$CHECK"; fi\n')
+        (stubs / 'pip').write_text('#!/bin/bash\necho "pip $*" >> "$LOG"\n')
+        for f in ('python', 'pip'):
+            (stubs / f).chmod(0o755)
+        for stale in (False, True):
+            for story_stale in (False, True):
+                for switch, named in (('', False), ('bluesky,instagram', False), ('story', True), (' Story ', True),
+                                      ('bluesky,instagram,story', True), ('story,off', False),
+                                      ('instagram_story', False)):
+                    for probe in ('', 'true'):
+                        with self.subTest(stale=stale, story_stale=story_stale, switch=switch, probe=probe):
+                            log.write_text('')
+                            check = f'stale={str(stale).lower()}\nstory_stale={str(story_stale).lower()}'
+                            done = subprocess.run(
+                                ['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', script],
+                                cwd=Path(__file__).parent, timeout=60, capture_output=True, text=True,
+                                env={**os.environ, 'PATH': f'{stubs}:{os.environ["PATH"]}', 'LOG': str(log),
+                                     'REAL_PYTHON': sys.executable, 'CHECK': check, 'RUNNER_TEMP': '/rt',
+                                     'SOCIAL_CAROUSEL': switch, 'PROBE_STORY_VIDEO': probe})
+                            self.assertEqual(done.returncode, 0, done.stderr)
+                            story = story_stale and (named or bool(probe))
+                            want = ['python build_carousel.py --data-dir ../../data --check']
+                            if stale or story:
+                                want.append('pip install --require-hashes -r requirements-smoke.txt')
+                            if stale:
+                                want += ['python -m playwright install --with-deps --only-shell chromium',
+                                         'python build_carousel.py --data-dir ../../data --render --out /rt/carousel',
+                                         'python build_carousel.py --data-dir ../../data --promote /rt/carousel']
+                            if story:
+                                want += ['python build_carousel.py --data-dir ../../data --render-story --out /rt/story',
+                                         'python build_carousel.py --data-dir ../../data --promote-story /rt/story']
+                            self.assertEqual(log.read_text().splitlines(), want)
 
     def test_probe_step(self):
         """The carousel probe runs only on request, after the data push, and never posts."""
@@ -988,6 +1113,21 @@ class WorkflowSteps(unittest.TestCase):
                       "steps.push.outcome == 'success' && github.ref == 'refs/heads/main'", step)
         self.assertIn('continue-on-error: true', step)
         self.assertIn('--probe-instagram-carousel --data-rev "${{ steps.push.outputs.sha }}"', step)
+        self.assertNotIn('--platform', step)
+        self.assertNotIn('git ', step)
+
+    def test_story_probe_step(self):
+        """The story video probe runs only on request, after the data push and the carousel probe."""
+        steps = self.steps()
+        names = list(steps)
+        self.assertEqual(names.index('Probe Instagram story video'), names.index('Probe Instagram carousel') + 1)
+        step = steps['Probe Instagram story video']
+        self.assertIn("if: (success() || failure()) && inputs.probe_instagram_story_video && "
+                      "steps.push.outcome == 'success' && github.ref == 'refs/heads/main'", step)
+        self.assertIn('\n        continue-on-error: true\n', step)
+        self.assertIn('\n        timeout-minutes: 10\n', step)
+        self.assertGreater(10 * 60, ps.IG_STORY_PROBE_BUDGET + 60)
+        self.assertIn('--probe-instagram-story-video --data-rev "${{ steps.push.outputs.sha }}"', step)
         self.assertNotIn('--platform', step)
         self.assertNotIn('git ', step)
 
@@ -1380,6 +1520,156 @@ class InstagramProbe(DataCopy):
         probe.assert_called_once_with(self.dir, DATA_REV)
         run.assert_not_called()
 
+
+
+class FakeStoryProbe:
+    """Graph API for the story video probe: serves the data copy's video on both hosts (each
+    with its own content type), answers each STORIES container by `outcome` per host ('refused'
+    with the Graph error `refusal`, 'error' with status ERROR, else `statuses` in turn), and
+    fails the test outright on anything that would publish."""
+
+    URLS = {host: url.format(repo=ps.DEFAULT_REPO, rev=DATA_REV, file=bc.STORY_FILE)
+            for host, url in ps.IG_VIDEO_URLS.items()}
+    TYPES = {'raw': 'application/octet-stream', 'jsdelivr': 'video/mp4'}
+
+    def __init__(self, data_dir, outcome=None, statuses=('IN_PROGRESS', 'FINISHED'), fail_at=None, error=None,
+                 refusal=None, cost=1):
+        self.dir, self.outcome, self.statuses, self.cost = Path(data_dir), outcome or {}, statuses, cost
+        self.fail_at, self.error = fail_at, error or {'type': 'OAuthException', 'code': 2}
+        self.refusal = refusal or {'type': 'OAuthException', 'code': 352, 'error_subcode': 2207026}
+        self.calls, self.bodies, self.now, self.host, self.polls = [], [], 0.0, None, 0
+
+    def clock(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+    def __call__(self, step, method, url, *, body=None, token=None, raw=False, timeout=None, **kw):
+        assert step != 'mediaPublish' and 'media_publish' not in url, 'the probe must never publish'
+        assert 0 < timeout <= ps.TIMEOUT
+        self.calls.append(step)
+        self.now += self.cost
+        if step == self.fail_at:
+            raise graph_refusal(step, self.error)
+        if step == 'videoUrl':
+            host = next(h for h, u in self.URLS.items() if u == url)
+            assert token is None and raw
+            return {'status': 200, 'content_type': self.TYPES[host], 'body': (self.dir / bc.STORY_FILE).read_bytes()}
+        assert token == IG_TOKEN
+        if step == 'createContainer':
+            assert (method, url) == ('POST', f'https://graph.facebook.com/v27.0/{IG_ID}/media')
+            assert body['media_type'] == 'STORIES' and set(body) == {'media_type', 'video_url'}, body
+            self.bodies.append(body)
+            self.host = next(h for h, u in self.URLS.items() if u == body['video_url'])
+            self.polls = 0
+            if self.outcome.get(self.host) == 'refused':
+                raise graph_refusal(step, self.refusal)
+            return {'id': f'v{len(self.bodies)}'}
+        if step == 'containerStatus':
+            assert url == f'https://graph.facebook.com/v27.0/v{len(self.bodies)}?fields=status_code', url
+            self.polls += 1
+            if self.outcome.get(self.host) == 'error':
+                return {'status_code': 'ERROR'}
+            return {'status_code': self.statuses[min(self.polls, len(self.statuses)) - 1]}
+        raise AssertionError(step)
+
+
+class StoryVideoProbe(DataCopy):
+    """--probe-instagram-story-video: raw first, then jsDelivr; containers only, never media_publish."""
+
+    def setUp(self):
+        super().setUp()
+        fake_set(self.dir / 'carousel', bc.slide_data(self.dir))
+        fake_story(self.dir / 'carousel', WEEK)
+
+    def probe(self, fake, env=ENV_IG):
+        out, summary = io.StringIO(), self.dir.parent / 'summary.md'
+        summary.write_text('')
+        with contextlib.redirect_stdout(out), mock.patch.dict('os.environ', {'GITHUB_STEP_SUMMARY': str(summary)},
+                                                              clear=True):
+            code = ps.probe_story(self.dir, DATA_REV, env=env, call=fake, sleep=fake.sleep, clock=fake.clock)
+        self.summary = summary.read_text()
+        self.assertNotIn(IG_TOKEN, out.getvalue() + self.summary)
+        self.assertFalse((self.dir / 'social.json').exists())
+        return code, out.getvalue()
+
+    def test_raw_accepted(self):
+        fake = FakeStoryProbe(self.dir)
+        code, out = self.probe(fake)
+        self.assertEqual(code, 0)
+        self.assertEqual(fake.calls, ['videoUrl', 'createContainer', 'containerStatus', 'containerStatus'])
+        self.assertEqual(fake.bodies, [{'media_type': 'STORIES', 'video_url': FakeStoryProbe.URLS['raw']}])
+        line = ("Probe result: IG_VIDEO_HOST = 'raw'; container FINISHED after 2 status checks (13 s); "
+                'nothing published')
+        self.assertIn(line, out)
+        self.assertIn(line, self.summary)
+
+    def test_raw_refused_then_jsdelivr(self):
+        fake = FakeStoryProbe(self.dir, outcome={'raw': 'refused'})
+        code, out = self.probe(fake)
+        self.assertEqual(code, 0)
+        self.assertEqual([b['video_url'] for b in fake.bodies], list(FakeStoryProbe.URLS.values()))
+        self.assertIn('Probe: story video from raw refused (createContainer: HTTP 400 OAuthException-352-2207026)', out)
+        self.assertIn("Probe result: IG_VIDEO_HOST = 'jsdelivr'; container FINISHED after 2 status checks", out)
+
+    def test_container_error_is_inconclusive(self):
+        """An ERROR may be the file or a passing fault, not the host: no jsDelivr, rerun."""
+        fake = FakeStoryProbe(self.dir, outcome={'raw': 'error'})
+        code, out = self.probe(fake)
+        self.assertEqual(code, 1)
+        self.assertEqual(len(fake.bodies), 1)
+        self.assertIn('::warning title=Instagram story video probe inconclusive::containerStatus: HTTP - ERROR', out)
+
+    def test_refused_on_both_hosts(self):
+        fake = FakeStoryProbe(self.dir, outcome={'raw': 'refused', 'jsdelivr': 'refused'})
+        code, out = self.probe(fake)
+        self.assertEqual(code, 1)
+        self.assertIn('::warning title=Instagram story video refused::Probe result: story video refused from raw and '
+                      'jsdelivr', out)
+
+    def test_inconclusive(self):
+        cases = {'token': ('createContainer', {'type': 'OAuthException', 'code': 190}, 'Instagram token invalid'),
+                 'app block': ('createContainer', {'type': 'OAuthException', 'code': 200, 'error_subcode': 5258005},
+                               ps.IG_BLOCKED_TITLE),
+                 'transient': ('createContainer', {'type': 'OAuthException', 'code': 2},
+                               'Instagram story video probe inconclusive'),
+                 'transient flag': ('createContainer', {'type': 'OAuthException', 'code': 352, 'is_transient': True},
+                                    'Instagram story video probe inconclusive'),
+                 'URL check': ('videoUrl', {'type': 'OAuthException', 'code': 1},
+                               'Instagram story video probe inconclusive')}
+        for name, (step, error, title) in cases.items():
+            with self.subTest(name):
+                fake = FakeStoryProbe(self.dir, fail_at=step, error=error)
+                code, out = self.probe(fake)
+                self.assertEqual(code, 1)
+                self.assertIn(f'::warning title={title}', out)
+                self.assertEqual(fake.calls.count('videoUrl'), 1 if step == 'createContainer' else 3)
+                self.assertIn('inconclusive', self.summary)
+
+    def test_deadline(self):
+        fake = FakeStoryProbe(self.dir, statuses=('IN_PROGRESS',))
+        code, out = self.probe(fake)
+        self.assertEqual(code, 1)
+        self.assertIn('containerStatus: HTTP - deadline', out)
+        self.assertLessEqual(fake.now, ps.IG_STORY_PROBE_BUDGET + ps.TIMEOUT)
+        self.assertEqual(len(fake.bodies), 1)  # slow processing is no refusal: jsDelivr is not tried
+
+    def test_nothing_to_probe(self):
+        fake = FakeStoryProbe(self.dir)
+        self.assertEqual(self.probe(fake, env=ENV)[0], 1)
+        fake_story(self.dir / 'carousel', '2026-W49')
+        code, out = self.probe(fake)
+        self.assertEqual(code, 1)
+        self.assertIn('Probe: no story video for this Abwasser week; nothing done', out)
+        self.assertEqual(fake.calls, [])
+
+    def test_cli_runs_the_probe_only(self):
+        with mock.patch.object(ps, 'probe_story', return_value=0) as probe, mock.patch.object(ps, 'run') as run:
+            self.assertEqual(ps.main(['--data-dir', str(self.dir), '--data-rev', DATA_REV,
+                                      '--probe-instagram-story-video']), 0)
+        probe.assert_called_once_with(self.dir, DATA_REV)
+        run.assert_not_called()
 
 
 if __name__ == '__main__':

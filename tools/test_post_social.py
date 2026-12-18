@@ -3,7 +3,7 @@
 (also in the feed entry): number format, the Sentinel and SARI facts and
 sentences against the glance card's rules, lengths and the candidate ladder,
 facet byte offsets, the X thread, state decisions, the Bluesky, Instagram and Instagram
-story flows against fake request helpers, the live social.json state (every
+story flows (carousel and story video included) against fake request helpers, the live social.json state (every
 platform already posted) never reposting, and an idempotent social.json.
 
 Standard library only, no network: python3 tools/test_post_social.py
@@ -81,6 +81,8 @@ IG_ID = '17841400000000001'
 ENV_IG = {**ENV, 'INSTAGRAM_ACCESS_TOKEN': IG_TOKEN, 'INSTAGRAM_USER_ID': IG_ID}
 TINY_JPEG = ps.JPEG_MAGIC + b'\xe0' + b'\0' * 29
 TINY_STORY = ps.JPEG_MAGIC + b'\xe0' + b'\1' * 29
+TINY_MP4 = b'\0\0\0\x18ftypisom' + b'\0' * 12 + b'\0\0\0\x08mdat'
+VIDEO_PATH = 'carousel/story.mp4'
 DATA_REV = '0123456789abcdef0123456789abcdef01234567'
 IG_POSTED = {'id': POST_ID, 'status': 'posted', 'media_id': 'm-new', 'uri': 'https://www.instagram.com/p/new/'}
 # The write-ahead state right before createRecord or mediaPublish, kept by a failure there
@@ -179,8 +181,8 @@ class FakeGraph:
     """Stands in for post_social.request on Instagram's steps; every other
     step goes to the FakeXrpc, so one run can use both platforms."""
 
-    STEPS = {'recentMedia', 'recentStories', 'imageUrl', 'createContainer', 'containerStatus', 'mediaPublish',
-             'permalink', 'pendingStatus'}
+    STEPS = {'recentMedia', 'recentStories', 'imageUrl', 'videoUrl', 'createContainer', 'containerStatus',
+             'mediaPublish', 'permalink', 'pendingStatus'}
     # Path and query per step on graph.facebook.com/v27.0 (Unified Login)
     PATHS = {'recentMedia': ('GET', f'/{IG_ID}/media?fields=id,caption,permalink'),
              'recentStories': ('GET', f'/{IG_ID}/stories?fields=id,timestamp,permalink'),
@@ -192,7 +194,8 @@ class FakeGraph:
 
     def __init__(self, xrpc=None, fail_at=None, crash_at=None, kill_at=None, error='OAuthException-2',
                  statuses=('FINISHED',), existing_caption=None, served=TINY_JPEG, existing_story=None,
-                 served_story=TINY_STORY, lose_at=None, pending_status='FINISHED', files=None, script=None):
+                 served_story=TINY_STORY, lose_at=None, pending_status='FINISHED', files=None, script=None,
+                 served_video=TINY_MP4, video_type='application/octet-stream', rev=DATA_REV):
         self.xrpc = xrpc or FakeXrpc()
         self.fail_at, self.crash_at, self.kill_at, self.error = fail_at, crash_at, kill_at, error
         self.lose_at = lose_at  # the step succeeds, but its answer is lost (a timeout)
@@ -206,10 +209,16 @@ class FakeGraph:
         # One answer per image URL try; the last one repeats
         self.served = list(served) if isinstance(served, list) else [served]
         self.served_story = served_story
+        self.served_video, self.video_type = served_video, video_type  # the story video as raw serves it
+        self.rev = rev  # the data commit (or branch) the URLs are pinned to
         self.calls, self.containers, self.sleeps = [], [], []
 
     def sleep(self, seconds):
         self.sleeps.append(seconds)
+
+    def clock(self):
+        """A fake clock: one second per call, plus the pauses; no test waits on real time."""
+        return float(len(self.calls) + sum(self.sleeps))
 
     def __call__(self, step, method, url, *, body=None, data=None, content_type=None, token=None, raw=False,
                  timeout=None):
@@ -230,14 +239,19 @@ class FakeGraph:
             # The Graph error's code and subcode as request() keeps them: OAuthException-200-5258005
             codes = [int(c) for c in self.error.split('-')[1:3]]
             raise ps.PostError(step, 400, self.error, '', *codes)
+        if step == 'videoUrl':
+            assert method == 'GET' and token is None and raw
+            assert url in (u.format(repo=ps.DEFAULT_REPO, rev=self.rev, file=VIDEO_PATH)
+                           for u in ps.IG_VIDEO_URLS.values()), url
+            return {'status': 200, 'content_type': self.video_type, 'body': self.served_video}
         if step == 'imageUrl':
             assert method == 'GET' and token is None and raw
-            if url == ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=DATA_REV, file='ig_story.jpg'):
+            if url == ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=self.rev, file='ig_story.jpg'):
                 return {'status': 200, 'content_type': 'image/jpeg', 'body': self.served_story}
-            prefix = ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=DATA_REV, file='')
+            prefix = ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=self.rev, file='')
             if url[len(prefix):] in self.files:
                 return {'status': 200, 'content_type': 'image/jpeg', 'body': self.files[url[len(prefix):]]}
-            assert url == ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=DATA_REV, file='ig.jpg'), url
+            assert url == ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=self.rev, file='ig.jpg'), url
             body = self.served.pop(0) if len(self.served) > 1 else self.served[0]
             return {'status': 200, 'content_type': 'image/jpeg', 'body': body}
         path = self.PATHS[step][1]
@@ -250,6 +264,8 @@ class FakeGraph:
             old = [{'id': 'm-old', 'caption': self.existing_caption, 'permalink': 'https://www.instagram.com/p/old/'}]
             return {'data': old if self.existing_caption else []}
         if step == 'recentStories':
+            if hasattr(self, 'stories_answer'):
+                return self.stories_answer
             old = [{'id': self.story_id, 'timestamp': self.existing_story,
                     'permalink': 'https://www.instagram.com/stories/old/'}]
             return {'data': old if self.existing_story else []}
@@ -263,8 +279,9 @@ class FakeGraph:
                 assert set(body) == {'media_type', 'caption', 'children'}, body
                 assert body['children'] == ['k1', 'k2', 'k3', 'k4'], body
                 return {'id': 'c1'}
-            # A feed post, or a story: image and media type only
-            assert set(body) == {'image_url', 'caption', 'alt_text'} or set(body) == {'image_url', 'media_type'}, body
+            # A feed post, or a story: image (or video) and media type only
+            assert set(body) in ({'image_url', 'caption', 'alt_text'}, {'image_url', 'media_type'},
+                                 {'video_url', 'media_type'}), body
             return {'id': 'c1'}
         if step == 'containerStatus':
             return {'status_code': self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]}
@@ -278,6 +295,25 @@ class FakeGraph:
         if step == 'permalink':
             return {'permalink': 'https://www.instagram.com/p/new/'}
         raise AssertionError(step)
+
+
+class IdSwap:
+    """A FakeGraph whose createContainer answers `new` as the id; calls about it are
+    forwarded as about c1, and the creation_id each media_publish sent is kept."""
+
+    def __init__(self, fake, new):
+        self.fake, self.new, self.sent = fake, new, []
+
+    def __getattr__(self, name):
+        return getattr(self.fake, name)
+
+    def __call__(self, step, method, url, **kw):
+        if step == 'mediaPublish':
+            self.sent.append(kw['body']['creation_id'])
+            kw = {**kw, 'body': {**kw['body'], 'creation_id': 'c1'}}
+        url = url.replace(f'/{self.new}?', '/c1?')
+        answer = self.fake(step, method, url, **kw)
+        return {**answer, 'id': self.new} if step == 'createContainer' else answer
 
 
 IG_FLOW = ['recentMedia', 'imageUrl', 'createContainer', 'containerStatus', 'mediaPublish', 'permalink']
@@ -1119,8 +1155,9 @@ class ErrorClass(unittest.TestCase):
 class FlowBase(unittest.TestCase):
     """run() end to end on a temporary data dir, with week_summary, newest_weeks
     and the Sentinel and SARI facts patched (self.facts['sentinel'|'sari']).
-    carousel_sets is patched too (self.carousel, {} unless a test lists a set),
-    so this file, the posting gate, never imports build_carousel;
+    carousel_sets and story_video are patched too (self.carousel, self.video,
+    {} unless a test lists a set or a video), so this file, the posting gate,
+    never imports build_carousel;
     test_carousel_data.py's CarouselFlow sets real_carousel for the real one."""
 
     real_carousel = False
@@ -1141,9 +1178,10 @@ class FlowBase(unittest.TestCase):
                    mock.patch.object(ps, 'newest_weeks', side_effect=lambda d: self.weeks),
                    mock.patch.object(bf, 'sentinel_facts', side_effect=lambda d, a: self.load('sentinel', a)),
                    mock.patch.object(bf, 'sari_facts', side_effect=lambda d, a: self.load('sari', a))]
-        self.carousel = {}
+        self.carousel, self.video = {}, {}
         if not self.real_carousel:
-            patches.append(mock.patch.object(ps, 'carousel_sets', side_effect=lambda d, s, f: dict(self.carousel)))
+            patches += [mock.patch.object(ps, 'carousel_sets', side_effect=lambda d, s, f: dict(self.carousel)),
+                        mock.patch.object(ps, 'story_video', side_effect=lambda d, w: dict(self.video))]
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
@@ -1160,7 +1198,7 @@ class FlowBase(unittest.TestCase):
         (self.dir / 'feed.xml').write_text(render(entries), encoding='utf-8')
 
     def run_step(self, env=ENV, post_current=False, fake=None, dry_run=False, now=NOW, platforms=tuple(ps.PLATFORMS),
-                 push=lambda: None):
+                 push=lambda: None, data_rev=DATA_REV):
         """Run the step; returns stdout plus the job summary it wrote. `push` stands in for
         push_state and succeeds by default; None is a run without --push-state."""
         out, summary = io.StringIO(), self.dir / 'summary.md'
@@ -1169,7 +1207,7 @@ class FlowBase(unittest.TestCase):
         with contextlib.redirect_stdout(out), \
                 mock.patch.dict('os.environ', {'GITHUB_STEP_SUMMARY': str(summary)}, clear=True):
             code = ps.run(self.dir, dry_run=dry_run, post_current=post_current, env=env, now=now,
-                          call=fake, data_rev=DATA_REV, sleep=getattr(fake, 'sleep', lambda s: None),
+                          call=fake, data_rev=data_rev, sleep=getattr(fake, 'sleep', lambda s: None),
                           platforms=platforms, push=push, clock=getattr(fake, 'clock', time.monotonic))
         self.assertEqual(code, 0)
         return out.getvalue() + summary.read_text(encoding='utf-8')
@@ -1745,10 +1783,13 @@ class BlueskyCarousel(FlowBase):
         self.assertEqual(fake.calls, self.CAROUSEL)
 
     def test_switch_ignores_case_and_spaces(self):
-        for value, want in (('bluesky', {'bluesky'}), ('Bluesky', {'bluesky'}), (' BLUESKY ,\tInstagram\n', None),
+        for value, want in (('bluesky', {'bluesky'}), ('Bluesky', {'bluesky'}),
+                            (' BLUESKY ,\tInstagram\n', {'bluesky', 'instagram'}), (' Story ', {'instagram_story'}),
+                            ('bluesky,instagram,story', None), ('instagram_story', set()),
                             ('', set()), (' , ', set()), ('blue sky', set()), ('x,bluesky', {'bluesky'}),
-                            ('off', set()), ('OFF', set()), (' None ', set()), ('bluesky,off', set()),
-                            ('instagram, none', set()), ('offline,bluesky', {'bluesky'})):
+                            ('stories', set()), ('off', set()), ('OFF', set()), (' None ', set()),
+                            ('bluesky,off', set()),
+                            ('instagram, none', set()), ('story,off', set()), ('offline,bluesky', {'bluesky'})):
             with self.subTest(value=value):
                 want = set(ps.CAROUSEL_SETS) if want is None else want
                 self.assertEqual(ps.carousel_switch({ps.CAROUSEL_SWITCH: value}), want)
@@ -2035,6 +2076,27 @@ class InstagramFlow(FlowBase):
                          pending_status='IN_PROGRESS')
         self.ig_step(fake)
         self.assertEqual(fake.calls, ['recentMedia'])
+
+    def test_write_ahead_stores_only_a_valid_container_id(self):
+        """A numeric id is stored and published as its decimal string; an id state_problem would
+        reject fails the post before the write-ahead, so no damaged pending is ever written."""
+        pushed = []
+        fake = IdSwap(FakeGraph(), 17890000000000001)
+        self.ig_step(fake, post_current=True, push=lambda: pushed.append(self.social()['posted']['instagram']))
+        self.assertEqual(pushed[0]['pending'], '17890000000000001')
+        self.assertEqual(fake.sent, ['17890000000000001'])
+        self.assertEqual(self.social()['posted']['instagram'], IG_POSTED)
+        for bad in ('a/b', 'x' * 65, True, 1.5, {'id': 'c1'}):
+            with self.subTest(bad=bad):
+                self.set_posted({'id': POST_ID, 'status': 'failed'}, 'instagram')
+                push = mock.Mock()
+                fake = IdSwap(FakeGraph(), bad)
+                out = self.ig_step(fake, push=push)
+                push.assert_not_called()
+                self.assertNotIn('mediaPublish', fake.calls)
+                self.assertIn('createContainer: HTTP - container id unreadable', out)
+                self.assertEqual(self.social()['posted']['instagram'], {'id': POST_ID, 'status': 'failed'})
+                self.assertIsNone(ps.state_problem(self.social()))
 
     def test_write_ahead_pushed_before_publishing(self):
         pushed = []
@@ -2566,7 +2628,7 @@ class InstagramCarousel(FlowBase):
         fake.files[self.listed[1]['path']] = TINY_JPEG + b'last week'
         out = self.step(fake)
         self.assertEqual(fake.calls, ['recentMedia'] + ['imageUrl'] * (1 + ps.IG_IMAGE_TRIES[0]) + IG_FLOW[1:])
-        self.assertIn('Instagram: carousel image URL check failed (imageUrl: HTTP 200 content differs from '
+        self.assertIn('Instagram: carousel URL check failed (imageUrl: HTTP 200 content differs from '
                       'carousel/ig-2.jpg), single image', out)
         self.assertEqual(self.state(), IG_POSTED)
         # No flag: when the single image then fails too, the next run tries the carousel again
@@ -2729,7 +2791,7 @@ class InstagramCarousel(FlowBase):
         self.assertEqual(self.state(), {'id': POST_ID, 'status': 'failed'})
         fake = Slow(self.fake(script={('imageUrl', n): timeout for n in (1, 2, 3)}), 1)
         out = self.step(fake)
-        self.assertIn('carousel image URL check failed (imageUrl: HTTP - TimeoutError), single image', out)
+        self.assertIn('carousel URL check failed (imageUrl: HTTP - TimeoutError), single image', out)
         self.assertEqual(self.state(), IG_POSTED)
 
     def test_dry_run_names_the_variant(self):
@@ -2810,11 +2872,19 @@ class InstagramStoryFlow(FlowBase):
     def test_failed_or_unreadable_story_check_fails_closed(self):
         no_id = FakeGraph(existing_story='2026-12-11T12:05:00+0000')
         no_id.story_id = ''
+
+        def stories_answer(answer):
+            # A 200 without a list (also an empty body) never reads as "no story yet"
+            fake = FakeGraph()
+            fake.stories_answer = answer
+            return fake
         for fake, reason in ((FakeGraph(fail_at='recentStories'), 'recentStories: HTTP 400 OAuthException-2'),
                              (FakeGraph(fail_at='recentStories', error='OAuthException-10'),
                               'recentStories: HTTP 400 OAuthException-10'),
                              (FakeGraph(existing_story='11.12.2026 12:00'), 'recentStories: HTTP - unreadable timestamp'),
-                             (no_id, 'recentStories: HTTP - story without id')):
+                             (no_id, 'recentStories: HTTP - story without id'),
+                             (stories_answer({}), 'recentStories: HTTP - answer without data'),
+                             (stories_answer({'data': None}), 'recentStories: HTTP - answer without data')):
             with self.subTest(reason=reason):
                 out = self.story_step(fake, post_current=True)
                 self.assertEqual(fake.calls, ['recentStories'])
@@ -2908,6 +2978,428 @@ class InstagramStoryFlow(FlowBase):
                 self.story_step(FakeGraph(kill_at=step), post_current=True)
             self.assertEqual(self.social()['posted'], pushed)
         self.assertFalse((self.dir / 'social.json.tmp').exists())
+
+
+class InstagramStoryVideo(FlowBase):
+    """The story with SOCIAL_CAROUSEL=story and a listed video; each test retries a failed week,
+    with Bluesky and the feed post already done."""
+
+    ENV_ON = {**ENV_IG, 'SOCIAL_CAROUSEL': 'story'}
+    VIDEO_FLOW = ['recentStories', 'videoUrl', 'createContainer', 'containerStatus', 'mediaPublish', 'permalink']
+    RAW = ps.IG_IMAGE_URL.format(repo=ps.DEFAULT_REPO, rev=DATA_REV, file=VIDEO_PATH)
+    REFUSED = ps.PostError('createContainer', 400, 'OAuthException-36000-2207004', '', 36000, 2207004)
+    FAILED = {'id': POST_ID, 'status': 'failed'}
+    # A video reached media_publish, outcome unknown: the pushed write-ahead with its container
+    MARKED = {**FAILED, 'attempted': 'video', 'pending': 'c1'}
+    HELD = {**FAILED, 'attempted': 'video'}  # the mark once its container is settled EXPIRED or refused
+
+    def setUp(self):
+        super().setUp()
+        (self.dir / 'carousel').mkdir()
+        self.reset()
+        self.run_step(env={})
+        self.set_posted(LIVE_SOCIAL['posted']['bluesky'])
+        self.set_posted(LIVE_SOCIAL['posted']['instagram'], 'instagram')
+        self.set_posted(self.FAILED, 'instagram_story')
+
+    def reset(self):
+        """The video in the data dir and listed as story_video lists it."""
+        (self.dir / VIDEO_PATH).write_bytes(TINY_MP4)
+        self.video[ps.IG_STORY_VIDEO_KEY] = {
+            'path': VIDEO_PATH, 'sha256': hashlib.sha256(TINY_MP4).hexdigest(), 'bytes': len(TINY_MP4),
+            'width': 1080, 'height': 1920, 'duration': 16.521}
+
+    def step(self, fake, env=ENV_ON, **kw):
+        return self.run_step(env=env, fake=fake, platforms=('instagram_story',), **kw)
+
+    def state(self):
+        return self.social()['posted']['instagram_story']
+
+    def test_video(self):
+        fake = FakeGraph()
+        out = self.step(fake)
+        self.assertEqual(fake.calls, self.VIDEO_FLOW)
+        self.assertEqual(fake.containers, [{'media_type': 'STORIES', 'video_url': self.RAW}])
+        self.assertEqual(self.state(), {**IG_POSTED, 'variant': 'video'})
+        self.assertEqual(self.social()[ps.IG_STORY_VIDEO_KEY], self.video[ps.IG_STORY_VIDEO_KEY])
+        self.assertTrue(all(0 < t <= ps.TIMEOUT for t in fake.timeouts[1:4]))
+        self.assertIn('Instagram story: posted https://www.instagram.com/p/new/', out)
+        self.assertNotIn('::warning', out)
+        self.assertEqual(fake.xrpc.calls, [])
+
+    def test_image_story_without_switch_listing_or_matching_file(self):
+        cases = {'switch off': (ENV_IG, None),
+                 'switch names the others': ({**ENV_IG, 'SOCIAL_CAROUSEL': 'bluesky,instagram'}, None),
+                 'manual run off': ({**ENV_IG, 'SOCIAL_CAROUSEL': 'off'}, None),
+                 'no video listed': (self.ENV_ON, lambda: self.video.clear()),
+                 'missing file': (self.ENV_ON, lambda: (self.dir / VIDEO_PATH).unlink()),
+                 'hash differs': (self.ENV_ON, lambda: (self.dir / VIDEO_PATH).write_bytes(TINY_MP4 + b'x')),
+                 'flagged': (self.ENV_ON, lambda: self.set_posted({**self.FAILED, 'fallback': True},
+                                                                   'instagram_story'))}
+        for name, (env, change) in cases.items():
+            with self.subTest(name):
+                self.reset()
+                self.set_posted(self.FAILED, 'instagram_story')
+                if change:
+                    change()
+                fake = FakeGraph()
+                self.step(fake, env=env)
+                self.assertEqual(fake.calls, STORY_FLOW)
+                self.assertEqual(self.state(), IG_POSTED)
+
+    def test_url_check_failure_posts_the_image_story_at_once(self):
+        for kw in ({'served_video': TINY_MP4 + b'last week'}, {'video_type': 'text/html'}):
+            with self.subTest(kw=kw):
+                self.set_posted(self.FAILED, 'instagram_story')
+                fake = FakeGraph(**kw)
+                out = self.step(fake)
+                self.assertEqual(fake.calls, ['recentStories'] + ['videoUrl'] * ps.IG_IMAGE_TRIES[0] + STORY_FLOW[1:])
+                self.assertIn('Instagram story: video URL check failed (videoUrl: HTTP 200 ', out)
+                self.assertIn('), image story', out)
+                self.assertEqual(self.state(), IG_POSTED)
+
+    def test_jsdelivr_host(self):
+        """With IG_VIDEO_HOST = 'jsdelivr' Meta gets the jsDelivr URL, which must serve video/mp4."""
+        url = ps.IG_VIDEO_URLS['jsdelivr'].format(repo=ps.DEFAULT_REPO, rev=DATA_REV, file=VIDEO_PATH)
+        self.assertEqual(url, f'https://cdn.jsdelivr.net/gh/pasrom/wastewater@{DATA_REV}/{VIDEO_PATH}')
+        with mock.patch.object(ps, 'IG_VIDEO_HOST', 'jsdelivr'):
+            fake = FakeGraph(video_type='video/mp4')
+            out = self.step(fake, dry_run=True)
+            self.assertIn(f'Instagram story video URL: {url}', out)
+            self.step(fake)
+            self.assertEqual(fake.containers, [{'media_type': 'STORIES', 'video_url': url}])
+            self.assertEqual(self.state(), {**IG_POSTED, 'variant': 'video'})
+            self.set_posted(self.FAILED, 'instagram_story')
+            fake = FakeGraph()  # octet-stream, as raw serves it
+            self.step(fake)
+            self.assertEqual(fake.calls[:4], ['recentStories'] + ['videoUrl'] * 3)
+            self.assertEqual(self.state(), IG_POSTED)
+
+    def test_refused_container_posts_the_image_story_at_once(self):
+        fake = FakeGraph(script={('createContainer', 1): self.REFUSED})
+        out = self.step(fake)
+        self.assertEqual(fake.calls, ['recentStories', 'videoUrl', 'createContainer'] + STORY_FLOW[1:])
+        self.assertIn(f'Instagram story: video refused ({self.REFUSED}), image story', out)
+        self.assertEqual(self.state(), IG_POSTED)
+        # The flag is saved before the image story is tried: a crash there keeps it
+        self.set_posted(self.FAILED, 'instagram_story')
+        fake = FakeGraph(script={('createContainer', 1): self.REFUSED, ('imageUrl', 1): KeyboardInterrupt()})
+        with self.assertRaises(KeyboardInterrupt):
+            self.step(fake)
+        self.assertEqual(self.state(), {**self.FAILED, 'fallback': True})
+        fake = FakeGraph()
+        self.step(fake)
+        self.assertEqual(fake.calls, STORY_FLOW)
+        self.assertEqual(self.state(), IG_POSTED)
+
+    def test_unknown_failure_tries_the_video_again(self):
+        """No fallback for anything not known to be definitive: a container ERROR (whatever its
+        cause), an unlisted subcode such as 352/2207026 (unverified), a 5xx, a temporary 400, the
+        Creator-account code 10, a lost answer."""
+        def graph(code, subcode=None, status=400, transient=False):
+            return ps.PostError('createContainer', status, f'OAuthException-{code}-{subcode}', '', code, subcode,
+                                transient)
+        cases = {'container ERROR': {'statuses': ('IN_PROGRESS', 'ERROR')},
+                 'container EXPIRED': {'statuses': ('EXPIRED',)},
+                 'unverified 352/2207026': {'script': {('createContainer', 1): graph(352, 2207026)}},
+                 '5xx': {'script': {('createContainer', 1): graph(None, status=500)}},
+                 'listed but transient': {'script': {('createContainer', 1): graph(36000, 2207004, transient=True)}},
+                 'code 10': {'script': {('createContainer', 1): graph(10)}},
+                 'no answer': {'script': {('containerStatus', 1):
+                                          ps.PostError('containerStatus', '-', 'TimeoutError')}}}
+        for name, kw in cases.items():
+            with self.subTest(name):
+                self.set_posted(self.FAILED, 'instagram_story')
+                fake = FakeGraph(**kw)
+                out = self.step(fake)
+                self.assertNotIn('mediaPublish', fake.calls)
+                self.assertNotIn('imageUrl', fake.calls)
+                self.assertNotIn('image story', out)
+                self.assertIn('::warning title=Instagram story ', out)
+                self.assertEqual(self.state(), self.FAILED)
+                fake = FakeGraph()
+                self.step(fake)
+                self.assertEqual(fake.calls, self.VIDEO_FLOW)
+
+    def test_token_and_app_block_stop_at_once(self):
+        for error, title in (('OAuthException-200-5258005', ps.IG_BLOCKED_TITLE),
+                             ('OAuthException-190-460', 'Instagram story token invalid')):
+            for step in ('createContainer', 'containerStatus', 'mediaPublish'):
+                with self.subTest(error=error, step=step):
+                    self.set_posted(self.FAILED, 'instagram_story')
+                    fake = FakeGraph(fail_at=step, error=error)
+                    out = self.step(fake)
+                    self.assertIn(f'::warning title={title}', out)
+                    self.assertEqual(fake.calls[-1], step)
+                    self.assertEqual(fake.calls.count(step), 1)
+                    self.assertEqual(self.state(), self.MARKED if step == 'mediaPublish' else self.FAILED)
+
+    def test_app_block_at_the_stories_check(self):
+        """On a video run the block gets its own title at /stories too; the image story keeps
+        the check's title."""
+        for env, title in ((self.ENV_ON, ps.IG_BLOCKED_TITLE), (ENV_IG, ps.STORY_CHECK_TITLE)):
+            with self.subTest(env=env.get('SOCIAL_CAROUSEL')):
+                self.set_posted(self.FAILED, 'instagram_story')
+                fake = FakeGraph(fail_at='recentStories', error='OAuthException-200-5258005')
+                out = self.step(fake, env=env)
+                self.assertIn(f'::warning title={title}::', out)
+                self.assertEqual(fake.calls, ['recentStories'])
+
+    REFUSED_PUBLISH = ps.PostError('mediaPublish', 400, 'x', '', 36003, 2207009)
+
+    def test_refused_publish_retries_the_video(self):
+        """Once a video reached media_publish no refusal flags the week: the video is retried."""
+        fake = FakeGraph(script={('mediaPublish', 1): self.REFUSED_PUBLISH})
+        out = self.step(fake)
+        self.assertEqual(fake.calls, self.VIDEO_FLOW[:-1])
+        self.assertNotIn('outcome unknown', out)
+        self.assertEqual(self.state(), self.HELD)  # refused: published nothing, no pending
+        fake = FakeGraph()
+        self.step(fake)
+        self.assertEqual(fake.calls, self.VIDEO_FLOW)
+        self.assertEqual(self.state(), {**IG_POSTED, 'variant': 'video'})
+
+    def test_refused_retry_never_leads_to_the_image(self):
+        """Run 1 publishes with a lost answer, run 2's retry is refused at media_publish: that proves
+        only the retry failed, so run 3 must not post the image story, whatever it finds."""
+        self.step(FakeGraph(lose_at='mediaPublish'))
+        self.assertEqual(self.state(), self.MARKED)
+        # A day later the first container has expired unpublished; the retry is refused
+        fake = FakeGraph(pending_status='EXPIRED', script={('mediaPublish', 1): self.REFUSED_PUBLISH})
+        self.step(fake)
+        self.assertEqual(fake.calls, ['recentStories', 'pendingStatus'] + self.VIDEO_FLOW[1:-1])
+        self.assertEqual(self.state(), self.HELD)
+        for name, change, calls in (('video listed', None, ['recentStories', 'videoUrl', 'createContainer']),
+                                    ('video unlisted', lambda: self.video.clear(), ['recentStories'])):
+            with self.subTest(name):
+                self.reset()
+                self.set_posted(self.HELD, 'instagram_story')
+                if change:
+                    change()
+                fake = FakeGraph(script={('createContainer', 1): self.REFUSED})
+                out = self.step(fake)
+                self.assertEqual(fake.calls, calls)
+                self.assertIn(f'::warning title={ps.STORY_HELD_TITLE}::', out)
+                self.assertEqual(self.state(), self.HELD)
+
+    def test_write_ahead_stores_only_a_valid_container_id(self):
+        pushed = []
+        fake = IdSwap(FakeGraph(), 17890000000000001)
+        self.run_step(env=self.ENV_ON, fake=fake, platforms=('instagram_story',),
+                      push=lambda: pushed.append(self.state()))
+        self.assertEqual(pushed, [{**self.MARKED, 'pending': '17890000000000001'}])
+        self.assertEqual(fake.sent, ['17890000000000001'])
+        for bad in ('a/b', True, 1.5):
+            with self.subTest(bad=bad):
+                self.set_posted(self.FAILED, 'instagram_story')
+                push = mock.Mock()
+                fake = IdSwap(FakeGraph(), bad)
+                out = self.run_step(env=self.ENV_ON, fake=fake, platforms=('instagram_story',), push=push)
+                push.assert_not_called()
+                self.assertNotIn('mediaPublish', fake.calls)
+                self.assertIn('createContainer: HTTP - container id unreadable', out)
+                self.assertEqual(self.state(), self.FAILED)
+                self.assertIsNone(ps.state_problem(self.social()))
+
+    def test_write_ahead_is_pushed_before_publishing(self):
+        fake = FakeGraph()
+        pushed = []
+        self.run_step(env=self.ENV_ON, fake=fake, platforms=('instagram_story',),
+                      push=lambda: pushed.append((list(fake.calls), self.state())))
+        self.assertEqual(pushed, [(self.VIDEO_FLOW[:4], self.MARKED)])
+        self.assertEqual(self.state(), {**IG_POSTED, 'variant': 'video'})
+
+    def test_failed_push_publishes_nothing(self):
+        """A failed write-ahead push: no media_publish, no flag, the mark as it was before."""
+        def fail():
+            raise ps.PostError('statePush', '-', 'git push exit 1')
+        for before in (self.FAILED, self.HELD):
+            with self.subTest(before=before):
+                self.set_posted(before, 'instagram_story')
+                fake = FakeGraph()
+                out = self.run_step(env=self.ENV_ON, fake=fake, platforms=('instagram_story',), push=fail)
+                self.assertEqual(fake.calls, self.VIDEO_FLOW[:4])
+                self.assertIn('::warning title=Instagram story post failed::statePush: ', out)
+                self.assertEqual(self.state(), before)
+        fake = FakeGraph()
+        self.step(fake)
+        self.assertEqual(fake.calls, self.VIDEO_FLOW)
+
+    def test_video_needs_push_state(self):
+        """A real run without --push-state posts no video and nothing else for the story; the image
+        story needs no push, as before."""
+        fake = FakeGraph()
+        out = self.step(fake, push=None)
+        self.assertEqual(fake.calls, [])
+        self.assertIn('::warning title=Instagram story not posted::no --push-state', out)
+        self.assertEqual(self.state(), self.FAILED)
+        self.step(fake, env=ENV_IG, push=None)
+        self.assertEqual(fake.calls, STORY_FLOW)
+        self.assertEqual(self.state(), IG_POSTED)
+
+    def test_unknown_publish_is_settled_by_the_backstop(self):
+        fake = FakeGraph(lose_at='mediaPublish')
+        out = self.step(fake)
+        self.assertIn('outcome unknown', out)
+        self.assertEqual(self.state(), self.MARKED)
+        # The pushed `attempted` holds the image story; the next run's /stories check finds the
+        # video by its time
+        fake = FakeGraph(existing_story='2026-12-11T12:20:00+0000')
+        self.step(fake)
+        self.assertEqual(fake.calls, ['recentStories'])
+        self.assertEqual(self.state()['status'], 'posted')
+        self.assertNotIn('attempted', self.state())
+
+    def test_pending_video_is_settled_first(self):
+        """The /stories listing covers 24 hours of the 72: the pushed container settles a lost
+        answer. PUBLISHED is posted, EXPIRED lets the video go again, anything else holds the week."""
+        self.step(FakeGraph(lose_at='mediaPublish'))
+        self.assertEqual(self.state(), self.MARKED)
+        unresolved = f'::warning title={ps.IG_STORY_UNRESOLVED_TITLE}::pendingStatus: '
+        for name, kw in (('FINISHED', {'pending_status': 'FINISHED'}), ('IN_PROGRESS', {'pending_status': 'IN_PROGRESS'}),
+                         ('failed call', {'fail_at': 'pendingStatus'})):
+            with self.subTest(name):
+                fake = FakeGraph(**kw)
+                out = self.step(fake)
+                self.assertEqual(fake.calls, ['recentStories', 'pendingStatus'])
+                self.assertIn(unresolved, out)
+                self.assertEqual(self.state(), self.MARKED)
+        # Even without the video (or with the switch off) the container is settled, never the image
+        self.video.clear()
+        fake = FakeGraph(pending_status='FINISHED')
+        self.step(fake, env=ENV_IG)
+        self.assertEqual(fake.calls, ['recentStories', 'pendingStatus'])
+        self.reset()
+        self.set_posted({**self.MARKED, 'pending': 'not a container'}, 'instagram_story')
+        self.assertEqual(ps.state_problem(self.social()), 'posted.instagram_story: pending')
+        self.set_posted(self.MARKED, 'instagram_story')
+        fake = FakeGraph(pending_status='PUBLISHED')
+        out = self.step(fake)
+        self.assertEqual(fake.calls, ['recentStories', 'pendingStatus'])
+        self.assertIn("Instagram story: existing story counted as this week's", out)
+        self.assertEqual(self.state(), {'id': POST_ID, 'status': 'posted', 'container': 'c1', 'uri': ''})
+        self.set_posted(self.MARKED, 'instagram_story')
+        fake = FakeGraph(pending_status='EXPIRED')
+        self.step(fake)
+        self.assertEqual(fake.calls, ['recentStories', 'pendingStatus'] + self.VIDEO_FLOW[1:])
+        self.assertEqual(self.state(), {**IG_POSTED, 'variant': 'video'})
+        # EXPIRED with the video gone: the pending goes, the mark stays and holds the image
+        self.set_posted(self.MARKED, 'instagram_story')
+        self.video.clear()
+        fake = FakeGraph(pending_status='EXPIRED')
+        out = self.step(fake)
+        self.assertEqual(fake.calls, ['recentStories', 'pendingStatus'])
+        self.assertIn(f'::warning title={ps.STORY_HELD_TITLE}::', out)
+        self.assertEqual(self.state(), self.HELD)
+
+    def test_unknown_publish_never_switches_to_the_image(self):
+        """With the mark and no fallback, a run whose video is gone (slides revised, switch off, no
+        data commit) or would give way to the image (URL check, refused container) posts nothing."""
+        cases = {'video unlisted': ({}, lambda: self.video.clear(), {}),
+                 'switch off': ({}, None, {'env': ENV_IG}),
+                 'no data commit': ({'rev': 'data'}, None, {'data_rev': None}),
+                 'URL check failed': ({'video_type': 'text/html'}, None, {}),
+                 'refused container': ({'script': {('createContainer', 1): self.REFUSED}}, None, {})}
+        for name, (graph, change, kw) in cases.items():
+            with self.subTest(name):
+                self.reset()
+                self.set_posted(self.HELD, 'instagram_story')
+                if change:
+                    change()
+                fake = FakeGraph(**graph)
+                out = self.step(fake, **kw)
+                self.assertIn(f'::warning title={ps.STORY_HELD_TITLE}::storyVideo: ', out)
+                self.assertNotIn('imageUrl', fake.calls)
+                self.assertNotIn('mediaPublish', fake.calls)
+                self.assertEqual(self.state(), self.HELD)
+                if name == 'video unlisted':
+                    self.assertEqual(fake.calls, ['recentStories'])
+                    out = self.step(fake, dry_run=True)
+                    self.assertIn('Instagram story variant: none, video outcome unknown', out)
+        # `attempted` outranks a `fallback` (never written together, so set by hand): the video is
+        # retried when usable, else nothing is posted; never the image
+        both = {**self.HELD, 'fallback': True}
+        self.reset()
+        self.set_posted(both, 'instagram_story')
+        fake = FakeGraph()
+        out = self.step(fake, env=ENV_IG)
+        self.assertEqual(fake.calls, ['recentStories'])
+        self.assertIn('::warning title=Instagram story state has attempted and fallback::', out)
+        self.assertIn(f'::warning title={ps.STORY_HELD_TITLE}::', out)
+        self.assertEqual(self.state(), both)
+        fake = FakeGraph()
+        self.step(fake)
+        self.assertEqual(fake.calls, self.VIDEO_FLOW)
+        self.assertEqual(self.state(), {**IG_POSTED, 'variant': 'video'})
+
+    def test_video_needs_its_write_ahead(self):
+        """post_instagram_story never takes a video without a mark callback."""
+        fake = FakeGraph()
+        video = (TINY_MP4, self.video[ps.IG_STORY_VIDEO_KEY])
+        with self.assertRaises(ValueError):
+            ps.post_instagram_story(IG_TOKEN, IG_ID, TINY_JPEG, 'https://x/ig_story.jpg', NOW.isoformat(), fake,
+                                    video=video, video_url=self.RAW)
+        self.assertEqual(fake.calls, [])
+
+    def test_new_post_id_drops_the_mark(self):
+        other = POST_ID.replace('2026-W50', '2026-W51')
+        self.assertEqual(ps.carried(self.MARKED, other), {})
+        self.assertEqual(ps.failed_state(self.MARKED, other), {'id': other, 'status': 'failed'})
+        self.assertEqual(ps.carried(self.MARKED, POST_ID), {'attempted': 'video', 'pending': 'c1'})
+        self.assertIsNone(ps.state_problem({'posted': {'instagram_story': self.MARKED}}))
+        self.assertEqual(ps.state_problem({'posted': {'instagram_story': {**self.FAILED, 'attempted': 'image'}}}),
+                         'posted.instagram_story: attempted')
+
+    def test_deadline(self):
+        fake = Slow(FakeGraph(statuses=('IN_PROGRESS',)), 1)
+        out = self.step(fake)
+        self.assertIn('::warning title=Instagram story post failed::containerStatus: HTTP - deadline', out)
+        self.assertLessEqual(fake.now, ps.IG_STORY_VIDEO_BUDGET + ps.TIMEOUT)
+        # Bounded by the budget: polls 10 s apart
+        self.assertLessEqual(fake.calls.count('containerStatus'), ps.IG_STORY_VIDEO_BUDGET // ps.IG_POLL[1] + 1)
+        self.assertNotIn('mediaPublish', fake.calls)
+        self.assertEqual(self.state(), self.FAILED)
+        # A FINISHED that arrives only past the budget (each call 100 s: the budget runs from 100
+        # to 400 s, the status answer lands at 400 s) is the deadline too, never published
+        fake = Slow(FakeGraph(), 100)
+        out = self.step(fake)
+        self.assertEqual(fake.calls, self.VIDEO_FLOW[:4])
+        self.assertIn('::warning title=Instagram story post failed::containerStatus: HTTP - deadline', out)
+        self.assertEqual(self.state(), self.FAILED)
+        # A URL check failing past the budget is the deadline, not the file's fault: no image story
+        timeout = ps.PostError('videoUrl', '-', 'TimeoutError')
+        fake = Slow(FakeGraph(script={('videoUrl', n): timeout for n in (1, 2, 3)}), 130)
+        out = self.step(fake)
+        self.assertIn('::warning title=Instagram story post failed::videoUrl: HTTP - deadline', out)
+        self.assertNotIn('image story', out)
+        self.assertEqual(self.state(), self.FAILED)
+
+    def test_no_video_without_data_commit(self):
+        """Without a commit sha as --data-rev the URL would be mutable and cached (a branch, a
+        short sha, a tag): the image story, as before."""
+        for rev in (None, 'data', DATA_REV[:12], DATA_REV.upper(), DATA_REV + '0'):
+            with self.subTest(rev=rev):
+                self.set_posted(self.FAILED, 'instagram_story')
+                fake = FakeGraph(rev=rev or 'data')
+                out = self.step(fake, data_rev=rev)
+                self.assertIn('Story video: --data-rev is no commit sha, image story', out)
+                self.assertEqual(fake.calls, STORY_FLOW)
+                self.assertEqual(self.state(), IG_POSTED)
+
+    def test_dry_run_names_the_variant(self):
+        fake = FakeGraph()
+        out = self.step(fake, dry_run=True)
+        self.assertIn('Instagram story variant: video', out)
+        self.assertIn(f'Instagram story video URL: {self.RAW}', out)
+        self.assertIn(f'{VIDEO_PATH}: {len(TINY_MP4)} bytes, 1080×1920, 16.521 s, sha256 ', out)
+        self.set_posted({**self.FAILED, 'fallback': True}, 'instagram_story')
+        out = self.step(fake, dry_run=True)
+        self.assertIn('Instagram story variant: single image', out)
+        self.video.clear()
+        out = self.step(fake, dry_run=True)
+        self.assertIn('video_instagram_story: none (image story)', out)
+        self.assertNotIn('Instagram story video URL', out)
+        self.assertEqual(fake.calls, [])
 
 
 class LiveState(FlowBase):

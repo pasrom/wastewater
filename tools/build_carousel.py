@@ -701,6 +701,23 @@ def fresh_story(folder, week):
         return None
 
 
+def usable_story(data_dir, week):
+    """story.json when its video is fresh for `week` (fresh_story) and was made from the
+    ig set that is fresh for the current data, file for file (`sources`); else None. A
+    video of the week's earlier slides (Sentinel, SARI or Abwasser revised since) is never
+    posted: the story takes its image then, and nothing renders again before the next week."""
+    story = fresh_story(Path(data_dir) / CAROUSEL_DIR, week)
+    data = story and slide_data(data_dir)
+    if not data:
+        return None
+    folder = Path(data_dir) / CAROUSEL_DIR
+    manifest = fresh_manifest(folder, fingerprint(data))
+    if manifest is None or set_problems(folder, manifest, 'ig'):
+        return None
+    ig = [f['sha256'] for f in manifest['files'] if f['path'] in set_paths('ig')]
+    return story if story.get('sources') == ig else None
+
+
 def story_manifest(week, sources, blob):
     """story.json for a video made for `week` from the ig files with SHA-256 `sources`."""
     return {'version': STORY_VERSION, 'fingerprint': story_fingerprint(week), 'week': week,
