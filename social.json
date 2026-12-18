@@ -117,10 +117,13 @@
       ]
     },
     "instagram_story": {
-      "id": "tag:virenradar.at,2026:post/Abwasser-2026-W50",
+      "id": "tag:virenradar.at,2026:post/Abwasser-2026-W51",
       "status": "posted",
-      "media_id": "18121541534050560",
-      "uri": "https://www.instagram.com/stories/virenradar.at/4049915400111814618"
+      "media_id": "18233947456334550",
+      "uri": "https://www.instagram.com/stories/virenradar.at/4054857826530660441",
+      "history": [
+        "tag:virenradar.at,2026:post/Abwasser-2026-W50"
+      ]
     }
   }
 }
