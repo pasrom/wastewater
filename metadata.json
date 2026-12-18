@@ -1,32 +1,32 @@
 {
-  "last_updated": "2026-12-17T21:01:17.833804",
+  "last_updated": "2026-12-18T12:24:48.045376",
   "sources": {
     "ages": {
       "sarscov2": {
         "status": "ok",
         "file": "../../data/ages/sarscov2.json",
-        "latest_week": "2026-12-07",
-        "age_weeks": 1,
+        "latest_week": "2026-12-14",
+        "age_weeks": 0,
         "stale": false
       },
       "influenza": {
         "status": "ok",
         "file": "../../data/ages/influenza.json",
-        "latest_week": "2026-12-07",
-        "age_weeks": 1,
+        "latest_week": "2026-12-14",
+        "age_weeks": 0,
         "stale": false
       },
       "rsv": {
         "status": "ok",
         "file": "../../data/ages/rsv.json",
-        "latest_week": "2026-12-07",
-        "age_weeks": 1,
+        "latest_week": "2026-12-14",
+        "age_weeks": 0,
         "stale": false
       },
       "varianten": {
         "status": "ok",
         "file": "../../data/ages/varianten.json",
-        "latest_week": "2026-12-07"
+        "latest_week": "2026-12-14"
       }
     },
     "sentinel": {
