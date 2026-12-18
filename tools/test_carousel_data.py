@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Unit checks for the carousel files: build_carousel.py's slide data, manifest,
---check and --promote, the slide template against index.html, the Instagram
-carousel probe and fetch-data.yml's carousel steps.
+--check and --promote, the story video's MP4 check, manifest and promotion, the
+slide template against index.html, the Instagram carousel probe
+and fetch-data.yml's carousel steps.
 
 Kept out of test_post_social.py on purpose: that one gates every post (fetch-data.yml,
 "Check post texts"), and a carousel, template or workflow change must never hold
@@ -19,6 +20,7 @@ import json
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -55,6 +57,43 @@ def fake_set(folder, data, skip=()):
     manifest = {'version': 1, 'fingerprint': bc.fingerprint(data), 'files': files}
     (folder / bc.MANIFEST).write_text(json.dumps(manifest), encoding='utf-8')
     return manifest
+
+
+def box(kind, payload):
+    return struct.pack('>I', 8 + len(payload)) + kind + payload
+
+
+def tiny_mp4(width=1080, height=1920, duration=16.52, codecs=(b'avc1', b'mp4a'), salt=b'',
+             order=('ftyp', 'moov', 'mdat'), edts=False, version=0):
+    """ftyp, moov (mvhd and one track per codec: tkhd, an optional edit list, stsd) and mdat:
+    the boxes mp4_info reads, nothing else."""
+    scale = 1000
+    mvhd = (box(b'mvhd', b'\1\0\0\0' + b'\0' * 16 + struct.pack('>IQ', scale, round(duration * scale)) + b'\0' * 80)
+            if version else box(b'mvhd', b'\0' * 12 + struct.pack('>II', scale, round(duration * scale)) + b'\0' * 80))
+
+    def trak(codec, video):
+        tkhd = box(b'tkhd', b'\0' * 76 + struct.pack('>II', width << 16 if video else 0, height << 16 if video else 0))
+        stsd = box(b'stsd', b'\0' * 4 + struct.pack('>I', 1) + box(codec, b'\0' * 8))
+        return box(b'trak', tkhd + (box(b'edts', box(b'elst', b'\0' * 8)) if edts else b'')
+                   + box(b'mdia', box(b'minf', box(b'stbl', stsd))))
+    parts = {'ftyp': box(b'ftyp', b'isom\0\0\2\0isomiso2avc1mp41'),
+             'moov': box(b'moov', mvhd + b''.join(trak(c, n == 0) for n, c in enumerate(codecs))),
+             'mdat': box(b'mdat', b'\0' * 64 + salt)}
+    return b''.join(parts[k] for k in order)
+
+
+def fake_story(folder, week, salt=b''):
+    """A story video and its manifest for `week`, as --render-story writes them."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    blob = tiny_mp4(salt=salt)
+    (folder / 'story.mp4').write_bytes(blob)
+    story = bc.story_manifest(week, ['0' * 64] * 4, blob)
+    (folder / bc.STORY_MANIFEST).write_text(json.dumps(story), encoding='utf-8')
+    return story
+
+
+WEEK = '2026-W50'  # the Abwasser week of tools/testdata
 
 
 class DataCopy(unittest.TestCase):
@@ -249,7 +288,8 @@ class CarouselFiles(DataCopy):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 self.assertEqual(bc.main(['--data-dir', str(self.dir), '--check']), 0)
-            self.assertEqual(out.getvalue().strip(), want)
+            # No story video yet: stale on its own line, whatever the carousel
+            self.assertEqual(out.getvalue().splitlines(), [want, 'story_stale=true'])
 
     def test_fresh_after_promotion(self):
         self.assertTrue(self.stale())
@@ -302,7 +342,7 @@ class CarouselFiles(DataCopy):
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):
                     self.assertEqual(bc.main(['--data-dir', str(self.dir), '--check']), 0)
-                self.assertTrue(out.getvalue().strip().endswith('stale=true'), out.getvalue())
+                self.assertEqual(out.getvalue().splitlines()[0], 'stale=true', out.getvalue())
 
     def test_interrupted_promotion_is_unusable(self):
         self.promote()
@@ -378,6 +418,205 @@ class CarouselFiles(DataCopy):
         self.assertFalse(self.stale())
         with self.assertRaises(bc.RenderError):
             self.promote()
+
+
+class StoryVideoFile(unittest.TestCase):
+    """mp4_info and story_entry on hand-built MP4 boxes."""
+
+    def test_reads_the_boxes(self):
+        for version in (0, 1):
+            self.assertEqual(bc.mp4_info(tiny_mp4(version=version)),
+                             {'width': 1080, 'height': 1920, 'duration': 16.52, 'codecs': ['avc1', 'mp4a']})
+        entry = bc.story_entry(tiny_mp4())
+        self.assertEqual({k: entry[k] for k in ('path', 'width', 'height', 'duration')},
+                         {'path': bc.STORY_FILE, 'width': 1080, 'height': 1920, 'duration': 16.52})
+
+    def test_refuses_what_meta_refuses_or_the_story_is_not(self):
+        cases = {'moov after mdat': tiny_mp4(order=('ftyp', 'mdat', 'moov')),
+                 'no ftyp first': tiny_mp4(order=('moov', 'ftyp', 'mdat')),
+                 'no mdat': tiny_mp4(order=('ftyp', 'moov')),
+                 'edit list': tiny_mp4(edts=True),
+                 'truncated': tiny_mp4()[:-20],
+                 'cut in a box header': tiny_mp4()[:4],
+                 'not an MP4': b'\xff\xd8\xff\xe0' + b'\0' * 40}
+        for name, blob in cases.items():
+            with self.subTest(name), self.assertRaises(ValueError):
+                bc.mp4_info(blob)
+        for name, blob in {'landscape': tiny_mp4(1920, 1080), 'no audio': tiny_mp4(codecs=(b'avc1',)),
+                           'HEVC': tiny_mp4(codecs=(b'hvc1', b'mp4a')), 'too short': tiny_mp4(duration=12.0),
+                           'too long': tiny_mp4(duration=17.0),
+                           'too large': tiny_mp4(salt=b'\0' * bc.STORY_MAX_BYTES)}.items():
+            with self.subTest(name), self.assertRaises(ValueError):
+                bc.story_entry(blob)
+
+
+class StoryVideo(DataCopy):
+    """story.json: fresh only for the current Abwasser week and recipe, never re-rendered for a
+    Sentinel- or SARI-only change; --check, --render-story and --promote-story."""
+
+    def setUp(self):
+        super().setUp()
+        self.data = bc.slide_data(self.dir)
+        fake_set(self.dir / 'carousel', self.data)
+        self.rendered = Path(self.tmp.name) / 'story'
+        fake_story(self.rendered, WEEK)
+
+    def check(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(bc.main(['--data-dir', str(self.dir), '--check']), 0)
+        return out.getvalue().splitlines()
+
+    def cli(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = bc.main(['--data-dir', str(self.dir), *args])
+        return code, out.getvalue()
+
+    def test_week(self):
+        self.assertEqual(bc.story_week(self.dir), WEEK)
+
+    def test_fresh_after_promotion(self):
+        self.assertEqual(self.check(), ['stale=false', 'story_stale=true'])
+        self.assertEqual(self.cli('--promote-story', str(self.rendered)),
+                         (0, f"Promoted the story video to {self.dir / bc.STORY_FILE}\n"))
+        self.assertEqual(self.check(), ['stale=false', 'story_stale=false'])
+        # The carousel's promotion leaves the video alone
+        new = Path(self.tmp.name) / 'new'
+        fake_set(new, self.data)
+        bc.promote(self.dir, new)
+        self.assertEqual(self.check(), ['stale=false', 'story_stale=false'])
+
+    def test_sentinel_or_sari_only_change_keeps_the_video(self):
+        bc.promote_story(self.dir, self.rendered)
+        self.edit('sentinel/barchart.json', lambda b: b['einsendungen'].update({b['weeks'][-1]: 160}))
+        self.assertEqual(self.check(), ['stale=true', 'story_stale=false'])
+
+    def test_stale_cases(self):
+        story = self.dir / 'carousel'
+        cases = {
+            'new Abwasser week': lambda stack: stack.enter_context(
+                mock.patch.object(bc, 'story_week', return_value='2026-W51')),
+            'missing video': lambda stack: (story / 'story.mp4').unlink(),
+            'changed video': lambda stack: (story / 'story.mp4').write_bytes(tiny_mp4(salt=b'x')),
+            'missing manifest': lambda stack: (story / bc.STORY_MANIFEST).unlink(),
+            'manifest not JSON': lambda stack: (story / bc.STORY_MANIFEST).write_text('{', encoding='utf-8'),
+            'manifest a list': lambda stack: (story / bc.STORY_MANIFEST).write_text('[]', encoding='utf-8'),
+            'file entry not an object': lambda stack: self.story_manifest(lambda m: m.update(file='story.mp4')),
+            'week edited': lambda stack: self.story_manifest(lambda m: m.update(week='2026-W51')),
+            'story version': lambda stack: stack.enter_context(
+                mock.patch.object(bc, 'STORY_VERSION', bc.STORY_VERSION + 1)),
+            'recipe': lambda stack: stack.enter_context(
+                mock.patch.object(bc, 'STORY_ENCODE', [*bc.STORY_ENCODE, '-x'])),
+        }
+        for name, change in cases.items():
+            with self.subTest(name), contextlib.ExitStack() as stack:
+                bc.promote_story(self.dir, self.rendered)
+                self.assertEqual(self.check()[1], 'story_stale=false')
+                change(stack)
+                self.assertEqual(self.check()[1], 'story_stale=true')
+        # No carousel possible: nothing to make a video from, so nothing is stale
+        self.edit('sentinel/barchart.json', lambda b: b['einsendungen'].update({b['weeks'][-1]: 0}))
+        self.assertEqual(self.check(), ['stale=false', 'story_stale=false'])
+
+    def story_manifest(self, change):
+        path = self.dir / 'carousel' / bc.STORY_MANIFEST
+        m = json.loads(path.read_text(encoding='utf-8'))
+        change(m)
+        path.write_text(json.dumps(m), encoding='utf-8')
+
+    def test_interrupted_promotion_is_unusable(self):
+        bc.promote_story(self.dir, self.rendered)
+        fake_story(self.rendered, WEEK, salt=b'new')
+        real = bc.write_file
+
+        def kill_at_manifest(path, blob):
+            if path.name == bc.STORY_MANIFEST:
+                raise KeyboardInterrupt
+            real(path, blob)
+
+        with mock.patch.object(bc, 'write_file', kill_at_manifest), self.assertRaises(KeyboardInterrupt):
+            bc.promote_story(self.dir, self.rendered)
+        self.assertFalse((self.dir / 'carousel' / bc.STORY_MANIFEST).exists())
+        self.assertEqual(self.check()[1], 'story_stale=true')
+        bc.promote_story(self.dir, self.rendered)
+        self.assertEqual(self.check()[1], 'story_stale=false')
+
+    def test_promote_refuses_another_week_or_a_bad_video(self):
+        for change in (lambda: fake_story(self.rendered, '2026-W49'),
+                       lambda: (self.rendered / 'story.mp4').write_bytes(tiny_mp4(edts=True))):
+            with self.subTest(change=change):
+                fake_story(self.rendered, WEEK)
+                change()
+                code, out = self.cli('--promote-story', str(self.rendered))
+                self.assertEqual(code, 1)
+                self.assertIn('::warning title=Story video not rendered::rendered story video: not a verified video '
+                              f'for {WEEK}', out)
+                self.assertFalse((self.dir / 'carousel' / 'story.mp4').exists())
+
+    def ffmpeg(self, blob=None, code=0, stderr=b''):
+        """subprocess.run standing in for ffmpeg: writes blob (tiny_mp4 by default) to its output."""
+        calls = []
+
+        def run(cmd, **kw):
+            calls.append(cmd)
+            if blob is not False:
+                Path(cmd[-1]).write_bytes(tiny_mp4() if blob is None else blob)
+            return subprocess.CompletedProcess(cmd, code, b'', stderr)
+        return calls, mock.patch.object(bc.subprocess, 'run', side_effect=run)
+
+    def test_render_from_the_fresh_ig_set(self):
+        calls, patch = self.ffmpeg()
+        out = Path(self.tmp.name) / 'out'
+        with patch, mock.patch.object(bc, 'ffmpeg_exe', return_value='/opt/ffmpeg'):
+            code, log = self.cli('--render-story', '--out', str(out))
+        self.assertEqual(code, 0, log)
+        self.assertIn('carousel/story.mp4: 1080x1920, 16.52 s, ', log)
+        cmd = calls[0]
+        self.assertEqual(cmd[0], '/opt/ffmpeg')
+        inputs = [cmd[i + 1] for i, a in enumerate(cmd) if a == '-i']
+        self.assertEqual(inputs[:4], [str(self.dir / 'carousel' / Path(p).name) for p in bc.set_paths('ig')])
+        self.assertIn('anullsrc', inputs[4])
+        story = json.loads((out / bc.STORY_MANIFEST).read_text(encoding='utf-8'))
+        ig = json.loads((self.dir / 'carousel' / bc.MANIFEST).read_text(encoding='utf-8'))['files'][:4]
+        self.assertEqual(story['sources'], [f['sha256'] for f in ig])
+        self.assertEqual(story['week'], WEEK)
+        self.assertIsNotNone(bc.fresh_story(out, WEEK))
+        self.assertEqual(self.cli('--promote-story', str(out))[0], 0)
+        self.assertEqual(self.check(), ['stale=false', 'story_stale=false'])
+
+    def test_render_fails_cleanly(self):
+        out = str(Path(self.tmp.name) / 'out')
+        cases = {'ffmpeg error': ((None, 1, b'frame=1\nUnknown encoder libx264\n'),
+                                  'ffmpeg exit 1: Unknown encoder libx264'),
+                 'off the spec': ((tiny_mp4(edts=True),), 'carousel/story.mp4: edit list'),
+                 'no output': ((False,), 'carousel/story.mp4: '),
+                 'stale ig set': ((), 'no fresh Instagram set to make the story video from')}
+        for name, (args, want) in cases.items():
+            with self.subTest(name), mock.patch.object(bc, 'ffmpeg_exe', return_value='ffmpeg'):
+                calls, patch = self.ffmpeg(*args)
+                if name == 'stale ig set':
+                    (self.dir / 'carousel' / 'ig-2.jpg').write_bytes(tiny_jpeg(salt=b'other'))
+                with patch:
+                    code, log = self.cli('--render-story', '--out', out)
+                self.assertEqual(code, 1)
+                self.assertIn(f'::warning title=Story video not rendered::{want}', log)
+        with mock.patch.object(bc.subprocess, 'run', side_effect=subprocess.TimeoutExpired('ffmpeg', 1)), \
+                mock.patch.object(bc, 'ffmpeg_exe', return_value='ffmpeg'):
+            fake_set(self.dir / 'carousel', self.data)
+            self.assertIn('ffmpeg: TimeoutExpired', self.cli('--render-story', '--out', out)[1])
+        self.assertEqual(self.cli('--promote-story', out)[0], 1)
+
+    def test_recipe(self):
+        args = bc.story_args(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'], 'out.mp4')
+        graph = args[args.index('-filter_complex') + 1]
+        self.assertEqual(graph.count('pad=1080:1920:0:300:0xf5f4f0'), 4)
+        self.assertEqual(re.findall(r'offset=([\d.]+)', graph), ['4.0', '8.0', '12.0'])
+        for flag in ('-use_editlist 0', '-movflags +faststart', '-bf 0', '-pix_fmt yuv420p', '-c:a aac', '-ac 1'):
+            self.assertIn(flag, ' '.join(args))
+        self.assertEqual(args[-3:], ['-t', '16.5', 'out.mp4'])
+        self.assertEqual(bc.STORY_DURATION, 16.5)
+        self.assertNotEqual(bc.story_fingerprint(WEEK), bc.story_fingerprint('2026-W51'))
 
 
 class CarouselSets(DataCopy):
@@ -572,6 +811,19 @@ class CarouselInStep(unittest.TestCase):
     def test_byte_limits(self):
         self.assertEqual(bc.SETS['xb'][3], ps.MAX_IMAGE_BYTES)
         self.assertEqual(bc.SETS['ig'][3], ps.IG_MAX_IMAGE_BYTES)
+        self.assertEqual(bc.STORY_FILE, 'carousel/story.mp4')
+
+    def test_story_frame(self):
+        """The ig slide sits centred in the story's safe zone (build_og_image needs Pillow, so read as text)
+        on the slide's own background colour, so the padding cannot be seen."""
+        og = (Path(__file__).resolve().parent / 'build_og_image.py').read_text(encoding='utf-8')
+        top, bottom = map(int, re.search(r'^STORY_SAFE = \((\d+), (\d+)\)', og, re.M).groups())
+        height = bc.SETS['ig'][2]
+        self.assertEqual(bc.STORY_TOP, top + (bottom - top - height) // 2)
+        self.assertLessEqual(bc.STORY_TOP + height, bottom)
+        bg = re.search(r'--bg: #([0-9a-f]{6})', bc.TEMPLATE.read_text(encoding='utf-8')).group(1)
+        self.assertEqual(bc.STORY_BG, bg)
+        self.assertEqual((bc.STORY_SIZE[0], bc.SETS['ig'][1]), (1080, 1080))
 
     def test_page_html_embeds_everything(self):
         html = bc.page_html({'x': '</script>'})
@@ -705,8 +957,17 @@ class WorkflowSteps(unittest.TestCase):
         self.assertEqual(names[render + 1], 'Commit and push data')
         step = steps['Render carousel']
         for line in ('continue-on-error: true', "if: (success() || failure()) && github.ref == 'refs/heads/main'",
-                     'working-directory: main/tools', 'timeout-minutes: 8'):
+                     'working-directory: main/tools', 'timeout-minutes: 10'):
             self.assertIn(f'\n        {line}\n', step)
+        # Each part only when --check calls it stale; the story video after the carousel is promoted,
+        # so it is made from the fresh ig set, and the story's own failure never costs the carousel
+        order = ["grep -qE '^(story_)?stale=true$' <<<\"$check\" || exit 0",
+                 'pip install --require-hashes -r requirements-smoke.txt', 'if grep -qx stale=true <<<"$check"; then',
+                 '--promote "$RUNNER_TEMP/carousel"', 'fi', 'if grep -qx story_stale=true <<<"$check"; then',
+                 '--render-story --out "$RUNNER_TEMP/story"', '--promote-story "$RUNNER_TEMP/story"', 'fi']
+        at = -1
+        for line in order:
+            at = step.index(line, at + 1)  # ValueError when missing or out of order
         # Renders into the runner's temp dir and promotes; it never commits or pushes itself,
         # so a failed render cannot leave a commit for a later push to carry
         self.assertIn('--render --out "$RUNNER_TEMP/carousel"', step)
@@ -1118,6 +1379,7 @@ class InstagramProbe(DataCopy):
                                       '--probe-instagram-carousel']), 0)
         probe.assert_called_once_with(self.dir, DATA_REV)
         run.assert_not_called()
+
 
 
 if __name__ == '__main__':

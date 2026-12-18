@@ -29,15 +29,15 @@ Austrian virus monitoring dashboard - displays wastewater virus load (AGES), Sen
 │   ├── verify_signal.py    # Independent cross-check of the combined signal
 │   ├── build_feed.py       # Atom feed of new data weeks (feed.xml on data), called by fetch_all_data.py
 │   ├── build_og_image.py   # Share preview image og.png, Instagram image ig.jpg and story ig_story.jpg (on data, Pillow + DejaVu), called by fetch_all_data.py
-│   ├── build_carousel.py   # Weekly four-slide carousel (carousel/ on data): slide data and --check (stdlib), --render (Playwright + Pillow), --promote
+│   ├── build_carousel.py   # Weekly four-slide carousel (carousel/ on data): slide data and --check (stdlib), --render (Playwright + Pillow), --promote; story video once per Abwasser week: --render-story (imageio-ffmpeg), --promote-story
 │   ├── social/
 │   │   ├── carousel.html   # Slide template (ECharts from the pinned jsDelivr URL, data, logo and font embedded by build_carousel.py)
 │   │   └── fonts/          # InterVariable.woff2 (Inter 4.1, rsms/inter release) and its LICENSE.txt (SIL OFL 1.1)
 │   ├── post_social.py      # Post texts for a new data state (social.json on data), the Bluesky and Instagram posts and the Instagram story (--platform), run by fetch-data.yml
 │   ├── test_post_social.py # Unit checks: Wochensatz on real data, Sentinel/SARI sentences, lengths and ladder, X thread, facet byte offsets, state decisions, all three post flows (run before posting; never imports build_carousel, checked in a fresh interpreter)
-│   ├── test_carousel_data.py # Unit checks of the carousel files, the slide template, the post flow with a carousel present, the Instagram carousel probe and the carousel workflow steps (stdlib); kept out of the posting gate (test_post_social.py never imports build_carousel), run by smoke-test.yml
+│   ├── test_carousel_data.py # Unit checks of the carousel files, the slide template, the post flow with a carousel present, the story video's MP4 check, manifest and promotion, the Instagram carousel probe and the carousel workflow steps (stdlib); kept out of the posting gate (test_post_social.py never imports build_carousel), run by smoke-test.yml
 │   ├── testdata/           # Trimmed real data for the unit checks (ages/*.json: data branch of 2026-12-15, samples from 2025-08)
-│   ├── test_carousel.py    # Carousel render checks: today's data and edge cases through Chromium and the layout gate (Playwright + Pillow), run by smoke-test.yml
+│   ├── test_carousel.py    # Carousel render checks: today's data and edge cases through Chromium and the layout gate, and a real story video encode (Playwright + Pillow + imageio-ffmpeg), run by smoke-test.yml
 │   └── smoke_test.py       # Headless check of the live page (requirements-smoke.txt), run by smoke-test.yml
 └── .github/
     ├── dependabot.yml      # Weekly grouped updates: SHA-pinned actions, tools/requirements*.txt (uv); not ECharts
@@ -67,6 +67,7 @@ loads `${DATA_BASE}/<path>` with `DATA_BASE` = `https://raw.githubusercontent.co
 | Instagram image | `ig.jpg` | written by `tools/build_og_image.py`, same content as `og.png` in 1080×1350 |
 | Instagram story | `ig_story.jpg` | written by `tools/build_og_image.py`, same content as `ig.jpg` in 1080×1920, plus a "virenradar.at" URL bar |
 | Carousel (four slides; Instagram set and X/Bluesky set) | `carousel/ig-{1..4}.jpg`, `carousel/xb-{1..4}.png`, `carousel/carousel.json` | rendered by `tools/build_carousel.py` in fetch-data.yml's "Render carousel" step from the files above, only when stale |
+| Instagram story video (the four ig slides, 9:16) | `carousel/story.mp4`, `carousel/story.json` | encoded by `tools/build_carousel.py` in the same step from the fresh ig set, once per Abwasser week |
 | Post texts and post state | `social.json` | written by `tools/post_social.py` from `feed.xml`, `og.png`, `ig.jpg`, `ig_story.jpg` and the files above |
 
 `feed.xml` gets one entry per data state (newest week of Abwasser, Sentinel and SARI): the entry
@@ -379,7 +380,8 @@ expiry Never and the same two permissions. Whether an app in development mode ma
 account of its own portfolio without App Review is not settled by the docs: the first
 `post_current` dispatch shows it.
 
-Repository size: every data commit stays in the `data` branch's history, the images included.
+Repository size: every data commit stays in the `data` branch's history, the images included
+(about 340 MB a year with the carousel; the story video, once per Abwasser week, adds about 75 MB).
 The last step of `fetch-data.yml` reads the size from the REST API (`gh api repos/<repo> --jq
 .size`, in kB, updated with some delay) and above 1 048 576 kB (1 GB, GitHub's recommended limit)
 gives the warning "Repository above 1 GB" (a failed API call gives "Repository size check failed"). It only warns (`continue-on-error`), never fails the run;
@@ -437,8 +439,8 @@ the same for both sets) start "Grafik von virenradar.at.": 1 the Wochensatz, the
 without tail, the long SARI sentence and the map's counts per class; 2 the newest Viruslast per
 virus and the Wochensatz; 3 the Sentinel shares, Einsendungen and weeks; 4 the SARI admissions of
 the final week and the provisional weeks. fetch-data.yml runs it as "Render carousel"
-between "Fetch all data" and "Commit and push data" (main only, `continue-on-error`, 8 min): `--check`,
-and only when stale the hashed `requirements-smoke.txt` (Playwright), the Chromium headless shell
+between "Fetch all data" and "Commit and push data" (main only, `continue-on-error`, 10 min): `--check`,
+and only when stale the hashed `requirements-smoke.txt` (Playwright, imageio-ffmpeg), the Chromium headless shell
 (`--only-shell`, no browser cache), `--render` into `$RUNNER_TEMP` and `--promote`. The data commit
 carries the set, so there is one push and one `--data-rev`; a failed render never blocks that commit,
 and a set that is not fresh is never posted. A set the gate rejects stays stale, so every later run (every six hours)
@@ -457,6 +459,37 @@ change to the template belongs there too. Locally (`python -m playwright install
 (`--out` keeps every image for a look by eye), then `uv run --with playwright --with pillow python
 tools/build_carousel.py --data-dir <data checkout> --render --out <dir>`, `--promote <dir>` and
 `python3 tools/post_social.py --data-dir <data checkout> --dry-run`, which lists both sets.
+
+Story video (`build_carousel.py`, `carousel/story.mp4` and `carousel/story.json` on data). The four
+`ig` slides, each padded to 1080×1920 with the slides' own background `#f5f4f0` (`STORY_BG`) at
+y = 300 (`STORY_TOP`: the 1350 px slide centred in `STORY_SAFE` of build_og_image, so the story
+header and reply bar never cover it), held 4 s each with a 0.5 s crossfade (16.5 s), H.264 High
+4:2:0 CRF 26, GOP 120, no B-frames, 30 fps, plus a silent AAC track (mono, 48 kHz; Meta's docs do not
+say whether audio is required), `-movflags +faststart -use_editlist 0` (Meta: moov at the front, no
+edit list) and bit-exact flags with one thread, so one ffmpeg build gives the same bytes (about
+1.4 MB). No own 9:16 layout and no "virenradar.at" bar: every slide's top line names the site.
+`story_args` is the recipe. ffmpeg comes from the hash-pinned `imageio-ffmpeg` wheel in
+`requirements-smoke.txt` (Linux: ffmpeg 9.0.2 static with libx264 and xfade), else ffmpeg on PATH.
+`story.json` holds version, fingerprint (sha256 over `STORY_VERSION`, the Abwasser week and the
+recipe), `week` (`2026-W50`, the post id's week), `sources` (the four ig SHA-256 it was made from)
+and `file` (path, sha256, bytes, width, height, duration). It is rendered once per Abwasser week (an
+owner decision, keeps the data branch at about +75 MB a year): `fresh_story(folder, week)` holds
+when the manifest names the current Abwasser week and recipe and the video verifies (hash, size,
+`mp4_info`: ftyp first, moov before mdat, no `edts` box, 1080×1920, `avc1` and `mp4a`, 16.5 s ±0.2,
+at most `STORY_MAX_BYTES` 4 MB); a Sentinel- or SARI-only data state re-renders the carousel but
+never the video, so the story of a later state shows the week's first slides. `--check` prints a
+second line `story_stale=true` when a carousel is possible and no fresh video exists (a missing,
+changed or interrupted one gets rendered again; `--promote-story` removes `story.json` first and
+writes it last). "Render carousel" (10 min) runs, after the carousel's own render and promotion,
+`--render-story --out $RUNNER_TEMP/story` and `--promote-story` when `story_stale=true`; the video is
+made from the promoted ig set in `data/carousel` (no Chromium needed), and a stale ig set or an
+ffmpeg failure is the warning "Story video not rendered" (ffmpeg's last line only), retried next run.
+The carousel's promotion never touches the video; nothing posts it yet. test_carousel_data.py keeps `STORY_TOP`/`STORY_BG` in step
+with `STORY_SAFE` and the template's `--bg`;
+test_carousel.py encodes the testdata set for real (spec, same bytes twice, a frame per slide with
+the padding at the background colour; skipped without ffmpeg). Locally: `uv run --with playwright
+--with pillow --with imageio-ffmpeg python tools/build_carousel.py --data-dir <data checkout>
+--render-story --out <dir>` after `--render`/`--promote`.
 
 Carousel posts. The repository variable `SOCIAL_CAROUSEL` (`gh variable set SOCIAL_CAROUSEL --body
 bluesky`, later `bluesky,instagram`; `gh variable delete SOCIAL_CAROUSEL` turns it off, an empty

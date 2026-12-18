@@ -32,6 +32,20 @@ the logo and RENDERER_VERSION.
                      data branch's carousel/ (manifest removed first, written
                      last: an interrupted promotion leaves an unusable set)
 
+The Instagram story video carousel/story.mp4 (1080x1920, about 16.5 s) is the
+four Instagram slides padded to 9:16 inside the story's safe zone, encoded by
+ffmpeg (imageio-ffmpeg) from the fresh ig set. carousel/story.json records the
+Abwasser week it was made for: the story posts once per Abwasser week, so a
+Sentinel- or SARI-only data state never renders or commits it again.
+
+  --check            also prints story_stale=true when a carousel is possible
+                     and story.json does not hold a verified video for the
+                     current Abwasser week and recipe
+  --render-story --out D   encodes the video from the data branch's fresh ig
+                     set into D (story.mp4, then story.json)
+  --promote-story D  verifies D against the current Abwasser week and moves it
+                     into carousel/ (story.json removed first, written last)
+
 Usage: python3 tools/build_carousel.py --data-dir <checkout of the data branch> --check
 """
 
@@ -43,7 +57,9 @@ import io
 import json
 import math
 import re
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import time
@@ -52,7 +68,7 @@ from pathlib import Path
 from build_feed import (LABELS, SARI_COLUMNS, SENTINEL_ROWS, VIRUSES, count, fmt_de, group_parts, kw,
                         map_geometry, map_projection, newest_weeks, plant_classes, sari_facts, sari_sentence,
                         sari_weeks, sentinel_facts, sentinel_monday, sentinel_sentence, sentinel_share,
-                        virus_weeks, week_groups)
+                        virus_weeks, week_groups, week_key)
 from verify_map import monday
 
 TOOLS = Path(__file__).resolve().parent
@@ -75,6 +91,29 @@ PNG_MAGIC = b'\x89PNG\r\n\x1a\n'
 JPEG_MAGIC = b'\xff\xd8\xff'
 VIEWPORT = {'width': 1300, 'height': 1500}
 RENDER_TIMEOUT_MS = 90_000
+
+# The Instagram story video. Part of its fingerprint with the recipe (story_args): raise it to
+# encode the current week's video again on purpose
+STORY_VERSION = 1
+STORY_FILE = f'{CAROUSEL_DIR}/story.mp4'
+STORY_MANIFEST = 'story.json'
+STORY_SIZE = (1080, 1920)
+STORY_HOLD, STORY_FADE, STORY_FPS = 4.0, 0.5, 30  # seconds per slide, crossfade, frames per second
+STORY_DURATION = SLIDES * STORY_HOLD + STORY_FADE
+# The ig slide (1350 px high) centred in build_og_image.STORY_SAFE (250-1700), on the template's
+# --bg, so the padding is invisible (test_carousel_data.py keeps both in step)
+STORY_TOP, STORY_BG = 300, 'f5f4f0'
+# post_social's IG_MAX_VIDEO_BYTES: a runaway encode fails the render instead of bloating the branch
+STORY_MAX_BYTES = 4_000_000
+STORY_CODECS = ['avc1', 'mp4a']  # H.264 and AAC sample entries
+STORY_TIMEOUT = 180  # seconds for ffmpeg
+# Meta's story video spec: H.264, 4:2:0, closed GOP, no edit list, moov before mdat; a silent
+# AAC track (mono, 48 kHz), since the docs do not say whether audio is required. Bit-exact
+# flags and one thread: the same ffmpeg build gives the same bytes
+STORY_ENCODE = ('-c:v libx264 -profile:v high -level 4.0 -preset slow -crf 26 -g 120 -bf 0 -pix_fmt yuv420p '
+                f'-r {STORY_FPS} -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 '
+                '-c:a aac -b:a 32k -ac 1 -movflags +faststart -use_editlist 0 -map_metadata -1 '
+                '-fflags +bitexact -flags:v +bitexact -flags:a +bitexact -threads 1').split()
 
 
 def set_paths(name):
@@ -352,8 +391,17 @@ def problems(folder, fp):
 
 def is_stale(data_dir):
     """True when a carousel is possible and carousel/ does not hold it."""
+    return check(data_dir)[0]
+
+
+def check(data_dir):
+    """(stale, story_stale): the carousel as is_stale; the story video when a carousel is
+    possible and carousel/ holds no verified video for the current Abwasser week."""
     data = slide_data(data_dir)
-    return data is not None and bool(problems(Path(data_dir) / CAROUSEL_DIR, fingerprint(data)))
+    if data is None:
+        return False, False
+    folder = Path(data_dir) / CAROUSEL_DIR
+    return bool(problems(folder, fingerprint(data))), fresh_story(folder, story_week(data_dir)) is None
 
 
 # ---------- rendering ----------
@@ -529,6 +577,196 @@ def promote(data_dir, src):
         raise RenderError('promoted set: ' + '; '.join(found))
 
 
+# ---------- story video ----------
+
+MP4_CONTAINERS = {b'moov', b'trak', b'mdia', b'minf', b'stbl'}
+
+
+def mp4_boxes(blob, start=0, end=None):
+    """(type, payload start, end) of each box in blob[start:end]; ValueError on a box
+    that runs past its parent."""
+    end = len(blob) if end is None else end
+    while start < end:
+        if start + 8 > end:
+            raise ValueError('truncated box')
+        size, kind = struct.unpack('>I4s', blob[start:start + 8])
+        head = 8
+        if size == 1:
+            if start + 16 > end:
+                raise ValueError('truncated box')
+            size, head = struct.unpack('>Q', blob[start + 8:start + 16])[0], 16
+        elif size == 0:
+            size = end - start
+        if size < head or start + size > end:
+            raise ValueError(f'box {kind!r} runs past its parent')
+        yield kind, start + head, start + size
+        start += size
+
+
+def mp4_info(blob):
+    """{'width', 'height', 'duration', 'codecs'} of an MP4 from its own boxes; ValueError
+    unless it starts with ftyp, has moov before mdat (Meta: moov at the front) and no edit
+    list (an `edts` box, which Meta refuses). Width and height from the video track's
+    tkhd, the duration from mvhd, the codecs from each track's sample description."""
+    try:
+        top = [kind for kind, _, _ in mp4_boxes(blob)]
+        if not top or top[0] != b'ftyp':
+            raise ValueError('not an MP4 (no ftyp first)')
+        if b'moov' not in top or b'mdat' not in top or top.index(b'moov') > top.index(b'mdat'):
+            raise ValueError('moov must come before mdat')
+        info = {'width': None, 'height': None, 'duration': None, 'codecs': []}
+
+        def walk(start, end):
+            for kind, s, e in mp4_boxes(blob, start, end):
+                if kind == b'edts':
+                    raise ValueError('edit list')
+                if kind in MP4_CONTAINERS:
+                    walk(s, e)
+                elif kind == b'mvhd':
+                    scale, duration = (struct.unpack('>IQ', blob[s + 20:s + 32]) if blob[s] == 1
+                                       else struct.unpack('>II', blob[s + 12:s + 20]))
+                    info['duration'] = duration / scale
+                elif kind == b'tkhd':
+                    width, height = struct.unpack('>II', blob[e - 8:e])
+                    if width:
+                        info['width'], info['height'] = width >> 16, height >> 16
+                elif kind == b'stsd':
+                    info['codecs'].append(blob[s + 12:s + 16].decode('latin-1'))
+
+        walk(*next((s, e) for kind, s, e in mp4_boxes(blob) if kind == b'moov'))
+    except (struct.error, ZeroDivisionError) as e:
+        raise ValueError(f'unreadable MP4 ({type(e).__name__})') from None
+    if None in info.values():
+        raise ValueError('no video track or duration')
+    info['codecs'].sort()
+    return info
+
+
+def story_entry(blob):
+    """The manifest entry of a story video; ValueError unless it is 1080x1920, H.264 with
+    AAC, STORY_DURATION long (±0.2 s) and within STORY_MAX_BYTES."""
+    info = mp4_info(blob)
+    if (info['width'], info['height']) != STORY_SIZE or info['codecs'] != STORY_CODECS:
+        raise ValueError(f"{info['width']}x{info['height']} {'/'.join(info['codecs'])}, not the story's")
+    if abs(info['duration'] - STORY_DURATION) > 0.2 or len(blob) > STORY_MAX_BYTES:
+        raise ValueError(f"{info['duration']:.2f} s, {len(blob)} bytes")
+    return {'path': STORY_FILE, 'sha256': hashlib.sha256(blob).hexdigest(), 'bytes': len(blob),
+            'width': info['width'], 'height': info['height'], 'duration': round(info['duration'], 3)}
+
+
+def story_week(data_dir):
+    """The current Abwasser week ('2026-W50', as in the post id), or None."""
+    weeks = newest_weeks(Path(data_dir))
+    return week_key(weeks['Abwasser']) if 'Abwasser' in weeks else None
+
+
+def story_args(inputs, out):
+    """ffmpeg's arguments for the story video from the four ig slides: each held STORY_HOLD
+    seconds, padded to STORY_SIZE at STORY_TOP, a STORY_FADE crossfade between them, and a
+    silent audio track."""
+    width, height = SETS['ig'][1:3]
+    frame = (f'scale={width}:{height}:out_range=tv:out_color_matrix=bt709,'
+             f'pad={STORY_SIZE[0]}:{STORY_SIZE[1]}:0:{STORY_TOP}:0x{STORY_BG},format=yuv420p,setsar=1')
+    graph, last = [f'[{n}]{frame}[s{n}]' for n in range(SLIDES)], 's0'
+    for n in range(1, SLIDES):
+        label = 'v' if n == SLIDES - 1 else f'x{n}'
+        graph.append(f'[{last}][s{n}]xfade=transition=fade:duration={STORY_FADE}:offset={n * STORY_HOLD}[{label}]')
+        last = label
+    args = ['-v', 'error', '-y']
+    for path in inputs:
+        args += ['-loop', '1', '-framerate', str(STORY_FPS), '-t', str(STORY_HOLD + STORY_FADE), '-i', str(path)]
+    return args + ['-f', 'lavfi', '-t', str(STORY_DURATION), '-i', 'anullsrc=channel_layout=mono:sample_rate=48000',
+                   '-filter_complex', ';'.join(graph), '-map', '[v]', '-map', f'{SLIDES}:a', *STORY_ENCODE,
+                   '-t', str(STORY_DURATION), str(out)]
+
+
+def story_fingerprint(week):
+    """sha256 over STORY_VERSION, the Abwasser week and the recipe (story_args without file names)."""
+    recipe = story_args([f'ig-{n}.jpg' for n in range(1, SLIDES + 1)], 'story.mp4')
+    return hashlib.sha256(canonical([STORY_VERSION, week, recipe]).encode('utf-8')).hexdigest()
+
+
+def fresh_story(folder, week):
+    """story.json in folder when it was made for this Abwasser week and recipe and its video
+    verifies (hash, size, story_entry), else None. --check and post_social use the same rule."""
+    try:
+        story = json.loads((Path(folder) / STORY_MANIFEST).read_text(encoding='utf-8'))
+        if (not week or story.get('version') != STORY_VERSION or story.get('week') != week
+                or story.get('fingerprint') != story_fingerprint(week) or story['file'].get('path') != STORY_FILE):
+            return None
+        if story_entry((Path(folder) / Path(STORY_FILE).name).read_bytes()) != story['file']:
+            return None
+        return story
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def story_manifest(week, sources, blob):
+    """story.json for a video made for `week` from the ig files with SHA-256 `sources`."""
+    return {'version': STORY_VERSION, 'fingerprint': story_fingerprint(week), 'week': week,
+            'sources': sources, 'file': story_entry(blob)}
+
+
+def ffmpeg_exe():
+    """The pinned imageio-ffmpeg binary (requirements-smoke.txt), else ffmpeg on PATH."""
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except (ImportError, RuntimeError):
+        exe = shutil.which('ffmpeg')
+        if not exe:
+            raise RenderError('no ffmpeg (pip install imageio-ffmpeg)') from None
+        return exe
+
+
+def render_story(data_dir, out):
+    """Encode the story video from data_dir's fresh ig set into out (story.mp4, then
+    story.json); returns the manifest. RenderError without a fresh ig set, on an ffmpeg
+    failure (its last line, at most 200 characters) or a video off the spec."""
+    data, week = slide_data(data_dir), story_week(data_dir)
+    if data is None or week is None:
+        raise RenderError('no carousel possible for this data')
+    folder = Path(data_dir) / CAROUSEL_DIR
+    manifest = fresh_manifest(folder, fingerprint(data))
+    if manifest is None or set_problems(folder, manifest, 'ig'):
+        raise RenderError('no fresh Instagram set to make the story video from')
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    video = out / Path(STORY_FILE).name
+    inputs = [folder / Path(path).name for path in set_paths('ig')]
+    try:
+        done = subprocess.run([ffmpeg_exe(), *story_args(inputs, video)], capture_output=True, timeout=STORY_TIMEOUT)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise RenderError(f'ffmpeg: {type(e).__name__}') from None
+    if done.returncode:
+        last = (done.stderr.decode('utf-8', 'replace').strip().splitlines() or [''])[-1]
+        raise RenderError(f'ffmpeg exit {done.returncode}: {last[:200]}')
+    try:
+        story = story_manifest(week, [f['sha256'] for f in manifest['files'] if f['path'] in set_paths('ig')],
+                               video.read_bytes())
+    except (OSError, ValueError) as e:
+        raise RenderError(f'{STORY_FILE}: {e}') from None
+    (out / STORY_MANIFEST).write_text(json.dumps(story, indent=1) + '\n', encoding='utf-8')
+    return story
+
+
+def promote_story(data_dir, src):
+    """Verify the video in src against the current Abwasser week and move it into
+    data_dir/carousel: story.json goes first and comes back last, so an interrupted
+    promotion leaves a video without manifest (unusable, stale). The carousel's own
+    files are never touched."""
+    week = story_week(data_dir)
+    if fresh_story(src, week) is None:
+        raise RenderError(f'rendered story video: not a verified video for {week}')
+    dst = Path(data_dir) / CAROUSEL_DIR
+    dst.mkdir(exist_ok=True)
+    (dst / STORY_MANIFEST).unlink(missing_ok=True)
+    for name in (Path(STORY_FILE).name, STORY_MANIFEST):
+        write_file(dst / name, (Path(src) / name).read_bytes())
+    if fresh_story(dst, week) is None:
+        raise RenderError('promoted story video does not verify')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--data-dir', required=True, type=Path, help='checkout of the data branch')
@@ -536,15 +774,30 @@ def main(argv=None):
     mode.add_argument('--check', action='store_true', help='print stale=true|false')
     mode.add_argument('--render', action='store_true', help='render into --out')
     mode.add_argument('--promote', type=Path, metavar='DIR', help='verify DIR and replace carousel/ with it')
-    ap.add_argument('--out', type=Path, help='output directory for --render')
+    mode.add_argument('--render-story', action='store_true', help='encode the story video into --out')
+    mode.add_argument('--promote-story', type=Path, metavar='DIR', help='verify DIR and move its video into carousel/')
+    ap.add_argument('--out', type=Path, help='output directory for --render and --render-story')
     a = ap.parse_args(argv)
     if a.check:
-        print(f'stale={str(is_stale(a.data_dir)).lower()}')
+        stale, story = check(a.data_dir)
+        print(f'stale={str(stale).lower()}\nstory_stale={str(story).lower()}')
+        return 0
+    if (a.render or a.render_story) and not a.out:
+        ap.error('--render and --render-story need --out')
+    if a.render_story or a.promote_story:
+        try:
+            if a.render_story:
+                f = render_story(a.data_dir, a.out)['file']
+                print(f"{f['path']}: {f['width']}x{f['height']}, {f['duration']} s, {f['bytes']} bytes")
+            else:
+                promote_story(a.data_dir, a.promote_story)
+                print(f'Promoted the story video to {a.data_dir / STORY_FILE}')
+        except RenderError as e:
+            print(f'::warning title=Story video not rendered::{e}')
+            return 1
         return 0
     try:
         if a.render:
-            if not a.out:
-                ap.error('--render needs --out')
             start = time.monotonic()
             manifest = render(a.data_dir, a.out)
             for f in manifest['files']:

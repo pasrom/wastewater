@@ -1,7 +1,9 @@
-# Only what tools/smoke_test.py imports (run by .github/workflows/smoke-test.yml).
+# Only what tools/smoke_test.py and the carousel render (Playwright; imageio-ffmpeg
+# for the story video, tools/build_carousel.py) need, in smoke-test.yml and fetch-data.yml.
 # Pinned by version and hash like requirements.txt, so a new or hijacked release
 # cannot slip into a CI run.
 #
 # Regenerate after editing:
 #   uv pip compile requirements-smoke.in --generate-hashes --python-version 3.12 -o requirements-smoke.txt
 playwright
+imageio-ffmpeg
