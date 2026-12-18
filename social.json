@@ -109,11 +109,9 @@
     },
     "instagram": {
       "id": "tag:virenradar.at,2026:post/Abwasser-2026-W51",
-      "status": "failed",
-      "heads": [
-        "Abwasser KW 51/2026: SARS-CoV-2 steigt (16 von 20 Kläranlagen steigend), Influenza steigt stark (14 von 20 Kläranlagen steigend), RSV niedrig."
-      ],
-      "pending": "18015628427805807",
+      "status": "posted",
+      "media_id": "18177842743415435",
+      "uri": "https://www.instagram.com/p/DhFv5e0Evu7/",
       "history": [
         "tag:virenradar.at,2026:post/Abwasser-2026-W50"
       ]
