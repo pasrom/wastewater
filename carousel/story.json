@@ -1,0 +1,19 @@
+{
+ "version": 1,
+ "fingerprint": "3724f1a12db27f8bc8e44bb840969c2e45c075bf114f3f2a1e83f79acb80d293",
+ "week": "2026-W51",
+ "sources": [
+  "6d5a2e7a8d2340e53628f3536c0e75568cc840509722c55465dca17f8d400d49",
+  "06daa61f61328549f983f476397114134e241c4cd5aae7229feae9401e225a0f",
+  "7190ed682a9e36ff81062a7abeb2db417e26773f042c97b7ec3dedaae2c953de",
+  "81fa3611946bbeb125dfe3d10e6be535d3c835cb2c3dc183ae178168dbb98ea0"
+ ],
+ "file": {
+  "path": "carousel/story.mp4",
+  "sha256": "3f9458a5efaf3a86634681102d80ddfbc3cda2d4d6354922836876c82c047e92",
+  "bytes": 1407897,
+  "width": 1080,
+  "height": 1920,
+  "duration": 16.521
+ }
+}

@@ -1,32 +1,22 @@
 {
-  "last_updated": "2026-12-18T12:24:48.045376",
+  "last_updated": "2026-12-18T19:58:56.083051",
   "sources": {
     "ages": {
       "sarscov2": {
-        "status": "ok",
-        "file": "../../data/ages/sarscov2.json",
-        "latest_week": "2026-12-14",
-        "age_weeks": 0,
-        "stale": false
+        "status": "error",
+        "error": "503 Server Error: Service Unavailable for url: https://abwasser.ages.at/de/cache/plotly/sarscov2_development.json"
       },
       "influenza": {
-        "status": "ok",
-        "file": "../../data/ages/influenza.json",
-        "latest_week": "2026-12-14",
-        "age_weeks": 0,
-        "stale": false
+        "status": "error",
+        "error": "503 Server Error: Service Unavailable for url: https://abwasser.ages.at/de/cache/plotly/influenza_development.json"
       },
       "rsv": {
-        "status": "ok",
-        "file": "../../data/ages/rsv.json",
-        "latest_week": "2026-12-14",
-        "age_weeks": 0,
-        "stale": false
+        "status": "error",
+        "error": "503 Server Error: Service Unavailable for url: https://abwasser.ages.at/de/cache/plotly/rsv_development.json"
       },
       "varianten": {
-        "status": "ok",
-        "file": "../../data/ages/varianten.json",
-        "latest_week": "2026-12-14"
+        "status": "error",
+        "error": "503 Server Error: Service Unavailable for url: https://abwasser.ages.at/de/cache/plotly/sarscov2_clades_streamgraph.json"
       }
     },
     "sentinel": {
