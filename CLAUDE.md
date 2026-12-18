@@ -187,6 +187,24 @@ with secrets records the current post id without posting (dispatch input `post_c
 also for an old one, but never posts one twice); a post id older than 72 hours is skipped; a failed
 post is recorded as `failed` and retried by the next
 run within those 72 hours, and never fails the job (warning annotation and job summary).
+Each platform keeps `history`, its last 12 posted post ids (`posted_ids`: carried from post id to
+post id; a state without it counts its own id when posted). A post id in it is `done`, also on a
+`post_current` dispatch: when AGES withdraws a week, the earlier week comes back with a fresh feed
+entry (a new 72 hours) and perhaps a revised Wochensatz the backstops miss. A post id whose Abwasser
+week is older than the newest the platform has handled (posted, or its current state) is `backwards`:
+warning "… not posted – Abwasser week went back", state unchanged, never posted. A social.json that
+is unreadable or malformed (`state_problem`: per platform a canonical post id
+`tag:virenradar.at,2026:post/Abwasser-YYYY-Www` with a valid ISO week, a known status, a string list
+`heads`, a `history` of canonical post ids, a bool `fallback`, and a `pending` that is a container
+id whenever the key is there) never reads as empty: warning "social.json damaged", nothing written or posted on any
+platform, dry run included, until it is repaired by hand on the data branch. A missing file is the
+first run (every platform baselines). A post id whose week starts more than 14 days after the run
+date (`FUTURE_WEEK`, a bad date upstream) is refused before anything is written ("Abwasser week in
+the future"): once recorded it would rank above every later week and block them all as
+`backwards`. Should such an id reach the state anyway, remove it by hand from each platform's `id`
+and `history` on the data branch (set the entry to the last real week, or delete it to baseline).
+A `pending` stored under another post id than this run's is settled before the Instagram feed
+post (`PUBLISHED` records that week as posted, `EXPIRED` drops it, anything else holds the post).
 `tools/test_post_social.py` runs first in the same job; if it fails, nothing is written or posted.
 fetch_all_data.py builds og.png before the feed and adds a feed entry only when the image
 succeeded, so a new text never pairs with last week's image. The texts, though, come from the

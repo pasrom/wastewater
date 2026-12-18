@@ -111,6 +111,8 @@ STORY_REFUSED_TITLE = ('Instagram story refused (code 10) – possibly a Creator
                        'check CLAUDE.md before changing the account type')
 STORY_CHECK_TITLE = 'Instagram story /stories check refused – story cannot post until resolved; see CLAUDE.md'
 FEED_WEEK_TITLE = 'Feed and data weeks differ'
+FUTURE_WEEK_TITLE = 'Abwasser week in the future – nothing posted; see CLAUDE.md'
+STATE_TITLE = 'social.json damaged – nothing posted until repaired; see CLAUDE.md'
 # Graph 200/5258005: Meta blocked the whole app until the owner confirms the developer account
 IG_BLOCKED_TITLE = 'Instagram app blocked by Meta (200-5258005) – see CLAUDE.md'
 # The container of an earlier attempt neither published nor known not to be
@@ -381,6 +383,20 @@ def post_target(entries):
     return {'id': POST_ID_PREFIX + week, 'updated': updated}
 
 
+POST_ID_RE = re.compile(re.escape(POST_ID_PREFIX) + r'([0-9]{4})-W([0-9]{2})')
+FUTURE_WEEK = dt.timedelta(days=14)     # a post id whose week starts later than this after the run is refused
+
+
+def week_monday(post_id):
+    """Monday of a post id's Abwasser week; None for anything that is not a
+    canonical post id (POST_ID_PREFIX + YYYY-Www, a valid ISO week)."""
+    m = POST_ID_RE.fullmatch(post_id) if isinstance(post_id, str) else None
+    try:
+        return dt.date.fromisocalendar(int(m[1]), int(m[2]), 1) if m else None
+    except ValueError:
+        return None
+
+
 def week_rkey(post_id):
     """The Bluesky record key of a post id: a TID (atproto: 53 bits of
     microseconds since the epoch and a 10-bit clock id, 13 characters of
@@ -397,19 +413,48 @@ def parse_time(stamp):
     return dt.datetime.strptime(stamp, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=dt.timezone.utc)
 
 
+HISTORY = 12  # post ids a platform keeps in `history`
+
+
+def posted_ids(state):
+    """The post ids a platform has posted, oldest first, at most HISTORY: its
+    `history` (carried from post id to post id) and its current id when posted.
+    So a state of the shape before `history` seeds it with its own id."""
+    if not state:
+        return []
+    ids = list(state.get('history') or [])
+    if state.get('status') == 'posted' and state.get('id') not in ids:
+        ids.append(state['id'])
+    return ids[-HISTORY:]
+
+
+def history(state):
+    """`history` for the state that follows `state` on a platform: posted_ids(state), if any."""
+    ids = posted_ids(state)
+    return {'history': ids} if ids else {}
+
+
 def decide(posted, entry, configured, post_current, now):
-    """What to do on one platform: 'not-configured', 'baseline', 'done', 'skipped-old' or 'post'.
+    """What to do on one platform: 'not-configured', 'baseline', 'done', 'backwards', 'skipped-old' or 'post'.
 
     `posted` is that platform's entry in social.json's `posted`, `entry` the
     post target ({id, updated}). The first run with credentials
     records it without posting; a failed post is retried while it is younger
-    than 72 hours; --post-current forces it unless it was already posted."""
+    than 72 hours; --post-current forces it unless it was already posted.
+    A post id the platform has posted (posted_ids) is done, also when it
+    returns after a later week (AGES withdrew that one) with a fresh feed entry;
+    a week older than the newest the platform has handled (posted or its
+    current state) is 'backwards' and never posted, also under --post-current."""
     if not configured:
         return 'not-configured'
+    ids = posted_ids(posted)
+    if entry['id'] in ids:
+        return 'done'
+    handled = [w for w in map(abwasser_week, ids + [posted['id']] if posted else ids) if w]
+    if handled and abwasser_week(entry['id']) < max(handled):
+        return 'backwards'
     same = bool(posted) and posted.get('id') == entry['id']
     status = posted.get('status') if posted else None
-    if same and status == 'posted':
-        return 'done'
     if post_current:
         return 'post'
     if same and status != 'failed':
@@ -953,12 +998,57 @@ def reason_of(exc):
     return str(exc) if isinstance(exc, PostError) else type(exc).__name__
 
 
+STATUSES = ('posted', 'failed', 'baseline', 'skipped-old')
+
+
 def load_social(path):
+    """social.json's content; {} when there is none (the first run). Raises
+    ValueError when the file is unreadable or its `posted` malformed (state_problem):
+    a damaged state must never read as an empty one, which would post again."""
+    if not path.exists():
+        return {}
     try:
         data = json.loads(path.read_text(encoding='utf-8'))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    except (OSError, ValueError) as e:
+        raise ValueError(f'unreadable ({type(e).__name__})') from None
+    problem = state_problem(data)
+    if problem:
+        raise ValueError(problem)
+    return data
+
+
+def state_problem(social):
+    """What makes social.json's `posted` untrustworthy, None when nothing does:
+    per platform a dict with a canonical post id (week_monday) and a known
+    status, `heads` a list of strings, `history` a list of canonical post ids,
+    `fallback` a bool and `pending`, when present at all, a container id
+    (CONTAINER_ID_RE)."""
+    if not isinstance(social, dict):
+        return 'not an object'
+    posted = social.get('posted', {})
+    if not isinstance(posted, dict):
+        return 'posted not an object'
+
+    def strings(v):
+        return isinstance(v, list) and all(isinstance(i, str) for i in v)
+
+    for platform, state in posted.items():
+        name = re.sub(r'\W', '', str(platform))[:32]
+        if not isinstance(state, dict):
+            return f'posted.{name} not an object'
+        if not week_monday(state.get('id')) or state.get('status') not in STATUSES:
+            return f'posted.{name}: id or status'
+        if 'heads' in state and not strings(state['heads']):
+            return f'posted.{name}: heads'
+        if 'history' in state and not (isinstance(state['history'], list)
+                                       and all(week_monday(i) for i in state['history'])):
+            return f'posted.{name}: history'
+        if 'fallback' in state and not isinstance(state['fallback'], bool):
+            return f'posted.{name}: fallback'
+        pending = state.get('pending', '0')
+        if not (isinstance(pending, str) and CONTAINER_ID_RE.fullmatch(pending)):
+            return f'posted.{name}: pending'
+    return None
 
 
 def ruler(title):
@@ -1041,7 +1131,7 @@ def failed_state(state, post_id, head=None, **changes):
     if head and head not in heads:
         out['heads'] = heads + [head]
     out.update(changes)
-    return {'id': post_id, 'status': 'failed', **{k: v for k, v in out.items() if v is not None}}
+    return {'id': post_id, 'status': 'failed', **{k: v for k, v in out.items() if v is not None}, **history(state)}
 
 
 def handle(platform, decision, target, posted, save, post):
@@ -1056,9 +1146,16 @@ def handle(platform, decision, target, posted, save, post):
         # A week given up after 72 hours keeps its heads and pending container: a
         # later post_current dispatch still finds a post that landed under a since
         # revised Wochensatz
-        posted[platform] = {'id': target['id'], 'status': decision, **carried(posted.get(platform), target['id'])}
+        posted[platform] = {'id': target['id'], 'status': decision, **carried(posted.get(platform), target['id']),
+                            **history(posted.get(platform))}
         save()
         print(f'{label}: {decision}, nothing posted')
+    elif decision == 'backwards':
+        # AGES withdrew a week, or the feed went back: never a second post of a week
+        newest = max(filter(None, map(abwasser_week, posted_ids(posted[platform]) + [posted[platform]['id']])))
+        print(f"::warning title={label} not posted – Abwasser week went back::{abwasser_week(target['id'])} is "
+              f'older than {newest} already handled here; nothing posted')
+        summary_line(f"{label}: {abwasser_week(target['id'])} older than {newest}, nothing posted")
     elif decision == 'no-text':
         print(f'{label}: no text fits, nothing posted')
     elif decision == 'no-push':
@@ -1104,7 +1201,7 @@ def handle(platform, decision, target, posted, save, post):
             return
         # A backstop hit is recorded as posted too, but said as what it is
         existing = result.pop('existing', False)
-        posted[platform] = {'id': target['id'], 'status': 'posted', **result}
+        posted[platform] = {'id': target['id'], 'status': 'posted', **result, **history(posted.get(platform))}
         save()
         noun = 'story' if platform == 'instagram_story' else 'post'
         line = (f"{label}: existing {noun} counted as this week's {result['uri']}" if existing
@@ -1182,6 +1279,13 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
     if not target:
         print('Social: newest entry has no Abwasser week, nothing to do')
         return 0
+    monday = week_monday(target['id'])
+    if not monday or monday > now.date() + FUTURE_WEEK:
+        # A week far ahead of the run date (a bad date upstream) would, once recorded, rank above
+        # every later week and block them all as `backwards`
+        print(f"::warning title={FUTURE_WEEK_TITLE}::{abwasser_week(target['id'])} starts more than "
+              f'{FUTURE_WEEK.days} days after {now.date().isoformat()}; nothing written or posted')
+        return 0
     entry = entries[0]
     # The feed skips a run's entry when og.png failed (or keeps a week AGES has
     # withdrawn), while the texts below come from the current data: a retry
@@ -1203,7 +1307,13 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
     composed = compose_texts(summary, weeks, **facts)
     text = composed['text']
     path = data_dir / SOCIAL_FILE
-    posted = dict(load_social(path).get('posted') or {})
+    try:
+        posted = dict(load_social(path).get('posted') or {})
+    except ValueError as e:
+        # Fail closed: read as empty, a damaged state would baseline or post every platform again
+        print(f'::warning title={STATE_TITLE}::{e}; nothing written or posted')
+        summary_line(f'Social: {SOCIAL_FILE} damaged ({e}), nothing written or posted')
+        return 0
     social = {'id': entry['id'], 'updated': entry['updated'],
               'post_id': target['id'], 'post_updated': target['updated'], 'image': png_info(png)}
     for platform, name in IG_IMAGES.items():
@@ -1288,7 +1398,28 @@ def run(data_dir, dry_run=False, post_current=False, env=None, now=None, call=re
         def expired():
             posted['instagram'] = failed_state(posted.get('instagram'), target['id'], pending=None)
             save()
-        handle('instagram', decisions['instagram'], target, posted, save, instagram)
+
+        def settle_other():
+            """A pending container of another post id is settled before this post: PUBLISHED
+            records that post id as posted, EXPIRED drops it; anything else holds the post with
+            the state unchanged. True when the post may go on."""
+            state = posted.get('instagram') or {}
+            if 'pending' not in state or state['id'] == target['id']:
+                return True
+            try:
+                published = pending_published(ig_token, state['pending'], call)
+            except Exception as e:  # noqa: BLE001 - nothing is posted while it is open
+                print(f'::warning title={IG_UNRESOLVED_TITLE}::{reason_of(e)} ({abwasser_week(state["id"])})')
+                summary_line(f'Instagram: outcome of {abwasser_week(state["id"])} unresolved, nothing posted')
+                return False
+            posted['instagram'] = ({'id': state['id'], 'status': 'posted', 'container': state['pending'],
+                                    **history(state)} if published
+                                   else failed_state(state, state['id'], pending=None))
+            save()
+            return True
+
+        if decisions['instagram'] != 'post' or settle_other():
+            handle('instagram', decisions['instagram'], target, posted, save, instagram)
     if 'instagram_story' in decisions:
         handle('instagram_story', decisions['instagram_story'], target, posted, save,
                lambda: post_instagram_story(ig_token, ig_id, jpegs['instagram_story'],

@@ -902,6 +902,9 @@ class Decide(unittest.TestCase):
             ({'id': 'A', 'status': 'posted'}, entry, True, False, 'post'),
             ({'id': 'A', 'status': 'posted'}, old, True, False, 'skipped-old'),
             ({'id': 'A', 'status': 'posted'}, old, True, True, 'post'),
+            # A post id in the platform's history is done, also when the state moved on
+            ({'id': 'C', 'status': 'failed', 'history': ['B']}, entry, True, False, 'done'),
+            ({'id': 'C', 'status': 'posted', 'history': ['A', 'B']}, entry, True, True, 'done'),
         ]
         for posted, e, configured, current, expected in cases:
             with self.subTest(posted=posted, entry=e['updated'], configured=configured, current=current):
@@ -1217,7 +1220,9 @@ class Flow(FlowBase):
         self.set_posted({'id': POST_ID.replace('W50', 'W49'), 'status': 'posted', 'uri': 'at://x'})
         out = self.run_step(fake=FakeXrpc(fail_at='uploadBlob'))
         self.assertIn('::warning title=Bluesky post failed::uploadBlob: HTTP 500 InternalServerError', out)
-        self.assertEqual(self.social()['posted']['bluesky'], {'id': POST_ID, 'status': 'failed'})
+        # The posted week goes into `history`, seeded from a state without one
+        self.assertEqual(self.social()['posted']['bluesky'],
+                         {'id': POST_ID, 'status': 'failed', 'history': [POST_ID.replace('W50', 'W49')]})
         self.assertNotIn(PASSWORD, out)
         self.assertNotIn(JWT, out)
         fake = FakeXrpc()
@@ -1807,12 +1812,14 @@ class InstagramFlow(FlowBase):
             self.assertEqual(fake.calls, ['recentMedia', 'pendingStatus'])
             self.assertIn(f'::warning title={title}', out)
             self.assertEqual(self.social()['posted']['instagram'], IG_ATTEMPTED)
-        # A stored id that could leave the URL path is never sent
+        # A stored id that could leave the URL path is never sent: the state is damaged (StateGuard)
         self.set_posted({**IG_ATTEMPTED, 'pending': '../me'}, 'instagram')
         fake = FakeGraph()
         out = self.ig_step(fake)
-        self.assertEqual(fake.calls, ['recentMedia'])
-        self.assertIn(f'::warning title={ps.IG_UNRESOLVED_TITLE}::pendingStatus: HTTP - stored container id', out)
+        self.assertEqual(fake.calls, [])
+        self.assertIn(f'::warning title={ps.STATE_TITLE}::posted.instagram: pending', out)
+        with self.assertRaises(ps.PostError):
+            ps.pending_published(IG_TOKEN, '../me', fake)
         # The caption backstop still comes first
         self.set_posted(IG_ATTEMPTED, 'instagram')
         fake = FakeGraph(existing_caption=ps.compose_texts(TODAY, WEEKS, SENT, SARI)['text']['instagram'],
@@ -2015,6 +2022,154 @@ class InstagramFlow(FlowBase):
         self.assertNotIn(IG_TOKEN, out)
         out = self.run_step(env=ENV_IG, fake=fake, dry_run=True, platforms=('bluesky',))
         self.assertNotIn('Instagram', out.split('---- text')[0])
+
+
+class StateGuard(FlowBase):
+    """A week posted once stays posted (history), the Abwasser week never goes
+    back on a platform, and a damaged social.json posts nothing."""
+
+    W51 = POST_ID.replace('W50', 'W51')
+    ENTRY_51 = 'tag:virenradar.at,2026:stand/Abwasser-2026-W51/SARI-2026-W50/Sentinel-2026-W50'
+    ENTRY_50B = 'tag:virenradar.at,2026:stand/Abwasser-2026-W50/SARI-2026-W51/Sentinel-2026-W51'
+    WEEKS_51 = {**WEEKS, 'Abwasser': dt.date(2026, 12, 14)}
+
+    def write_social(self, content):
+        raw = content if isinstance(content, str) else json.dumps(content)
+        (self.dir / 'social.json').write_text(raw, encoding='utf-8')
+        return (self.dir / 'social.json').read_bytes()
+
+    def test_returning_week_posts_once(self):
+        """W50 posted (today's state shape, no history), W51 posted, then AGES withdraws W51:
+        W50 comes back with a fresh feed entry and a revised Wochensatz. No platform posts it
+        again, also on a post_current dispatch, whatever the caption backstop finds."""
+        self.run_step(env={})
+        self.write_social({**self.social(), 'posted': LIVE_SOCIAL_ALL['posted']})
+        self.write_feed([{'id': self.ENTRY_51, 'title': 't', 'updated': '2026-12-18T12:00:00Z', 'summary': 's'},
+                         {'id': ENTRY_ID, 'title': 't', 'updated': UPDATED, 'summary': 's'}])
+        self.weeks = self.WEEKS_51
+        fake = FakeGraph()
+        self.run_step(env=ENV_IG, fake=fake, now=dt.datetime(2026, 12, 18, 13, tzinfo=dt.timezone.utc))
+        self.assertEqual(fake.calls, IG_FLOW + STORY_FLOW)
+        self.assertEqual(fake.xrpc.calls[-1], 'createRecord')
+        for platform in ps.PLATFORMS:
+            state = self.social()['posted'][platform]
+            self.assertEqual((state['id'], state['status'], state['history']), (self.W51, 'posted', [POST_ID]))
+        before = self.social()['posted']
+        self.write_feed([{'id': self.ENTRY_50B, 'title': 't', 'updated': '2026-12-19T12:00:00Z', 'summary': 's'},
+                         {'id': self.ENTRY_51, 'title': 't', 'updated': '2026-12-18T12:00:00Z', 'summary': 's'},
+                         {'id': ENTRY_ID, 'title': 't', 'updated': UPDATED, 'summary': 's'}])
+        self.weeks = WEEKS
+        for current in (False, True):
+            with self.subTest(current=current), mock.patch.object(ps, 'week_summary', return_value=REVISED):
+                fake = FakeGraph()
+                out = self.run_step(env=ENV_IG, fake=fake, post_current=current,
+                                    now=dt.datetime(2026, 12, 19, 13, tzinfo=dt.timezone.utc))
+                self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+                self.assertEqual(self.social()['posted'], before)
+                self.assertEqual(self.social()['post_id'], POST_ID)
+                self.assertEqual(out.count('entry already handled'), 3)
+
+    def test_week_going_back_never_posts(self):
+        """A post id older than the newest the platform has handled is refused with a warning,
+        also on post_current and when the newer week only failed."""
+        self.run_step(env={})
+        for state in ({'id': self.W51, 'status': 'posted', 'uri': 'u'}, {'id': self.W51, 'status': 'failed'},
+                      {'id': self.W51, 'status': 'failed', 'history': [POST_ID.replace('W50', 'W49')]}):
+            for current in (False, True):
+                with self.subTest(state=state, current=current):
+                    self.write_social({**self.social(), 'posted': {p: state for p in ps.PLATFORMS}})
+                    fake = FakeGraph()
+                    out = self.run_step(env=ENV_IG, fake=fake, post_current=current)
+                    self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+                    self.assertEqual(self.social()['posted'], {p: state for p in ps.PLATFORMS})
+                    self.assertIn('::warning title=Bluesky not posted – Abwasser week went back::2026-W50 is older '
+                                  'than 2026-W51 already handled here; nothing posted', out)
+                    self.assertEqual(out.count('Abwasser week went back::'), 3)
+
+    def test_week_far_ahead_is_refused(self):
+        """A post id whose week starts more than 14 days after the run would, once recorded,
+        block every later week: nothing is written or posted."""
+        self.run_step(env={})
+        before = self.write_social({**self.social(), 'posted': LIVE_SOCIAL_ALL['posted']})
+        for week in ('2099-W10', '2026-W53'):
+            with self.subTest(week=week):
+                self.write_feed([{'id': f'tag:virenradar.at,2026:stand/Abwasser-{week}/SARI-2026-W49', 'title': 't',
+                                  'updated': UPDATED, 'summary': 's'}])
+                fake = FakeGraph()
+                out = self.run_step(env=ENV_IG, fake=fake, post_current=True)
+                self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+                self.assertEqual((self.dir / 'social.json').read_bytes(), before)
+                self.assertIn(f'::warning title={ps.FUTURE_WEEK_TITLE}::{week} starts more than 14 days after '
+                              '2026-12-11; nothing written or posted', out)
+        self.assertNotIn(',', ps.FUTURE_WEEK_TITLE)
+        self.assertEqual(ps.week_monday(POST_ID.replace('W50', 'W52')), dt.date(2026, 12, 21))
+
+    def test_pending_of_another_week_is_settled_first(self):
+        """A pending container is checked whatever post id its state names: PUBLISHED records
+        that week as posted, EXPIRED drops it, anything else holds this week's post."""
+        self.run_step(env={})
+        w49 = POST_ID.replace('W50', 'W49')
+        for status, calls, want in (
+                ('PUBLISHED', ['pendingStatus'] + IG_FLOW, {**IG_POSTED, 'history': [w49]}),
+                ('EXPIRED', ['pendingStatus'] + IG_FLOW, IG_POSTED),
+                ('FINISHED', ['pendingStatus'], {**IG_ATTEMPTED, 'id': w49})):
+            with self.subTest(status=status):
+                self.set_posted({**IG_ATTEMPTED, 'id': w49}, 'instagram')
+                fake = FakeGraph(pending_status=status)
+                out = self.run_step(env=ENV_IG, fake=fake, platforms=('instagram',))
+                self.assertEqual(fake.calls, calls)
+                self.assertEqual(self.social()['posted']['instagram'], want)
+                if status == 'FINISHED':
+                    self.assertIn(f'::warning title={ps.IG_UNRESOLVED_TITLE}::pendingStatus: HTTP - FINISHED (2026-W49)',
+                                  out)
+
+    def test_history_is_capped_and_carried(self):
+        ids = [POST_ID.replace('W50', f'W{w}') for w in range(30, 50)]
+        state = {'id': ids[-1], 'status': 'posted', 'history': ids[:-1]}
+        self.assertEqual(ps.posted_ids(state), ids[-ps.HISTORY:])
+        self.assertEqual(ps.failed_state(state, POST_ID)['history'], ids[-ps.HISTORY:])
+        self.assertEqual(ps.posted_ids({'id': POST_ID, 'status': 'failed', 'history': ids[:2]}), ids[:2])
+        self.assertEqual(ps.posted_ids(LIVE_SOCIAL['posted']['bluesky']), [POST_ID])
+        self.assertEqual(ps.posted_ids(None), [])
+
+    def test_damaged_state_posts_nothing(self):
+        """An unreadable or malformed social.json never reads as empty: every platform
+        stays untouched and the file unchanged, also on post_current and in a dry run."""
+        self.run_step(env={})
+        good = self.social()
+        ok = {'id': POST_ID, 'status': 'failed'}
+        damaged = ['{', '', '[]', {**good, 'posted': []}, {**good, 'posted': None},
+                   {**good, 'posted': {'bluesky': 'posted'}}, {**good, 'posted': {'bluesky': {'id': POST_ID}}},
+                   {**good, 'posted': {'bluesky': {'id': 5, 'status': 'posted'}}},
+                   {**good, 'posted': {'bluesky': {**ok, 'status': 'done'}}},
+                   {**good, 'posted': {'bluesky': {**ok, 'heads': TODAY}}},
+                   {**good, 'posted': {'bluesky': {**ok, 'history': [1]}}},
+                   {**good, 'posted': {'bluesky': {**ok, 'fallback': 'yes'}}}]
+        damaged += [{**good, 'posted': {'instagram': {**ok, 'pending': v}}} for v in ('', None, 5, '../me', ['c1'])]
+        # Only canonical post ids, current and in history: an empty id must not skip the pending check
+        damaged += [{**good, 'posted': {'instagram': {**IG_ATTEMPTED, 'id': v}}}
+                    for v in ('', 'x', POST_ID + ' ', POST_ID.replace('W50', 'W54'), POST_ID.replace('W50', 'W5'),
+                              POST_ID.replace('2026:post', '2025:post'))]
+        damaged += [{**good, 'posted': {'bluesky': {**ok, 'history': [v]}}}
+                    for v in ('', 'A', POST_ID.replace('W50', 'W00'))]
+        for content in damaged:
+            for current, dry in ((False, False), (True, False), (True, True)):
+                with self.subTest(content=content, current=current, dry=dry):
+                    before = self.write_social(content)
+                    fake = FakeGraph()
+                    out = self.run_step(env=ENV_IG, fake=fake, post_current=current, dry_run=dry)
+                    self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+                    self.assertEqual((self.dir / 'social.json').read_bytes(), before)
+                    self.assertIn(f'::warning title={ps.STATE_TITLE}::', out)
+                    self.assertIn('nothing written or posted', out)
+        self.assertNotIn(',', ps.STATE_TITLE)
+        # A missing file is the first run: every platform baselines
+        (self.dir / 'social.json').unlink()
+        fake = FakeGraph()
+        self.run_step(env=ENV_IG, fake=fake)
+        self.assertEqual((fake.calls, fake.xrpc.calls), ([], []))
+        self.assertEqual({p: s['status'] for p, s in self.social()['posted'].items()},
+                         dict.fromkeys(ps.PLATFORMS, 'baseline'))
 
 
 class PushState(unittest.TestCase):
@@ -2248,7 +2403,8 @@ class InstagramStoryFlow(FlowBase):
         fake = FakeGraph()
         self.story_step(fake, now=NOW + dt.timedelta(hours=73))
         self.assertEqual(fake.calls, [])
-        self.assertEqual(self.social()['posted']['instagram_story'], {'id': POST_ID, 'status': 'skipped-old'})
+        self.assertEqual(self.social()['posted']['instagram_story'],
+                         {'id': POST_ID, 'status': 'skipped-old', 'history': [POST_ID.replace('W50', 'W49')]})
 
     def test_permalink_failure_still_posted(self):
         for kind in ('fail_at', 'crash_at'):
