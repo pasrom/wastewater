@@ -128,6 +128,7 @@ IG_IMAGES = {'instagram': IG_FILE, 'instagram_story': IG_STORY_FILE}  # image pe
 CAROUSEL_KEYS = {'xb': 'images', 'ig': 'images_instagram'}  # social.json key per carousel set
 CAROUSEL_SWITCH = 'SOCIAL_CAROUSEL'     # env: comma list of the platforms that post their carousel set
 CAROUSEL_SETS = {'bluesky': 'images', 'instagram': 'images_instagram'}  # social.json key of the set a platform posts
+CAROUSEL_OFF = {'off', 'none'}          # SOCIAL_CAROUSEL keywords: no carousel on any platform
 IG_GRAPH = 'https://graph.facebook.com/v27.0'
 IG_USER_ID_RE = re.compile(r'[0-9]{5,25}')  # goes into URL paths: ASCII digits only
 IG_CAPTION_LIMIT = 2200                 # characters
@@ -362,8 +363,11 @@ def carousel_sets(data_dir, summary, facts):
 
 def carousel_switch(env):
     """The platforms SOCIAL_CAROUSEL names (of CAROUSEL_SETS; case and spaces
-    ignored); unset or empty: none."""
-    return {p.strip().lower() for p in env.get(CAROUSEL_SWITCH, '').split(',')} & set(CAROUSEL_SETS)
+    ignored); unset or empty: none. `off` or `none` anywhere in the list turns
+    every carousel off: a manual run's `carousel: off` sets it, since an empty
+    value in a workflow expression would fall through to the variable."""
+    names = {p.strip().lower() for p in env.get(CAROUSEL_SWITCH, '').split(',')}
+    return set() if names & CAROUSEL_OFF else names & set(CAROUSEL_SETS)
 
 
 def carousel_files(data_dir, listed, check):

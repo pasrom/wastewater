@@ -1746,7 +1746,9 @@ class BlueskyCarousel(FlowBase):
 
     def test_switch_ignores_case_and_spaces(self):
         for value, want in (('bluesky', {'bluesky'}), ('Bluesky', {'bluesky'}), (' BLUESKY ,\tInstagram\n', None),
-                            ('', set()), (' , ', set()), ('blue sky', set()), ('x,bluesky', {'bluesky'})):
+                            ('', set()), (' , ', set()), ('blue sky', set()), ('x,bluesky', {'bluesky'}),
+                            ('off', set()), ('OFF', set()), (' None ', set()), ('bluesky,off', set()),
+                            ('instagram, none', set()), ('offline,bluesky', {'bluesky'})):
             with self.subTest(value=value):
                 want = set(ps.CAROUSEL_SETS) if want is None else want
                 self.assertEqual(ps.carousel_switch({ps.CAROUSEL_SWITCH: value}), want)
@@ -2523,6 +2525,7 @@ class InstagramCarousel(FlowBase):
             (self.dir / self.listed[2]['path']).write_bytes(TINY_JPEG + b'other')
 
         cases = {'switch off': (ENV_IG, None), 'switch names bluesky': ({**ENV_IG, 'SOCIAL_CAROUSEL': 'bluesky'}, None),
+                 'manual run off': ({**ENV_IG, 'SOCIAL_CAROUSEL': 'off'}, None),
                  'no set listed': (self.ENV_ON, lambda: self.carousel.clear()),
                  'missing file': (self.ENV_ON, lambda: (self.dir / self.listed[3]['path']).unlink()),
                  'hash differs': (self.ENV_ON, corrupt),
@@ -2538,6 +2541,25 @@ class InstagramCarousel(FlowBase):
                 self.step(fake, env=env)
                 self.assertEqual(fake.calls, IG_FLOW)
                 self.assertEqual(self.state(), IG_POSTED)
+
+    def test_manual_off_keeps_every_guard(self):
+        """A manual run's `carousel: off` (SOCIAL_CAROUSEL=off) is the escape from a carousel that
+        keeps failing `unknown`: the week's failed or flagged state takes the single image, while a
+        pending container that may have published still holds the post, as without the switch."""
+        env = {**ENV_IG, 'SOCIAL_CAROUSEL': 'off'}
+        for state in ({'id': POST_ID, 'status': 'failed'}, {'id': POST_ID, 'status': 'failed', 'fallback': True}):
+            with self.subTest(state=state):
+                self.set_posted(state, 'instagram')
+                fake = self.fake()
+                self.step(fake, env=env)
+                self.assertEqual(fake.calls, IG_FLOW)
+                self.assertEqual(self.state(), IG_POSTED)
+        self.set_posted(IG_ATTEMPTED, 'instagram')
+        fake = self.fake(pending_status='FINISHED')
+        out = self.step(fake, env=env)
+        self.assertEqual(fake.calls, ['recentMedia', 'pendingStatus'])
+        self.assertEqual(self.state(), IG_ATTEMPTED)
+        self.assertIn(f'::warning title={ps.IG_UNRESOLVED_TITLE}::', out)
 
     def test_url_check_failure_posts_the_single_image_at_once(self):
         fake = self.fake()

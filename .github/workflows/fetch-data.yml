@@ -19,6 +19,17 @@ on:
         description: 'Create the Instagram carousel containers of this data state without publishing them, and log what the Graph API accepted (alt_text on children, children as array or comma string)'
         type: boolean
         default: false
+      # Scheduled runs have no inputs: they take the repository variable and post to every platform
+      carousel:
+        description: 'Carousel for this run: switch = the SOCIAL_CAROUSEL variable, off = single image everywhere, or the platforms that post their carousel (bluesky, instagram, both)'
+        type: choice
+        options: [switch, 'off', bluesky, instagram, both]
+        default: switch
+      platforms:
+        description: 'Post steps to run: all, or one platform (the others neither post nor push their state)'
+        type: choice
+        options: [all, bluesky, instagram, instagram_story]
+        default: all
 
 permissions:
   contents: write
@@ -137,21 +148,23 @@ jobs:
         run: python test_post_social.py || { echo "::warning title=Post tests failed::posting skipped"; exit 1; }
 
       - name: Post new data state (Bluesky)
-        if: (success() || failure()) && steps.social-test.outcome == 'success'
+        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'bluesky')
         continue-on-error: true
         timeout-minutes: 5
         working-directory: main/tools
         env:
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
-          # Repository variable: a comma list of the platforms that post the carousel (unset: single image)
-          SOCIAL_CAROUSEL: ${{ vars.SOCIAL_CAROUSEL }}
+          # Repository variable: a comma list of the platforms that post the carousel (unset: single
+          # image); a manual run's `carousel` input other than switch replaces it for this run (off:
+          # the keyword `off`, since an empty value would fall through to the variable)
+          SOCIAL_CAROUSEL: ${{ (inputs.carousel == 'off' || inputs.carousel == 'bluesky' || inputs.carousel == 'instagram') && inputs.carousel || inputs.carousel == 'both' && 'bluesky,instagram' || vars.SOCIAL_CAROUSEL }}
         run: >-
           python post_social.py --data-dir ../../data --platform bluesky
           ${{ inputs.post_current && '--post-current' || '' }}
 
       - name: Commit and push post state (Bluesky)
-        if: (success() || failure()) && steps.social-test.outcome == 'success'
+        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'bluesky')
         continue-on-error: true
         timeout-minutes: 5
         run: |
@@ -167,7 +180,7 @@ jobs:
       # media_publish, so a lost push in the step after cannot hide an attempt;
       # a failed push publishes nothing.
       - name: Post new data state (Instagram)
-        if: (success() || failure()) && steps.social-test.outcome == 'success'
+        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'instagram')
         continue-on-error: true
         # 30 s per call: the backstop and the pending check (60 s), the carousel's
         # 240 s budget, then a single image after a refusal (450 s) and the state
@@ -178,14 +191,14 @@ jobs:
           INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SOCIAL_CAROUSEL: ${{ vars.SOCIAL_CAROUSEL }}
+          SOCIAL_CAROUSEL: ${{ (inputs.carousel == 'off' || inputs.carousel == 'bluesky' || inputs.carousel == 'instagram') && inputs.carousel || inputs.carousel == 'both' && 'bluesky,instagram' || vars.SOCIAL_CAROUSEL }}
         run: >-
           python post_social.py --data-dir ../../data --platform instagram
           --data-rev "${{ steps.push.outputs.sha }}" --push-state
           ${{ inputs.post_current && '--post-current' || '' }}
 
       - name: Commit and push post state (Instagram)
-        if: (success() || failure()) && steps.social-test.outcome == 'success'
+        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'instagram')
         continue-on-error: true
         timeout-minutes: 5
         run: |
@@ -196,7 +209,7 @@ jobs:
           git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git data
 
       - name: Post new data state (Instagram story)
-        if: (success() || failure()) && steps.social-test.outcome == 'success'
+        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'instagram_story')
         continue-on-error: true
         # As the feed post: 30 s per call, image URL retries and container polling
         timeout-minutes: 10
@@ -210,7 +223,7 @@ jobs:
           ${{ inputs.post_current && '--post-current' || '' }}
 
       - name: Commit and push post state (Instagram story)
-        if: (success() || failure()) && steps.social-test.outcome == 'success'
+        if: (success() || failure()) && steps.social-test.outcome == 'success' && (!inputs.platforms || inputs.platforms == 'all' || inputs.platforms == 'instagram_story')
         continue-on-error: true
         timeout-minutes: 5
         run: |

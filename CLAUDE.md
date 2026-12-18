@@ -470,7 +470,7 @@ byte check (`carousel_files`); a mismatch is the single image without a flag. `d
 id, the 72 hours and the texts do not change; a carousel post is recorded with `variant:
 "carousel"`. Only a `refused` failure (`error_class`, above) leads to the single image, never an
 `unknown` one: that fails the run, and the next one tries the carousel again (no counter; if a
-carousel keeps failing `unknown`, delete the variable). `fallback: true` in the state (kept by
+carousel keeps failing `unknown`, delete the variable, or dispatch with `carousel=off`; see Manual run). `fallback: true` in the state (kept by
 `carried` for this post id) makes every later attempt of the week single-image. The single image
 follows in the same run only before the carousel's write-ahead; after it only a `refused` publish
 call sets the flag, for the next run, so a fallback never follows a publish that may have landed. A flag set after
@@ -535,6 +535,22 @@ attempt" commit on `data`); both must answer `PUBLISHED`. An `EXPIRED` there wou
 let the `pending` check take a landed carousel for unpublished and post the week again when the
 caption backstop misses it: back to `bluesky` until that is understood. Rollback: `gh variable delete
 SOCIAL_CAROUSEL`, or revert the carousel commits; the record key and the pushed write-ahead stay.
+
+Manual run. `fetch-data.yml`'s dispatch has, next to `post_current` and `probe_instagram_carousel`,
+two choices; a scheduled run has no inputs and behaves as their defaults. `carousel`: `switch`
+(default, the variable `SOCIAL_CAROUSEL`), `off` (single image on every platform; the step gets
+`SOCIAL_CAROUSEL=off`, a keyword `carousel_switch` reads as none, like `none`, since an empty value
+would fall through to the variable), `bluesky`, `instagram` or `both` (replace the variable for this
+run). `platforms`: `all` (default), `bluesky`, `instagram` or `instagram_story`: only that platform's
+post step and its push run; fetch, render, data commit, the post tests, the probe and the size check
+always run. Neither input bypasses anything: `decide()`, the 72 hours, the heads, the backstops, a
+stored `pending` (settled first, so a container that may have published still holds the week) and
+`history` apply as on a scheduled run; only `post_current` widens `decide()`, as before. Typical uses:
+retry one platform (`gh workflow run fetch-data.yml -f platforms=bluesky`); get the week out past a
+carousel that keeps failing `unknown` without touching the variable (`gh workflow run fetch-data.yml
+-f carousel=off -f platforms=instagram`; a `fallback` or failed state of the week then takes the
+single image); try a carousel once before setting the variable (`gh workflow run fetch-data.yml -f
+carousel=bluesky -f platforms=bluesky`, add `-f post_current=true` for the baselined first week).
 
 X posting job (outside this repository, private). It reads `social.json` and every image at the
 commit that last changed `social.json`, never the branch URL (cached per file, so revisions could

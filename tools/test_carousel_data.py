@@ -612,12 +612,89 @@ class WorkflowSteps(unittest.TestCase):
                      'Post new data state (Instagram story)'):
             self.assertIn('\n        continue-on-error: true\n', steps[name], name)
 
+    POST_STEPS = {'bluesky': ('Post new data state (Bluesky)', 'Commit and push post state (Bluesky)'),
+                  'instagram': ('Post new data state (Instagram)', 'Commit and push post state (Instagram)'),
+                  'instagram_story': ('Post new data state (Instagram story)',
+                                      'Commit and push post state (Instagram story)')}
+    CAROUSEL_ENV = ("${{ (inputs.carousel == 'off' || inputs.carousel == 'bluesky' || inputs.carousel == 'instagram')"
+                    " && inputs.carousel || inputs.carousel == 'both' && 'bluesky,instagram' || vars.SOCIAL_CAROUSEL }}")
+
+    @staticmethod
+    def evaluate(expr, inputs, variables=None, outcome='success', failed=False):
+        """A GitHub expression as Python: `&&`/`||` return an operand as Python's and/or do,
+        a missing input or variable is null (None), '' and null are falsy. Enough for the
+        operators these steps use (==, !, &&, ||, success(), failure())."""
+        expr = expr.strip()
+        if expr.startswith('${{'):
+            expr = expr[3:-2]
+        py = (expr.replace('&&', ' and ').replace('||', ' or ').replace('!inputs', ' not inputs')
+              .replace('steps.social-test.outcome', 'outcome').replace('success()', '(not failed)')
+              .replace('failure()', 'failed'))
+        py = re.sub(r'inputs\.(\w+)', r"inputs.get('\1')", py)
+        py = re.sub(r'vars\.(\w+)', r"variables.get('\1')", py)
+        return eval(py, {'__builtins__': {}},  # noqa: S307 - the expression is this repository's workflow text
+                    {'inputs': inputs, 'variables': variables or {}, 'outcome': outcome, 'failed': failed})
+
+    def inputs(self):
+        """{name: block} of workflow_dispatch's inputs."""
+        text = self.WORKFLOW.read_text(encoding='utf-8')
+        block = text.split('    inputs:\n', 1)[1].split('\npermissions:', 1)[0]
+        parts = re.split(r'\n      (?=\w+:\n)', '\n' + block)[1:]
+        return {part.split(':', 1)[0]: part for part in parts}
+
+    def test_manual_inputs(self):
+        """Two choice inputs next to the two booleans, each defaulting to what a scheduled run does."""
+        inputs = self.inputs()
+        self.assertEqual(list(inputs), ['post_current', 'probe_instagram_carousel', 'carousel', 'platforms'])
+        for name in ('post_current', 'probe_instagram_carousel'):
+            self.assertIn('\n        type: boolean\n        default: false', inputs[name], name)
+        # 'off' quoted: YAML 1.1 readers take a bare off for false
+        self.assertIn("\n        type: choice\n        options: [switch, 'off', bluesky, instagram, both]\n"
+                      "        default: switch", inputs['carousel'])
+        self.assertIn('\n        type: choice\n        options: [all, bluesky, instagram, instagram_story]\n'
+                      '        default: all', inputs['platforms'])
+
     def test_carousel_switch(self):
-        """SOCIAL_CAROUSEL reaches the post steps that can post a carousel, as a repository variable."""
+        """SOCIAL_CAROUSEL reaches the post steps that can post a carousel: the repository variable
+        on a scheduled run and with carousel=switch, the run's choice otherwise."""
         steps = self.steps()
         for name in ('Post new data state (Bluesky)', 'Post new data state (Instagram)'):
-            self.assertIn('\n          SOCIAL_CAROUSEL: ${{ vars.SOCIAL_CAROUSEL }}\n', steps[name], name)
+            self.assertIn(f'\n          SOCIAL_CAROUSEL: {self.CAROUSEL_ENV}\n', steps[name], name)
         self.assertNotIn('SOCIAL_CAROUSEL', steps['Post new data state (Instagram story)'])
+        everything = set(ps.CAROUSEL_SETS)
+        for variable in (None, '', 'bluesky', 'bluesky,instagram'):
+            variables = {} if variable is None else {'SOCIAL_CAROUSEL': variable}
+            on_variable = ps.carousel_switch({} if variable is None else {ps.CAROUSEL_SWITCH: variable})
+            for inputs, want in (({}, on_variable), ({'carousel': 'switch'}, on_variable),
+                                 ({'carousel': 'off'}, set()), ({'carousel': 'bluesky'}, {'bluesky'}),
+                                 ({'carousel': 'instagram'}, {'instagram'}), ({'carousel': 'both'}, everything)):
+                with self.subTest(variable=variable, inputs=inputs):
+                    value = self.evaluate(self.CAROUSEL_ENV, inputs, variables)
+                    # A scheduled run sees exactly the variable; an unset one stays empty
+                    if inputs.get('carousel', 'switch') == 'switch':
+                        self.assertEqual(value or '', variable or '')
+                    self.assertEqual(ps.carousel_switch({ps.CAROUSEL_SWITCH: value or ''}), want)
+
+    def test_platform_guards(self):
+        """Each post step and its push run only for their platform; the existing guards stay."""
+        steps = self.steps()
+        base = "(success() || failure()) && steps.social-test.outcome == 'success'"
+        for platform, names in self.POST_STEPS.items():
+            for name in names:
+                guard = re.search(r'\n        if: (.*)\n', steps[name]).group(1)
+                self.assertEqual(guard, f"{base} && (!inputs.platforms || inputs.platforms == 'all' "
+                                        f"|| inputs.platforms == '{platform}')", name)
+                for inputs in ({}, {'platforms': 'all'}, *({'platforms': p} for p in self.POST_STEPS)):
+                    with self.subTest(name=name, inputs=inputs):
+                        want = inputs.get('platforms', 'all') in ('all', platform)
+                        self.assertIs(bool(self.evaluate(guard, inputs)), want)
+                        self.assertIs(bool(self.evaluate(guard, inputs, failed=True)), want)
+                        self.assertFalse(self.evaluate(guard, inputs, outcome='failure'))
+        # Fetch, render, data commit, the tests of the texts, the probe and the size check ignore both inputs
+        for name, step in steps.items():
+            if not any(name in names for names in self.POST_STEPS.values()):
+                self.assertNotIn('inputs.platforms', step, name)
+                self.assertNotIn('inputs.carousel', step, name)
 
     def test_render_between_fetch_and_data_commit(self):
         """Renders the carousel before the data commit, optional and on main only."""
