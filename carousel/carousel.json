@@ -1,11 +1,11 @@
 {
  "version": 1,
- "fingerprint": "3934dbb2f3d1b99ee75c39078750d5ec7fc921ddf699872d244be8a8e71bb18f",
+ "fingerprint": "92a004f693aac6577c08d03f3d161c1654efdf43537975002dd3fae4ea1587b6",
  "files": [
   {
    "path": "carousel/ig-1.jpg",
-   "sha256": "6fa2639d32749558f544bf8f383d616771c4f5741019a5fe8f5a1a36ef5044d6",
-   "bytes": 271819,
+   "sha256": "c9af707c8fcb924172126eb660915c0011478b91d8428380d9f02750e82a4ff4",
+   "bytes": 271737,
    "width": 1080,
    "height": 1350
   },
@@ -32,8 +32,8 @@
   },
   {
    "path": "carousel/xb-1.png",
-   "sha256": "a73339f32203f2e519247d703c806ab9963f11e2e47184deaabaca391709a197",
-   "bytes": 230724,
+   "sha256": "a43bfaed265e1338519bc82f7c1bade60fc5963136508393744c673f77a1daac",
+   "bytes": 230580,
    "width": 1200,
    "height": 1200
   },
