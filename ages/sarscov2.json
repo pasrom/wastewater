@@ -1,13 +1,13 @@
 {
   "visdat": {
-    "2abccc5e9ed763": [
+    "453ba9b0efc": [
       "function () ",
       "plotlyVisDat"
     ]
   },
-  "cur_data": "2abccc5e9ed763",
+  "cur_data": "453ba9b0efc",
   "attrs": {
-    "2abccc5e9ed763": {
+    "453ba9b0efc": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -20,7 +20,7 @@
       ],
       "type": "scatter"
     },
-    "2abccc5e9ed763.1": {
+    "453ba9b0efc.1": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -502,7 +502,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.2": {
+    "453ba9b0efc.2": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -992,7 +992,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.3": {
+    "453ba9b0efc.3": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -1482,7 +1482,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.4": {
+    "453ba9b0efc.4": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -1972,7 +1972,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.5": {
+    "453ba9b0efc.5": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -2446,7 +2446,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.6": {
+    "453ba9b0efc.6": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -2928,7 +2928,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.7": {
+    "453ba9b0efc.7": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -3418,7 +3418,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.8": {
+    "453ba9b0efc.8": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -3908,7 +3908,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.9": {
+    "453ba9b0efc.9": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -4374,7 +4374,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.10": {
+    "453ba9b0efc.10": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -4856,7 +4856,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.11": {
+    "453ba9b0efc.11": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -5346,7 +5346,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.12": {
+    "453ba9b0efc.12": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -5828,7 +5828,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.13": {
+    "453ba9b0efc.13": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -6270,7 +6270,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.14": {
+    "453ba9b0efc.14": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -6744,7 +6744,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.15": {
+    "453ba9b0efc.15": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -7210,7 +7210,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.16": {
+    "453ba9b0efc.16": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -7684,7 +7684,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.17": {
+    "453ba9b0efc.17": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -8142,7 +8142,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.18": {
+    "453ba9b0efc.18": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -8632,7 +8632,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.19": {
+    "453ba9b0efc.19": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -9106,7 +9106,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.20": {
+    "453ba9b0efc.20": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -9234,7 +9234,7 @@
         395.3687376387487,
         558.1792815338042,
         855.5835862764884,
-        331.51345105953584
+        2124.4592128920285
       ],
       "name": "Wien",
       "line": {
@@ -9604,7 +9604,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "2abccc5e9ed763.21": {
+    "453ba9b0efc.21": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -10538,7 +10538,7 @@
         380.52734047307456,
         502.2140454713838,
         749.8339126523882,
-        730.5132038198669
+        763.1744177447526
       ],
       "line": {
         "color": "transparent"
@@ -11010,7 +11010,7 @@
       "hoverinfo": "text",
       "inherit": true
     },
-    "2abccc5e9ed763.22": {
+    "453ba9b0efc.22": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -11944,7 +11944,7 @@
         258.16427512185385,
         332.74446966749815,
         498.49661502463056,
-        420.61603613971033
+        447.0036323524297
       ],
       "fill": "tonexty",
       "fillcolor": "#b0b0b0b0",
@@ -12418,7 +12418,7 @@
       "hoverinfo": "text",
       "inherit": true
     },
-    "2abccc5e9ed763.23": {
+    "453ba9b0efc.23": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -13352,7 +13352,7 @@
         258.16427512185385,
         332.74446966749815,
         498.49661502463056,
-        420.61603613971033
+        447.0036323524297
       ],
       "line": {
         "color": "transparent"
@@ -13824,7 +13824,7 @@
       "hoverinfo": "text",
       "inherit": true
     },
-    "2abccc5e9ed763.24": {
+    "453ba9b0efc.24": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -14758,7 +14758,7 @@
         343.7726402096845,
         429.3254667675994,
         569.5596310200009,
-        607.4068252865578
+        634.379
       ],
       "name": "Österreich",
       "line": {
@@ -15233,7 +15233,7 @@
       "visible": true,
       "inherit": true
     },
-    "2abccc5e9ed763.25": {
+    "453ba9b0efc.25": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -15716,7 +15716,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.26": {
+    "453ba9b0efc.26": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -15917,7 +15917,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.27": {
+    "453ba9b0efc.27": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -16408,7 +16408,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.28": {
+    "453ba9b0efc.28": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -16612,7 +16612,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.29": {
+    "453ba9b0efc.29": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -17103,7 +17103,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.30": {
+    "453ba9b0efc.30": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -17307,7 +17307,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.31": {
+    "453ba9b0efc.31": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -17798,7 +17798,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.32": {
+    "453ba9b0efc.32": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -18002,7 +18002,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.33": {
+    "453ba9b0efc.33": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -18477,7 +18477,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.34": {
+    "453ba9b0efc.34": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -18675,7 +18675,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.35": {
+    "453ba9b0efc.35": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -19158,7 +19158,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.36": {
+    "453ba9b0efc.36": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -19359,7 +19359,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.37": {
+    "453ba9b0efc.37": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -19850,7 +19850,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.38": {
+    "453ba9b0efc.38": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -20054,7 +20054,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.39": {
+    "453ba9b0efc.39": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -20545,7 +20545,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.40": {
+    "453ba9b0efc.40": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -20749,7 +20749,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.41": {
+    "453ba9b0efc.41": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21216,7 +21216,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.42": {
+    "453ba9b0efc.42": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21411,7 +21411,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.43": {
+    "453ba9b0efc.43": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21894,7 +21894,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.44": {
+    "453ba9b0efc.44": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -22095,7 +22095,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.45": {
+    "453ba9b0efc.45": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -22586,7 +22586,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.46": {
+    "453ba9b0efc.46": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -22790,7 +22790,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.47": {
+    "453ba9b0efc.47": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -23273,7 +23273,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.48": {
+    "453ba9b0efc.48": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -23474,7 +23474,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.49": {
+    "453ba9b0efc.49": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -23917,7 +23917,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.50": {
+    "453ba9b0efc.50": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -24103,7 +24103,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.51": {
+    "453ba9b0efc.51": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -24578,7 +24578,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.52": {
+    "453ba9b0efc.52": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -24776,7 +24776,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.53": {
+    "453ba9b0efc.53": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -25243,7 +25243,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.54": {
+    "453ba9b0efc.54": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -25438,7 +25438,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.55": {
+    "453ba9b0efc.55": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -25913,7 +25913,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.56": {
+    "453ba9b0efc.56": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -26111,7 +26111,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.57": {
+    "453ba9b0efc.57": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -26570,7 +26570,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.58": {
+    "453ba9b0efc.58": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -26762,7 +26762,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.59": {
+    "453ba9b0efc.59": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -27253,7 +27253,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.60": {
+    "453ba9b0efc.60": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -27457,7 +27457,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.61": {
+    "453ba9b0efc.61": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -27932,7 +27932,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.62": {
+    "453ba9b0efc.62": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -28130,7 +28130,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.63": {
+    "453ba9b0efc.63": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -28258,7 +28258,7 @@
         395.3687376387487,
         558.1792815338042,
         855.5835862764884,
-        331.51345105953584
+        2124.4592128920285
       ],
       "name": "Wien",
       "line": {
@@ -28629,7 +28629,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "2abccc5e9ed763.64": {
+    "453ba9b0efc.64": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -28900,7 +28900,7 @@
     "annotations": [
       {
         "x": "2025-11-17",
-        "y": 1550.64964995973,
+        "y": 2549.351055470434,
         "text": "Beginn AGES-Monitoring",
         "showarrow": false,
         "xanchor": "center",
@@ -28918,7 +28918,7 @@
         "x0": "2025-11-17",
         "x1": "2025-11-17",
         "y0": 0,
-        "y1": 1550.64964995973,
+        "y1": 2549.351055470434,
         "line": {
           "color": "#B88D00",
           "dash": "dash",
@@ -39201,7 +39201,7 @@
         395.3687376387487,
         558.1792815338042,
         855.5835862764884,
-        331.51345105953584
+        2124.4592128920285
       ],
       "name": "Wien",
       "line": {
@@ -40562,7 +40562,7 @@
         380.52734047307456,
         502.2140454713838,
         749.8339126523882,
-        730.5132038198669
+        763.1744177447526
       ],
       "line": {
         "color": "transparent"
@@ -42435,7 +42435,7 @@
         258.16427512185385,
         332.74446966749815,
         498.49661502463056,
-        420.61603613971033
+        447.0036323524297
       ],
       "fill": "tonexty",
       "line": {
@@ -44308,7 +44308,7 @@
         258.16427512185385,
         332.74446966749815,
         498.49661502463056,
-        420.61603613971033
+        447.0036323524297
       ],
       "line": {
         "color": "transparent"
@@ -46180,7 +46180,7 @@
         343.7726402096845,
         429.3254667675994,
         569.5596310200009,
-        607.4068252865578
+        634.379
       ],
       "name": "Österreich",
       "line": {
@@ -61239,7 +61239,7 @@
         395.3687376387487,
         558.1792815338042,
         855.5835862764884,
-        331.51345105953584
+        2124.4592128920285
       ],
       "name": "Wien",
       "line": {

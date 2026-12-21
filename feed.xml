@@ -5,10 +5,17 @@
   <subtitle>Atemwegsviren in Österreich: Abwasser, Sentinel und Spitalsaufnahmen, je Woche.</subtitle>
   <link href="https://virenradar.at/" />
   <link rel="self" type="application/atom+xml" href="https://raw.githubusercontent.com/pasrom/wastewater/data/feed.xml" />
-  <updated>2026-12-18T12:24:49Z</updated>
+  <updated>2026-12-21T12:26:50Z</updated>
   <author>
     <name>virenradar.at</name>
   </author>
+  <entry>
+    <id>tag:virenradar.at,2026:stand/Abwasser-2026-W51/SARI-2026-W50/Sentinel-2026-W51</id>
+    <title>Neue Daten: Sentinel KW 51/2026</title>
+    <link href="https://virenradar.at/" />
+    <updated>2026-12-21T12:26:50Z</updated>
+    <summary>Abwasser KW 51/2026: SARS-CoV-2 steigt (17 von 20 Kläranlagen steigend), Influenza steigt stark (14 von 20 Kläranlagen steigend), RSV niedrig. Sentinel KW 51/2026: SARS-CoV-2 14,0 %, Influenza 21,7 %, RSV 0,9 % der Proben positiv; am häufigsten Influenza. SARI-Aufnahmen KW 48/2026 (letzte vollständige Woche): SARS-CoV-2 183, Influenza 93, RSV 5. Datenstand: Abwasser KW 51/2026 · Sentinel KW 51/2026 · SARI KW 50/2026. Quellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband der Sozialversicherungsträger (SARI, CC BY 4.0). Rein beschreibend, keine medizinische Beratung.</summary>
+  </entry>
   <entry>
     <id>tag:virenradar.at,2026:stand/Abwasser-2026-W51/SARI-2026-W50/Sentinel-2026-W50</id>
     <title>Neue Daten: Abwasser KW 51/2026</title>

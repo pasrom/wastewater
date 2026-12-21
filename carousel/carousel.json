@@ -1,25 +1,25 @@
 {
  "version": 1,
- "fingerprint": "72acb247dbea505b55ab8b0ab021a586b2ba09d5ea87d7d240b23c3198297592",
+ "fingerprint": "3934dbb2f3d1b99ee75c39078750d5ec7fc921ddf699872d244be8a8e71bb18f",
  "files": [
   {
    "path": "carousel/ig-1.jpg",
-   "sha256": "6d5a2e7a8d2340e53628f3536c0e75568cc840509722c55465dca17f8d400d49",
-   "bytes": 272205,
+   "sha256": "6fa2639d32749558f544bf8f383d616771c4f5741019a5fe8f5a1a36ef5044d6",
+   "bytes": 271819,
    "width": 1080,
    "height": 1350
   },
   {
    "path": "carousel/ig-2.jpg",
-   "sha256": "06daa61f61328549f983f476397114134e241c4cd5aae7229feae9401e225a0f",
-   "bytes": 257480,
+   "sha256": "37bb47bfc04c587cbe9c23cc4ae70dc08c94829c0afbafd756aadc8eccd029f5",
+   "bytes": 256970,
    "width": 1080,
    "height": 1350
   },
   {
    "path": "carousel/ig-3.jpg",
-   "sha256": "7190ed682a9e36ff81062a7abeb2db417e26773f042c97b7ec3dedaae2c953de",
-   "bytes": 250876,
+   "sha256": "42670e90b01e55ddc6008b5324e79d82b23068f0f4ea014819354afe45fd8b35",
+   "bytes": 244442,
    "width": 1080,
    "height": 1350
   },
@@ -32,22 +32,22 @@
   },
   {
    "path": "carousel/xb-1.png",
-   "sha256": "9e27bf793423a9d7b87b89f3f42682050b54ab7e7a39929a7de963fc7684dedb",
-   "bytes": 230046,
+   "sha256": "a73339f32203f2e519247d703c806ab9963f11e2e47184deaabaca391709a197",
+   "bytes": 230724,
    "width": 1200,
    "height": 1200
   },
   {
    "path": "carousel/xb-2.png",
-   "sha256": "d321b3515eea3947231ea8de949402f8aaa58be34779f73a6e7153b16d87c4dd",
-   "bytes": 158648,
+   "sha256": "3a2c0a94c7e28c0d5b9ebb2a247fd4b6de374928a710440991760e8cdd90aaf8",
+   "bytes": 159524,
    "width": 1200,
    "height": 1200
   },
   {
    "path": "carousel/xb-3.png",
-   "sha256": "41243365588e1e95b4b447ff2581bb3efabe9a9b725271f20909cb1855dae5e8",
-   "bytes": 180187,
+   "sha256": "7329403452632df7b080a108802b7dd4af4b9a3eb85143fe94c5baf6fc63bf39",
+   "bytes": 175105,
    "width": 1200,
    "height": 1200
   },
