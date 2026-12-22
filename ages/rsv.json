@@ -1,13 +1,13 @@
 {
   "visdat": {
-    "52943cf98282": [
+    "4fadf626f4698": [
       "function () ",
       "plotlyVisDat"
     ]
   },
-  "cur_data": "52943cf98282",
+  "cur_data": "4fadf626f4698",
   "attrs": {
-    "52943cf98282": {
+    "4fadf626f4698": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -20,7 +20,7 @@
       ],
       "type": "scatter"
     },
-    "52943cf98282.1": {
+    "4fadf626f4698.1": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -502,7 +502,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.2": {
+    "4fadf626f4698.2": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -992,7 +992,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.3": {
+    "4fadf626f4698.3": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -1482,7 +1482,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.4": {
+    "4fadf626f4698.4": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -1972,7 +1972,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.5": {
+    "4fadf626f4698.5": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -2446,7 +2446,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.6": {
+    "4fadf626f4698.6": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -2928,7 +2928,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.7": {
+    "4fadf626f4698.7": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -3418,7 +3418,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.8": {
+    "4fadf626f4698.8": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -3908,7 +3908,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.9": {
+    "4fadf626f4698.9": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -3973,7 +3973,7 @@
         "2026-11-16",
         "2026-11-30",
         "2026-12-07",
-        "2026-12-07"
+        "2026-12-14"
       ],
       "y": [
         0,
@@ -4374,7 +4374,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.10": {
+    "4fadf626f4698.10": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -4856,7 +4856,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.11": {
+    "4fadf626f4698.11": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -5346,7 +5346,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.12": {
+    "4fadf626f4698.12": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -5828,7 +5828,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.13": {
+    "4fadf626f4698.13": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -6270,7 +6270,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.14": {
+    "4fadf626f4698.14": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -6744,7 +6744,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.15": {
+    "4fadf626f4698.15": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -7210,7 +7210,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.16": {
+    "4fadf626f4698.16": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -7684,7 +7684,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.17": {
+    "4fadf626f4698.17": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -8150,7 +8150,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.18": {
+    "4fadf626f4698.18": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -8640,7 +8640,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.19": {
+    "4fadf626f4698.19": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -9114,7 +9114,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.20": {
+    "4fadf626f4698.20": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -9612,7 +9612,7 @@
       "opacity": 0.2,
       "inherit": true
     },
-    "52943cf98282.21": {
+    "4fadf626f4698.21": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -9809,7 +9809,7 @@
       "hoverinfo": "text",
       "inherit": true
     },
-    "52943cf98282.22": {
+    "4fadf626f4698.22": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -10008,7 +10008,7 @@
       "hoverinfo": "text",
       "inherit": true
     },
-    "52943cf98282.23": {
+    "4fadf626f4698.23": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -10205,7 +10205,7 @@
       "hoverinfo": "text",
       "inherit": true
     },
-    "52943cf98282.24": {
+    "4fadf626f4698.24": {
       "mode": "lines",
       "alpha_stroke": 1,
       "sizes": [
@@ -10405,7 +10405,7 @@
       "visible": true,
       "inherit": true
     },
-    "52943cf98282.25": {
+    "4fadf626f4698.25": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -10888,7 +10888,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.26": {
+    "4fadf626f4698.26": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -11089,7 +11089,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.27": {
+    "4fadf626f4698.27": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -11580,7 +11580,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.28": {
+    "4fadf626f4698.28": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -11784,7 +11784,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.29": {
+    "4fadf626f4698.29": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -12275,7 +12275,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.30": {
+    "4fadf626f4698.30": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -12479,7 +12479,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.31": {
+    "4fadf626f4698.31": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -12970,7 +12970,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.32": {
+    "4fadf626f4698.32": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -13174,7 +13174,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.33": {
+    "4fadf626f4698.33": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -13649,7 +13649,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.34": {
+    "4fadf626f4698.34": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -13847,7 +13847,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.35": {
+    "4fadf626f4698.35": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -14330,7 +14330,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.36": {
+    "4fadf626f4698.36": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -14531,7 +14531,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.37": {
+    "4fadf626f4698.37": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -15022,7 +15022,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.38": {
+    "4fadf626f4698.38": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -15226,7 +15226,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.39": {
+    "4fadf626f4698.39": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -15717,7 +15717,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.40": {
+    "4fadf626f4698.40": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -15921,7 +15921,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.41": {
+    "4fadf626f4698.41": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -15986,7 +15986,7 @@
         "2026-11-16",
         "2026-11-30",
         "2026-12-07",
-        "2026-12-07"
+        "2026-12-14"
       ],
       "y": [
         0,
@@ -16388,7 +16388,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.42": {
+    "4fadf626f4698.42": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -16583,7 +16583,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.43": {
+    "4fadf626f4698.43": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -17066,7 +17066,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.44": {
+    "4fadf626f4698.44": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -17267,7 +17267,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.45": {
+    "4fadf626f4698.45": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -17758,7 +17758,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.46": {
+    "4fadf626f4698.46": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -17962,7 +17962,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.47": {
+    "4fadf626f4698.47": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -18445,7 +18445,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.48": {
+    "4fadf626f4698.48": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -18646,7 +18646,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.49": {
+    "4fadf626f4698.49": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -19089,7 +19089,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.50": {
+    "4fadf626f4698.50": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -19275,7 +19275,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.51": {
+    "4fadf626f4698.51": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -19750,7 +19750,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.52": {
+    "4fadf626f4698.52": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -19948,7 +19948,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.53": {
+    "4fadf626f4698.53": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -20415,7 +20415,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.54": {
+    "4fadf626f4698.54": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -20610,7 +20610,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.55": {
+    "4fadf626f4698.55": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21085,7 +21085,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.56": {
+    "4fadf626f4698.56": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21283,7 +21283,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.57": {
+    "4fadf626f4698.57": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21750,7 +21750,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.58": {
+    "4fadf626f4698.58": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -21945,7 +21945,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.59": {
+    "4fadf626f4698.59": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -22436,7 +22436,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.60": {
+    "4fadf626f4698.60": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -22640,7 +22640,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.61": {
+    "4fadf626f4698.61": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -23115,7 +23115,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.62": {
+    "4fadf626f4698.62": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -23313,7 +23313,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.63": {
+    "4fadf626f4698.63": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -23812,7 +23812,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.64": {
+    "4fadf626f4698.64": {
       "mode": "lines+markers",
       "alpha_stroke": 1,
       "sizes": [
@@ -24019,7 +24019,7 @@
       "visible": "legendonly",
       "inherit": true
     },
-    "52943cf98282.65": {
+    "4fadf626f4698.65": {
       "alpha_stroke": 1,
       "sizes": [
         10,
@@ -24146,7 +24146,7 @@
         0,
         0,
         0,
-        2.1052631578947367
+        2
       ],
       "base": 240,
       "name": "Positive",
@@ -24210,8 +24210,8 @@
         "RSV in 0% Proben nachgewiesen (0/20) - 16.11.2026",
         "RSV in 0% Proben nachgewiesen (0/19) - 23.11.2026",
         "RSV in 0% Proben nachgewiesen (0/20) - 30.11.2026",
-        "RSV in 0% Proben nachgewiesen (0/18) - 07.12.2026",
-        "RSV in 5% Proben nachgewiesen (1/19) - 14.12.2026"
+        "RSV in 0% Proben nachgewiesen (0/17) - 07.12.2026",
+        "RSV in 5% Proben nachgewiesen (1/20) - 14.12.2026"
       ],
       "textposition": "none",
       "showlegend": false,
@@ -24219,7 +24219,7 @@
       "width": 345600000,
       "inherit": true
     },
-    "52943cf98282.66": {
+    "4fadf626f4698.66": {
       "alpha_stroke": 1,
       "sizes": [
         10,
@@ -24346,7 +24346,7 @@
         40,
         40,
         40,
-        37.89473684210526
+        38
       ],
       "base": [
         240,
@@ -24405,7 +24405,7 @@
         240,
         240,
         240,
-        242.10526315789474
+        242
       ],
       "name": "Negative",
       "marker": {
@@ -24468,8 +24468,8 @@
         "RSV in 100% Proben NICHT nachgewiesen (20/20) - 16.11.2026",
         "RSV in 100% Proben NICHT nachgewiesen (19/19) - 23.11.2026",
         "RSV in 100% Proben NICHT nachgewiesen (20/20) - 30.11.2026",
-        "RSV in 100% Proben NICHT nachgewiesen (18/18) - 07.12.2026",
-        "RSV in 95% Proben NICHT nachgewiesen (18/19) - 14.12.2026"
+        "RSV in 100% Proben NICHT nachgewiesen (17/17) - 07.12.2026",
+        "RSV in 95% Proben NICHT nachgewiesen (19/20) - 14.12.2026"
       ],
       "textposition": "none",
       "showlegend": false,
@@ -29031,7 +29031,7 @@
         "2026-11-16",
         "2026-11-30",
         "2026-12-07",
-        "2026-12-07"
+        "2026-12-14"
       ],
       "y": [
         0,
@@ -42414,7 +42414,7 @@
         "2026-11-16",
         "2026-11-30",
         "2026-12-07",
-        "2026-12-07"
+        "2026-12-14"
       ],
       "y": [
         0,
@@ -51260,7 +51260,7 @@
         0,
         0,
         0,
-        2.1052631578947367
+        2
       ],
       "base": [
         240,
@@ -51443,8 +51443,8 @@
         "RSV in 0% Proben nachgewiesen (0/20) - 16.11.2026",
         "RSV in 0% Proben nachgewiesen (0/19) - 23.11.2026",
         "RSV in 0% Proben nachgewiesen (0/20) - 30.11.2026",
-        "RSV in 0% Proben nachgewiesen (0/18) - 07.12.2026",
-        "RSV in 5% Proben nachgewiesen (1/19) - 14.12.2026"
+        "RSV in 0% Proben nachgewiesen (0/17) - 07.12.2026",
+        "RSV in 5% Proben nachgewiesen (1/20) - 14.12.2026"
       ],
       "textposition": [
         "none",
@@ -51752,7 +51752,7 @@
         40,
         40,
         40,
-        37.89473684210526
+        38
       ],
       "base": [
         240,
@@ -51811,7 +51811,7 @@
         240,
         240,
         240,
-        242.10526315789474
+        242
       ],
       "name": "Negative",
       "marker": {
@@ -51935,8 +51935,8 @@
         "RSV in 100% Proben NICHT nachgewiesen (20/20) - 16.11.2026",
         "RSV in 100% Proben NICHT nachgewiesen (19/19) - 23.11.2026",
         "RSV in 100% Proben NICHT nachgewiesen (20/20) - 30.11.2026",
-        "RSV in 100% Proben NICHT nachgewiesen (18/18) - 07.12.2026",
-        "RSV in 95% Proben NICHT nachgewiesen (18/19) - 14.12.2026"
+        "RSV in 100% Proben NICHT nachgewiesen (17/17) - 07.12.2026",
+        "RSV in 95% Proben NICHT nachgewiesen (19/20) - 14.12.2026"
       ],
       "textposition": [
         "none",
