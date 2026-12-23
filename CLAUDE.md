@@ -153,10 +153,10 @@ taken key may be answered with HTTP 400 and an error token, no `createRecord` fa
 newest 10 posts, in key order: unverified), by text, Wochensatz or a `uri` ending in `/` + this
 week's key; then `getRecord` on this week's key (`week_record`), which is exact where ten newer
 records (replies, posts by hand) hide the week's record from the list. A record found there counts
-as posted. Only HTTP 400 with the token `RecordNotFound` (`RECORD_NOT_FOUND`) means "no record";
-that shape is the lexicon's error name and unverified against the live PDS until the first post
-with it: if the PDS answers a missing record otherwise (a 404, another token), every run fails at
-`getRecord` and nothing posts, so adjust `week_record` then. Both checks
+as posted. Only HTTP 400 with the token `RecordNotFound` (`RECORD_NOT_FOUND`) means "no record",
+as the live PDS answered before the first post with a record key (KW 51). If it ever answers a
+missing record otherwise (a 404, another token), every run fails at `getRecord` and nothing
+posts: adjust `week_record` then. Both checks
 fail closed on every attempt: a failed check (also an answer without `records`, a matching
 record without `uri`, any other `getRecord` failure) is a failed post, retried next run, since posting
 anyway after a lost `createRecord` answer would post the week twice. So a `listRecords` or `getRecord` outage
@@ -317,12 +317,8 @@ keeps the token warning) gets the warning
 "Instagram story /stories check refused": the docs list only Facebook Login permissions for that
 edge, so it may be refused on Unified Login. Since the check fails closed, the story then cannot
 post at all until that is resolved, either by dropping the backstop (and accepting the duplicate
-risk) or by dropping the story. Open as of 2026-12-11: the docs settle neither question (the feed
-post works with this Creator account); the first `post_current` dispatch after the deploy is the
-probe for both `/stories` and story publishing, and a refusal records only `failed` for the story.
-A first scheduled run after the deploy that already brings a new Abwasser week baselines the story
-(first enable) while Bluesky and the feed post go out; a `post_current` dispatch then posts the
-missing story.
+risk) or by dropping the story. On this Creator account both work: `/stories` answers and image
+stories publish (KW 50 and KW 51 went out through this flow).
 The alt text (Bluesky and the feed post; the story has none) starts "Grafik von virenradar.at.";
 no duplicate check or decision looks at it.
 
@@ -379,9 +375,9 @@ Meta setup (owner, by hand; labels as in Meta's English UI, which changes often)
    INSTAGRAM_USER_ID`.
 Alternative, unverified for this API: a system user under Business settings > Users > System
 users, assigned the app and the Instagram account (Assign assets), with Generate new token,
-expiry Never and the same two permissions. Whether an app in development mode may publish to an
-account of its own portfolio without App Review is not settled by the docs: the first
-`post_current` dispatch shows it.
+expiry Never and the same two permissions. The docs do not settle whether an app in development
+mode may publish to an account of its own portfolio without App Review; this app does publish
+(feed posts since KW 50). Its mode in the App Dashboard was not rechecked for this note.
 
 Repository size: every data commit stays in the `data` branch's history, the images included
 (about 340 MB a year with the carousel; the story video, once per Abwasser week, adds about 75 MB).
@@ -570,15 +566,14 @@ carousel with its caption (`GET /v27.0/<id>/media?fields=id,caption,media_type&l
 does not, the caption backstop misses it and only `pending` and the heads protect the week), and
 that a published container keeps answering `PUBLISHED`. A `media_publish` that completes at Meta
 late is covered: a stored `pending` that answers `FINISHED` holds the post until `PUBLISHED` or
-`EXPIRED`. Rollout (the owner decides): merge with the variable
-unset, then `gh variable set SOCIAL_CAROUSEL --body bluesky` before AGES publishes and watch that
-run and the post; a week later `--body bluesky,instagram` and check the media edge as above (if
-the carousel is not listed with its caption: back to `bluesky`). Also by hand, right after the
-first carousel post and again a day later: read the published parent's `GET
-/v27.0/<parent id>?fields=status_code` (the id is `pending` in that run's "chore: record Instagram
-attempt" commit on `data`); both must answer `PUBLISHED`. An `EXPIRED` there would
+`EXPIRED`. Still open from the rollout (first Instagram carousel: KW 51, 2026-12-18): check the
+media edge as above (if the carousel is not listed with its caption: take `instagram` out of the
+variable). Also by hand, once now and again on a later day: read the published parent's `GET
+/v27.0/<parent id>?fields=status_code` (the id is `pending` in commit fb87cfb on `data`, the
+second "chore: record Instagram attempt" of that day; the first belongs to a single image that
+was deleted by hand); both must answer `PUBLISHED`. An `EXPIRED` there would
 let the `pending` check take a landed carousel for unpublished and post the week again when the
-caption backstop misses it: back to `bluesky` until that is understood. Rollback: `gh variable delete
+caption backstop misses it: take `instagram` out of the variable until that is understood. Rollback: `gh variable delete
 SOCIAL_CAROUSEL`, or revert the carousel commits; the record key and the pushed write-ahead stay.
 
 Story video posts (`--platform instagram_story` with `story` in `SOCIAL_CAROUSEL`; opt-in, unset
@@ -595,7 +590,7 @@ the data checkout matches its listed sha256 and bytes, starts with an `ftyp` box
 `FINISHED` (a `FINISHED` that arrives past the budget is the deadline); then `media_publish` and the best-effort permalink (`publish`), recorded as `variant:
 "video"`. The host is `IG_VIDEO_HOST` (`raw`: `raw.githubusercontent.com/<repo>/<sha>/…`, served as
 `application/octet-stream` with `nosniff`; `jsdelivr`: `cdn.jsdelivr.net/gh/<repo>@<sha>/…`, served
-as `video/mp4`, owner-approved fallback host), to be set from the probe below. No heads for the
+as `video/mp4`, owner-approved fallback host); set to `raw` from the probe below. No heads for the
 story. The video's write-ahead is `attempted: "video"` plus `pending`, the container about to be
 published: right before the video's `media_publish` both are saved and, with `--push-state` (the
 story step sets it, with `GITHUB_TOKEN`), committed and pushed as for the feed post; a failed push
@@ -656,17 +651,16 @@ transient codes, 429, 5xx, a failed URL check and the deadline are inconclusive 
 file. The log ends in "Probe result: IG_VIDEO_HOST = 'raw'; container FINISHED after N status
 checks (T s); nothing published" (set `IG_VIDEO_HOST` to it, and size `IG_STORY_VIDEO_BUDGET` at
 about three times T), or the warning "Instagram story video refused" when both hosts refused it
-(keep `story` out of the variable). Not probed yet. Unverified until then: whether Meta takes a video
-from raw (octet-stream, nosniff); whether the silent AAC track is needed; processing time; that a
-video story is listed by `/stories` with a `timestamp` (the backstop depends on it); whether a
-Creator account may publish video stories; Meta's codes for a refused video. Not built, the exit if
+(keep `story` out of the variable). The live probe of 2026-12-18 gave "IG_VIDEO_HOST = 'raw';
+container FINISHED after 5 status checks (46 s)", so Meta takes the video from raw. Unverified
+until the first video story: that `/stories` lists it with a `timestamp` (the backstop depends on
+it), whether a Creator account may publish video stories, and Meta's codes for a refused video.
+Never tested: whether the silent AAC track is needed. Not built, the exit if
 both hosts fail: `upload_type=resumable` (bytes to `rupload.facebook.com`, no public URL).
-Rollout (owner): merge with the variable unchanged (the video is encoded only when the switch names
-`story` or the story probe is requested, so nothing is rendered or listed yet and the story stays the
-image); dispatch `-f probe_instagram_story_video=true` and set `IG_VIDEO_HOST`; one
-manual video story with `-f carousel=story -f platforms=instagram_story` for a week whose story is
-not out yet; check it on the account (plays 16.5 s, nothing covered) and that `GET
-/v27.0/<id>/stories?fields=id,media_type,timestamp` lists it; then add `story` to the variable.
+After the first video story (the manual trial story was skipped; the first one is the scheduled
+run of the next Abwasser week), check it on the account (plays 16.5 s, nothing covered) and that
+`GET /v27.0/<id>/stories?fields=id,media_type,timestamp` lists it with a timestamp; if not, remove
+`story` from the variable.
 Rollback: remove `story` from the variable.
 
 Manual run. `fetch-data.yml`'s dispatch has, next to `post_current`, `probe_instagram_carousel` and
