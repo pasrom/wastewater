@@ -1,41 +1,41 @@
 {
-  "id": "tag:virenradar.at,2026:stand/Abwasser-2026-W51/SARI-2026-W51/Sentinel-2026-W52",
-  "updated": "2026-12-28T18:23:59Z",
-  "post_id": "tag:virenradar.at,2026:post/Abwasser-2026-W51",
-  "post_updated": "2026-12-18T12:24:49Z",
+  "id": "tag:virenradar.at,2026:stand/Abwasser-2026-W52/SARI-2026-W51/Sentinel-2026-W52",
+  "updated": "2026-12-29T09:22:17Z",
+  "post_id": "tag:virenradar.at,2026:post/Abwasser-2026-W52",
+  "post_updated": "2026-12-29T09:22:17Z",
   "image": {
     "path": "og.png",
-    "sha256": "24a35d336a83113c9d35c9e155cf0d4d05c8adebd7124d9b9433fe851c7d4a02",
-    "bytes": 179780,
+    "sha256": "330affc96034cca155f14e0d7249e4affbbc69e6cb11916ecb016b25a804e647",
+    "bytes": 179632,
     "width": 1200,
     "height": 630
   },
   "image_instagram": {
     "path": "ig.jpg",
-    "sha256": "5549458b5839084f1b306a3b4b999328b6763556459d2a2710c28a7ef7709ca3",
-    "bytes": 182448
+    "sha256": "7133b94e84c8251fd890bf2775c32c5762de7ba668f08de564c2d68790ac6fb4",
+    "bytes": 185519
   },
   "image_instagram_story": {
     "path": "ig_story.jpg",
-    "sha256": "0b11080413987219210c25a0424664136795c2c65fed6d6042c9ac1515130259",
-    "bytes": 213318
+    "sha256": "08c4e7e2d122042c52057ac5956da4606a8f40c6f13a1a592dce95302d3700c3",
+    "bytes": 213560
   },
   "images": [
     {
       "path": "carousel/xb-1.png",
-      "sha256": "f8ee08699fea70db09aed0d3ea1cf6678443b569fedee8d5990f3c35ca7368c0",
-      "bytes": 229960,
+      "sha256": "808043f57a77b6564573852e24898ac6936d2ff35c911b3fafd2658b558748ef",
+      "bytes": 225073,
       "width": 1200,
       "height": 1200,
-      "alt": "Grafik von virenradar.at. Wochenüberblick. Abwasser KW 51/2026: SARS-CoV-2 steigt (17 von 20 Kläranlagen steigend), Influenza steigt stark (14 von 20 Kläranlagen steigend), RSV niedrig. Sentinel KW 52: SARS-CoV-2 18,1 %, Influenza 17,5 %, RSV 0 % positiv. SARI-Aufnahmen KW 49/2026 (letzte vollständige Woche): SARS-CoV-2 263, Influenza 193, RSV 4. Karte von Österreich, SARS-CoV-2-Trend je Kläranlage: 3 stabil, 16 steigt, 1 steigt stark."
+      "alt": "Grafik von virenradar.at. Wochenüberblick. Abwasser KW 52/2026: SARS-CoV-2 steigt (15 von 20 Kläranlagen steigend), Influenza steigt (13 von 20 Kläranlagen steigend), RSV niedrig. Sentinel KW 52: SARS-CoV-2 18,1 %, Influenza 17,5 %, RSV 0 % positiv. SARI-Aufnahmen KW 49/2026 (letzte vollständige Woche): SARS-CoV-2 263, Influenza 193, RSV 4. Karte von Österreich, SARS-CoV-2-Trend je Kläranlage: 5 stabil, 15 steigt."
     },
     {
       "path": "carousel/xb-2.png",
-      "sha256": "0c61d91328ecc1f5cb0c9371c365c89cedd94e4d439c1af81831b0902ce486b9",
-      "bytes": 159472,
+      "sha256": "ae325f2d582b912cc707acfcd8e75b5da69dfe2b0a04cea98d3d2fc9ff89ec6a",
+      "bytes": 156971,
       "width": 1200,
       "height": 1200,
-      "alt": "Grafik von virenradar.at. Viruslast im Abwasser, Österreich, 6 Monate bis KW 51/2026, je Virus eigene Skala: SARS-CoV-2 621, Influenza 36, RSV 0 Mio. Genkopien pro Einwohner:in. Abwasser KW 51/2026: SARS-CoV-2 steigt (17 von 20 Kläranlagen steigend), Influenza steigt stark (14 von 20 Kläranlagen steigend), RSV niedrig. Quelle: AGES."
+      "alt": "Grafik von virenradar.at. Viruslast im Abwasser, Österreich, 6 Monate bis KW 52/2026, je Virus eigene Skala: SARS-CoV-2 745, Influenza 48, RSV 0 Mio. Genkopien pro Einwohner:in. Abwasser KW 52/2026: SARS-CoV-2 steigt (15 von 20 Kläranlagen steigend), Influenza steigt (13 von 20 Kläranlagen steigend), RSV niedrig. Quelle: AGES."
     },
     {
       "path": "carousel/xb-3.png",
@@ -57,19 +57,19 @@
   "images_instagram": [
     {
       "path": "carousel/ig-1.jpg",
-      "sha256": "e77f4907de3810d57388ce8cbad901abc93835908de2ebb7b25065a306188103",
-      "bytes": 273591,
+      "sha256": "9bda3fd31c568f6ded35a0d7c199a6fcc891ee6d7fe1744efa00b1eb516a4e83",
+      "bytes": 267431,
       "width": 1080,
       "height": 1350,
-      "alt": "Grafik von virenradar.at. Wochenüberblick. Abwasser KW 51/2026: SARS-CoV-2 steigt (17 von 20 Kläranlagen steigend), Influenza steigt stark (14 von 20 Kläranlagen steigend), RSV niedrig. Sentinel KW 52: SARS-CoV-2 18,1 %, Influenza 17,5 %, RSV 0 % positiv. SARI-Aufnahmen KW 49/2026 (letzte vollständige Woche): SARS-CoV-2 263, Influenza 193, RSV 4. Karte von Österreich, SARS-CoV-2-Trend je Kläranlage: 3 stabil, 16 steigt, 1 steigt stark."
+      "alt": "Grafik von virenradar.at. Wochenüberblick. Abwasser KW 52/2026: SARS-CoV-2 steigt (15 von 20 Kläranlagen steigend), Influenza steigt (13 von 20 Kläranlagen steigend), RSV niedrig. Sentinel KW 52: SARS-CoV-2 18,1 %, Influenza 17,5 %, RSV 0 % positiv. SARI-Aufnahmen KW 49/2026 (letzte vollständige Woche): SARS-CoV-2 263, Influenza 193, RSV 4. Karte von Österreich, SARS-CoV-2-Trend je Kläranlage: 5 stabil, 15 steigt."
     },
     {
       "path": "carousel/ig-2.jpg",
-      "sha256": "02a6ef525151898e71a7c3ffbc818b9cea617d4eaa9a5866a62ceb346d21b993",
-      "bytes": 256802,
+      "sha256": "0ebfaa07cf12e7dec1d7fd5d36fa6dde51c19f544e11aa71bbdc2c5621ec18be",
+      "bytes": 251119,
       "width": 1080,
       "height": 1350,
-      "alt": "Grafik von virenradar.at. Viruslast im Abwasser, Österreich, 6 Monate bis KW 51/2026, je Virus eigene Skala: SARS-CoV-2 621, Influenza 36, RSV 0 Mio. Genkopien pro Einwohner:in. Abwasser KW 51/2026: SARS-CoV-2 steigt (17 von 20 Kläranlagen steigend), Influenza steigt stark (14 von 20 Kläranlagen steigend), RSV niedrig. Quelle: AGES."
+      "alt": "Grafik von virenradar.at. Viruslast im Abwasser, Österreich, 6 Monate bis KW 52/2026, je Virus eigene Skala: SARS-CoV-2 745, Influenza 48, RSV 0 Mio. Genkopien pro Einwohner:in. Abwasser KW 52/2026: SARS-CoV-2 steigt (15 von 20 Kläranlagen steigend), Influenza steigt (13 von 20 Kläranlagen steigend), RSV niedrig. Quelle: AGES."
     },
     {
       "path": "carousel/ig-3.jpg",
@@ -88,23 +88,32 @@
       "alt": "Grafik von virenradar.at. SARI-Spitalsaufnahmen je Woche, KW 40 bis KW 51/2026. KW 49, letzte vollständige Woche: SARS-CoV-2 263, Influenza 193, RSV 4; KW 50 und KW 51 vorläufig. Quelle: Dachverband der Sozialversicherungsträger (CC BY 4.0)."
     }
   ],
-  "alt": "Grafik von virenradar.at. Abwasser KW 51/2026: SARS-CoV-2 steigt (17 von 20 Kläranlagen steigend), Influenza steigt stark (14 von 20 Kläranlagen steigend), RSV niedrig. Karte von Österreich: SARS-CoV-2-Trend im Abwasser je Kläranlage als farbige Punkte (sinkt, stabil, steigt, steigt stark, niedrig, keine Daten). Datenstand: Abwasser KW 51/2026 · Sentinel KW 52/2026 · SARI KW 51/2026. Quellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband der Sozialversicherungsträger (SARI, CC BY 4.0).",
+  "video_instagram_story": {
+    "path": "carousel/story.mp4",
+    "sha256": "d8daa7fbcc6505fdef077118e3a3ec830e84034db0a3851253d61c06a2286919",
+    "bytes": 1396432,
+    "width": 1080,
+    "height": 1920,
+    "duration": 16.521
+  },
+  "alt": "Grafik von virenradar.at. Abwasser KW 52/2026: SARS-CoV-2 steigt (15 von 20 Kläranlagen steigend), Influenza steigt (13 von 20 Kläranlagen steigend), RSV niedrig. Karte von Österreich: SARS-CoV-2-Trend im Abwasser je Kläranlage als farbige Punkte (sinkt, stabil, steigt, steigt stark, niedrig, keine Daten). Datenstand: Abwasser KW 52/2026 · Sentinel KW 52/2026 · SARI KW 51/2026. Quellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband der Sozialversicherungsträger (SARI, CC BY 4.0).",
   "text": {
-    "bluesky": "Abwasser KW 51/2026: SARS-CoV-2 steigt (17 von 20 Kläranlagen steigend), Influenza steigt stark (14 von 20 Kläranlagen steigend), RSV niedrig.\n\nSentinel KW 52: SARS-CoV-2 18,1 %, Influenza 17,5 %, RSV 0 % positiv.\n\nQuellen: AGES, MedUni Wien, DVSV\nvirenradar.at",
-    "x": "Abwasser KW 51/2026: SARS-CoV-2 steigt (17 von 20 Kläranlagen steigend), Influenza steigt stark (14 von 20 Kläranlagen steigend), RSV niedrig.\n\nSentinel KW 52: SARS-CoV-2 18,1 %, Influenza 17,5 %, RSV 0 % positiv.\n\nQuellen: AGES, MedUni Wien, DVSV\nhttps://virenradar.at",
-    "instagram": "Abwasser KW 51/2026: SARS-CoV-2 steigt (17 von 20 Kläranlagen steigend), Influenza steigt stark (14 von 20 Kläranlagen steigend), RSV niedrig.\n\nSentinel KW 52/2026: SARS-CoV-2 18,1 %, Influenza 17,5 %, RSV 0 % der Proben positiv; am häufigsten SARS-CoV-2.\nSARI-Aufnahmen KW 49/2026 (letzte vollständige Woche): SARS-CoV-2 263, Influenza 193, RSV 4.\n\nQuellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband der Sozialversicherungsträger (SARI)\n\nAlle Kurven und Karten auf virenradar.at (Link im Profil)\n\n#Abwassermonitoring #SARSCoV2 #Influenza #RSV #Österreich"
+    "bluesky": "Abwasser KW 52/2026: SARS-CoV-2 steigt (15 von 20 Kläranlagen steigend), Influenza steigt (13 von 20 Kläranlagen steigend), RSV niedrig.\n\nSentinel KW 52: SARS-CoV-2 18,1 %, Influenza 17,5 %, RSV 0 % positiv.\n\nQuellen: AGES, MedUni Wien, DVSV\nvirenradar.at",
+    "x": "Abwasser KW 52/2026: SARS-CoV-2 steigt (15 von 20 Kläranlagen steigend), Influenza steigt (13 von 20 Kläranlagen steigend), RSV niedrig.\n\nSentinel KW 52: SARS-CoV-2 18,1 %, Influenza 17,5 %, RSV 0 % positiv.\n\nQuellen: AGES, MedUni Wien, DVSV\nhttps://virenradar.at",
+    "instagram": "Abwasser KW 52/2026: SARS-CoV-2 steigt (15 von 20 Kläranlagen steigend), Influenza steigt (13 von 20 Kläranlagen steigend), RSV niedrig.\n\nSentinel KW 52/2026: SARS-CoV-2 18,1 %, Influenza 17,5 %, RSV 0 % der Proben positiv; am häufigsten SARS-CoV-2.\nSARI-Aufnahmen KW 49/2026 (letzte vollständige Woche): SARS-CoV-2 263, Influenza 193, RSV 4.\n\nQuellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband der Sozialversicherungsträger (SARI)\n\nAlle Kurven und Karten auf virenradar.at (Link im Profil)\n\n#Abwassermonitoring #SARSCoV2 #Influenza #RSV #Österreich"
   },
   "x_thread": [
     "SARI-Aufnahmen KW 49: SARS-CoV-2 263, Influenza 193, RSV 4.\n\nQuelle: DVSV\n\n#SARSCoV2 #Österreich"
   ],
   "posted": {
     "bluesky": {
-      "id": "tag:virenradar.at,2026:post/Abwasser-2026-W51",
+      "id": "tag:virenradar.at,2026:post/Abwasser-2026-W52",
       "status": "posted",
-      "uri": "at://did:plc:se3ohwt72lnewg2kyou42nz5/app.bsky.feed.post/3n4lmwkys2222",
+      "uri": "at://did:plc:se3ohwt72lnewg2kyou42nz5/app.bsky.feed.post/3n55a6za22222",
       "variant": "carousel",
       "history": [
-        "tag:virenradar.at,2026:post/Abwasser-2026-W50"
+        "tag:virenradar.at,2026:post/Abwasser-2026-W50",
+        "tag:virenradar.at,2026:post/Abwasser-2026-W51"
       ]
     },
     "instagram": {
