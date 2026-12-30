@@ -1,5 +1,5 @@
 {
-  "last_updated": "2026-12-30T00:38:41.168157",
+  "last_updated": "2026-12-30T06:30:35.106290",
   "sources": {
     "ages": {
       "sarscov2": {
@@ -55,9 +55,9 @@
       },
       "patient": {
         "status": "ok",
-        "rows": 54432,
-        "latest_week": "2026-12-14",
-        "age_weeks": 2,
+        "rows": 54720,
+        "latest_week": "2026-12-21",
+        "age_weeks": 1,
         "stale": false
       }
     }
