@@ -1,24 +1,24 @@
 {
-  "id": "tag:virenradar.at,2026:stand/Abwasser-2026-W52/SARI-2026-W51/Sentinel-2026-W52",
-  "updated": "2026-12-29T09:22:17Z",
+  "id": "tag:virenradar.at,2026:stand/Abwasser-2026-W52/SARI-2026-W52/Sentinel-2026-W52",
+  "updated": "2026-12-30T00:38:42Z",
   "post_id": "tag:virenradar.at,2026:post/Abwasser-2026-W52",
   "post_updated": "2026-12-29T09:22:17Z",
   "image": {
     "path": "og.png",
-    "sha256": "330affc96034cca155f14e0d7249e4affbbc69e6cb11916ecb016b25a804e647",
-    "bytes": 179632,
+    "sha256": "68a4fa3cde745e858f333aa039c82b90738c7b6ffc91455eb2b29ad563440399",
+    "bytes": 179506,
     "width": 1200,
     "height": 630
   },
   "image_instagram": {
     "path": "ig.jpg",
-    "sha256": "7133b94e84c8251fd890bf2775c32c5762de7ba668f08de564c2d68790ac6fb4",
-    "bytes": 185519
+    "sha256": "8242e6da56b186e83cacbb7f59014f258116c2b2fd5655d39e82df0cb4eba528",
+    "bytes": 185588
   },
   "image_instagram_story": {
     "path": "ig_story.jpg",
-    "sha256": "08c4e7e2d122042c52057ac5956da4606a8f40c6f13a1a592dce95302d3700c3",
-    "bytes": 213560
+    "sha256": "91b55bba7c645e957462c2a858c8ec17d85a74bbe393e07f94ff211f01d3c171",
+    "bytes": 213663
   },
   "images": [
     {
@@ -96,7 +96,7 @@
     "height": 1920,
     "duration": 16.521
   },
-  "alt": "Grafik von virenradar.at. Abwasser KW 52/2026: SARS-CoV-2 steigt (15 von 20 Kläranlagen steigend), Influenza steigt (13 von 20 Kläranlagen steigend), RSV niedrig. Karte von Österreich: SARS-CoV-2-Trend im Abwasser je Kläranlage als farbige Punkte (sinkt, stabil, steigt, steigt stark, niedrig, keine Daten). Datenstand: Abwasser KW 52/2026 · Sentinel KW 52/2026 · SARI KW 51/2026. Quellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband der Sozialversicherungsträger (SARI, CC BY 4.0).",
+  "alt": "Grafik von virenradar.at. Abwasser KW 52/2026: SARS-CoV-2 steigt (15 von 20 Kläranlagen steigend), Influenza steigt (13 von 20 Kläranlagen steigend), RSV niedrig. Karte von Österreich: SARS-CoV-2-Trend im Abwasser je Kläranlage als farbige Punkte (sinkt, stabil, steigt, steigt stark, niedrig, keine Daten). Datenstand: Abwasser KW 52/2026 · Sentinel KW 52/2026 · SARI KW 52/2026. Quellen: AGES (Abwasser), MedUni Wien (Sentinel), Dachverband der Sozialversicherungsträger (SARI, CC BY 4.0).",
   "text": {
     "bluesky": "Abwasser KW 52/2026: SARS-CoV-2 steigt (15 von 20 Kläranlagen steigend), Influenza steigt (13 von 20 Kläranlagen steigend), RSV niedrig.\n\nSentinel KW 52: SARS-CoV-2 18,1 %, Influenza 17,5 %, RSV 0 % positiv.\n\nQuellen: AGES, MedUni Wien, DVSV\nvirenradar.at",
     "x": "Abwasser KW 52/2026: SARS-CoV-2 steigt (15 von 20 Kläranlagen steigend), Influenza steigt (13 von 20 Kläranlagen steigend), RSV niedrig.\n\nSentinel KW 52: SARS-CoV-2 18,1 %, Influenza 17,5 %, RSV 0 % positiv.\n\nQuellen: AGES, MedUni Wien, DVSV\nhttps://virenradar.at",
